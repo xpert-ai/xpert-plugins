@@ -42,7 +42,7 @@ export class OfficeFileView implements IXpertViewExtensionProvider {
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
     if (!this.supports(context) || slot !== AGENT_WORKBENCH_SLOT) return []
     return [{ key: VIEW, title: label('Spreadsheet', '电子表格'), icon: WORKBOOK_VIEW_ICON, hostType: 'agent', slot,
-      activation: { requiredFeatures: [WORKSPACE_FILES_FEATURE] }, workbench: { fixed: true, openMode: 'on-demand' },
+      activation: { requiredFeatures: [WORKSPACE_FILES_FEATURE] }, workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false } },
       source: { provider: 'office.files', plugin: '@xpert-ai/plugin-office-editor' }, refreshable: false,
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
         component: { isolation: 'iframe', entry: 'office-file' }, dataSource: { mode: 'platform' } },

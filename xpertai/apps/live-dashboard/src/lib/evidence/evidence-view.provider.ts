@@ -29,7 +29,7 @@ export class AnalysisEvidenceView implements IXpertViewExtensionProvider {
     if (!this.supports(context) || !['agent.workbench', 'agent.workbench.fixed', 'agent.workbench.main'].includes(slot)) return []
     return [{ key: view, title: { en_US: 'Analysis evidence', zh_Hans: '分析证据', zh_Hant: '分析證據' }, hostType: 'agent', slot,
       icon: dashboardIcon, activation: { projectResource: true, requiredFeatures: [FEATURE] }, source: { provider, plugin: PLUGIN_NAME }, refreshable: true,
-      workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: true, order: 39 } },
+      workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false, order: 39 } },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: view }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', querySchema: { supportsSelection: true, supportsParameters: true }, cache: { enabled: false } },
       clientCommands: [{ key: 'workbench.content.resolve' }, { key: 'workbench.navigation.open' }],

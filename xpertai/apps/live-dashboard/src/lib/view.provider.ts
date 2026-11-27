@@ -35,7 +35,7 @@ export class DashboardViewProvider implements IXpertViewExtensionProvider {
     const collection: XpertExtensionViewManifest = { key: VIEW_KEY, title: text('Live dashboards', '实时看板'), hostType: context.hostType, slot, order: 35,
       icon: dashboardIcon, refreshable: true, activation: { projectResource: true, requiredFeatures: [FEATURE] },
       source: { provider: VIEW_PROVIDER, plugin: PLUGIN_NAME },
-      workbench: { projectType: DASHBOARD_PROJECT_TYPE, fixed: true, openMode: 'on-demand', menu: { enabled: true, label: text('Live dashboards', '实时看板'), icon: dashboardIcon, order: 35 } },
+      workbench: { projectType: DASHBOARD_PROJECT_TYPE, fixed: true, openMode: 'on-demand', menu: { enabled: false, label: text('Live dashboards', '实时看板'), icon: dashboardIcon, order: 35 } },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: VIEW_KEY }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', querySchema: { supportsSelection: true, supportsParameters: true, supportsPagination: true, defaultPageSize: 50 }, cache: { enabled: false } },
       fileAccess: { purposes: ['download'] },

@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { AGENT_WORKBENCH_SLOT } from '@xpert-ai/contracts'
 import type {
   I18nObject,
   XpertExtensionViewManifest,
@@ -62,7 +63,6 @@ export class OfficeEditorViewProvider implements IXpertViewExtensionProvider {
     if (!isSupportedSlot(context, slot)) {
       return []
     }
-    const isAgentFixedWorkbench = context.hostType === 'agent' && slot === AGENT_WORKBENCH_FIXED_SLOT
 
     return [
       {
@@ -81,12 +81,13 @@ export class OfficeEditorViewProvider implements IXpertViewExtensionProvider {
           projectResource: true,
           requiredFeatures: [OFFICE_EDITOR_FEATURE]
         },
-        ...(isAgentFixedWorkbench
+        ...(context.hostType === 'agent'
           ? {
               workbench: {
                 fixed: true,
+                openMode: 'on-demand',
                 menu: {
-                  enabled: true,
+                  enabled: false,
                   label: text('Office Editor', 'Office 协作编辑器'),
                   order: 42,
                   icon: WORKBOOK_VIEW_ICON
@@ -383,7 +384,7 @@ function isSupportedSlot(context: XpertResolvedViewHostContext, slot: string) {
     return slot === PROJECT_DETAIL_SECTIONS_SLOT
   }
   if (context.hostType === 'agent') {
-    return slot === AGENT_WORKBENCH_FIXED_SLOT || slot === AGENT_WORKBENCH_MAIN_SLOT
+    return slot === AGENT_WORKBENCH_SLOT || slot === AGENT_WORKBENCH_FIXED_SLOT || slot === AGENT_WORKBENCH_MAIN_SLOT
   }
   return false
 }

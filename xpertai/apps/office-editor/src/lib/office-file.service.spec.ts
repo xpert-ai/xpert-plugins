@@ -25,7 +25,7 @@ describe('Office plugin file mode', () => {
     const context = { ...input.actor, hostId: input.assistantId, hostType: 'agent' as const, runtimeScope: { projectId: null } }
     const manifests = view.getViewManifests(context, 'agent.workbench')
     expect(manifests).toHaveLength(1)
-    expect(manifests[0]).toMatchObject({ activation: { requiredFeatures: ['platform.workspace-files'] }, workbench: { fixed: true, openMode: 'on-demand' } })
+    expect(manifests[0]).toMatchObject({ activation: { requiredFeatures: ['platform.workspace-files'] }, workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false } } })
     expect(view.getViewManifests(context, 'agent.workbench.main')).toEqual([])
   })
   it('round-trips real XLSX bytes through generic storage and rejects a stale session', async () => {
