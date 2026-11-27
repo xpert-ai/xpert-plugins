@@ -23,9 +23,9 @@ const rule: AftercareRule = {
 };
 describe("aftercare method evidence and authority", () => {
   it("keeps old flow history and adds a supplement-evidence route only to the adoption template", () => {
-    expect(configuration().template.version).toBe("1.1.0");
+    expect(configuration().template.version).toBe("1.1.1");
     const next = configuration({}, true);
-    expect(next.template.version).toBe("1.2.0");
+    expect(next.template.version).toBe("1.2.1");
     expect(
       next.template.nodes.find(
         (node) => node.key === "wait-aftercare-evidence",

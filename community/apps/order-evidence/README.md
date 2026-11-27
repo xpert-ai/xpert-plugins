@@ -20,6 +20,8 @@
 
 新版绑定需要支持省略 `binding.limits.runTimeoutMinutes` 的 Xpert 契约。先升级平台与开发环境的 `@xpert-ai/contracts`，再安装插件并生成新绑定。旧绑定中的 240 分钟时限继续生效。
 
+跨仓库本地联调时，先构建含审批分派功能的 Xpert 契约和 SDK，然后按[本地平台包联调指南](../../../docs/local-platform-packages.md)链接本应用，再构建和测试。
+
 在 community 工作区使用其声明的 Corepack/pnpm 版本：
 
 ```sh
@@ -29,7 +31,7 @@ corepack pnpm --filter @xpert-ai/plugin-order-evidence build
 corepack pnpm --filter @xpert-ai/plugin-order-evidence verify:dist
 ```
 
-在已验证的 Xpert 主机运行 `plugin:deploy:local --plugin-dir <本包目录> --scope tenant`，按部署回执重启 API。在目标组织打开应用详情并初始化，平台发布套件并按角色键绑定 Assistant。在表单中为合同、工程、采购、计划、质量、售后选择本组织审批人，可另选判断方法发布人。审批时仍校验项目管理权限。已有实例在应用详情选择“补全组织配置”；已启动订单保留原审批人和证据。
+在已验证的 Xpert 主机运行 `plugin:deploy:local --plugin-dir <本包目录> --scope tenant`，按部署回执重启 API。在目标组织打开应用详情并初始化，平台发布套件并按角色键绑定 Assistant。在表单中分别为六个节点选择本组织的账号、用户组或当前项目角色，可另选判断方法发布人。新版绑定需要平台支持 `pipeline.approval_assignments` 版本 1。审批时仍校验项目管理权限。已有实例在应用详情选择“补全组织配置”；已启动订单保留原审批人和证据。
 
 创建“制造业订单项目”，添加协调者及六个专业角色，向协调者发送“请启动这张 12 台电机订单的全流程证据演示”。在原生项目任务 Pipeline 查看当前证据、人工确认或退回。演示回执以 `DEMO-DECISION-` 开头。
 

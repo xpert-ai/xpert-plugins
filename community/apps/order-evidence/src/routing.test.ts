@@ -98,7 +98,7 @@ describe("evidence-based business routes", () => {
   it("keeps evidence failure local to its stage and retains every mandatory human gate", () => {
     const f = configuration().template;
     if (f.executionAuthority !== "platform") throw Error("managed required");
-    expect(f.version).toBe("1.1.0");
+    expect(f.version).toBe("1.1.1");
     expect(f.nodes.filter((n) => n.kind === "router")).toHaveLength(4);
     for (const s of routingStages) {
       expect(f.edges).toContainEqual({

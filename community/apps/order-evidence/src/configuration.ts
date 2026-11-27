@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ProjectPipelineContributor } from "@xpert-ai/plugin-sdk";
 import {
   projectPipelineConfigurationSchema,
+  type ApprovalRule,
   type ProjectPipelineExtensionDescriptor,
 } from "@xpert-ai/contracts";
 import {
@@ -21,8 +22,9 @@ import {
 export function configuration(
   assistants: Record<string, string> = {},
   methodAdoption = false,
+  approvalRules: Record<string, ApprovalRule> = {},
 ) {
-  const version = methodAdoption ? "1.2.0" : "1.1.0";
+  const version = methodAdoption ? "1.2.1" : "1.1.1";
   const output = (nodeKey: string, port = "result") => ({
     from: "node_output",
     nodeKey,
@@ -47,7 +49,7 @@ export function configuration(
       kind: "human_gate",
       laneKey: "human",
       stageKey: s.stage,
-      candidateRoleKey: "human",
+      candidateRoleKey: `approve-${s.key}`,
       policyRef: refs.approval,
       outcomes: ["approved", "rejected"],
       outcomeLabels: { approved: s.decision, rejected: "退回补证 / 重做" },
@@ -120,11 +122,19 @@ export function configuration(
         ? "下一单 · 采用已发布方法并验证补证路线"
         : "一张订单 · 人与 Assistants 协作",
       executionAuthority: "platform",
+      hostRequirements: {
+        protocol: 1,
+        features: { "pipeline.approval_assignments": 1 },
+      },
       projectTypes: [PROJECT_TYPE],
       subjectResolverRef: refs.subject,
       topology: { source: "definition" },
       roles: [
         ...STEPS.map((s) => ({ key: s.role, allowedKinds: ["assistant"] })),
+        ...STEPS.map((step) => ({
+          key: `approve-${step.key}`,
+          allowedKinds: ["human"],
+        })),
         { key: "human", allowedKinds: ["human"] },
         { key: "system", allowedKinds: ["service"] },
       ],
@@ -251,7 +261,16 @@ export function configuration(
     binding: {
       templateRef: `${ARTIFACT_NAMESPACE}.order_lifecycle@${version}`,
       roleBindings: {
-        human: { kind: "human", selectionKey: "configured-approvers" },
+        ...Object.fromEntries(
+          STEPS.map((step) => [
+            `approve-${step.key}`,
+            {
+              kind: "human",
+              selectionKey: `approve-${step.key}`,
+              approval: approvalRules[step.key],
+            },
+          ]),
+        ),
       },
       executorBindings: {
         ...Object.fromEntries(

@@ -1,4 +1,5 @@
 import type { PluginMarketplaceContribution } from "@xpert-ai/contracts";
+import { managementRoles } from "./approval.js";
 import { analyticsSetup } from "./analytics-setup.js";
 import { ICON, ROLES, templateKey, agentKey } from "./definition.js";
 
@@ -9,10 +10,42 @@ const text = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans });
 const organizationSetup = {
   analyticsSetup,
   organizationSetup: [
-    {key:"analysisBinding", label:text("Margin analysis query","毛利分析查询"), requiredNumericFields:["actual","budget"]},
-    {key:"factsBinding", label:text("Procurement evidence query","采购事实查询")},
-    {key:"reviewBinding", label:text("Margin review query","毛利复查查询"), requiredNumericFields:["actual","budget"]}
-  ].map(field => ({...field, kind:"analytics" as const, providerId:"data-xpert.ontology"}))
+    ...[
+      {
+        key: "approve",
+        label: text("Approve the action plan", "人类批准当前方案"),
+      },
+      {
+        key: "accept",
+        label: text("Accept the review result", "人类验收复查结果"),
+      },
+    ].map((field) => ({
+      ...field,
+      kind: "approvers" as const,
+      projectRoles: managementRoles,
+      defaultProjectRoles: managementRoles,
+    })),
+    ...[
+      {
+        key: "analysisBinding",
+        label: text("Margin analysis query", "毛利分析查询"),
+        requiredNumericFields: ["actual", "budget"],
+      },
+      {
+        key: "factsBinding",
+        label: text("Procurement evidence query", "采购事实查询"),
+      },
+      {
+        key: "reviewBinding",
+        label: text("Margin review query", "毛利复查查询"),
+        requiredNumericFields: ["actual", "budget"],
+      },
+    ].map((field) => ({
+      ...field,
+      kind: "analytics" as const,
+      providerId: "data-xpert.ontology",
+    })),
+  ],
 };
 
 export const app = {
@@ -117,8 +150,8 @@ export const app = {
         "访问遵循组织、工作空间及项目权限；Data Xpert 资源与只读动作需明确授权。内置数据为合成样本，本地回执不代表 SAP 写回或真实业务成效。",
       ),
       initializationSummary: text(
-        "Initialization binds the published Assistants for this organization. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
-        "初始化时自动绑定本组织的财务、采购和执行角色。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。",
+        "Initialization binds the published Assistants for this organization. Assign approvers separately for the plan and final review. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
+        "初始化时自动绑定本组织的财务、采购和执行角色。分别配置方案批准和复查验收的审批人。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。",
       ),
       initializationSteps: [
         text("Check an available primary model.", "检查可用主模型。"),

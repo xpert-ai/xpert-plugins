@@ -23,6 +23,7 @@ import {
   type XpertBusinessToolContext,
 } from "@xpert-ai/plugin-sdk";
 import type {
+  ApprovalRule,
   AnalyticalDataset,
   ProjectPipelineEvidenceRef,
   ProjectPipelineSubjectVersion,
@@ -46,6 +47,7 @@ import {
   agentKey,
   type Step,
 } from "./definition.js";
+import { defaultMarginApprovals } from "./approval.js";
 import { configuration } from "./configuration.js";
 function canonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -118,9 +120,12 @@ export class MarginService {
     if (!e) {
       const request = { ...c, includeApplicationBindings: true };
       const installation = await projects.assertManage(request);
-      const { coordinatorId, config: bindings } = organizationConfig(installation);
+      const { coordinatorId, config: bindings } =
+        organizationConfig(installation);
       if (coordinatorId !== tool.xpertId)
-        throw new ForbiddenException("organization_application_coordinator_required");
+        throw new ForbiddenException(
+          "organization_application_coordinator_required",
+        );
 
       // This is a direct Project type: the platform owns its lifecycle.
       // Installation configuration explicitly binds published roles; do not infer
@@ -176,7 +181,10 @@ export class MarginService {
       (
         await commands.configure(c, {
           requestId: e.id,
-          configuration: configuration(e.assistants),
+          configuration: configuration(
+            e.assistants,
+            caseConfig(e).approvalRules,
+          ),
         })
       ).bindingId;
     await repo.update(
@@ -535,17 +543,25 @@ export class MarginService {
     c: ProjectPipelineOperationContext,
     selection: string,
     outcome: string,
+    approval?: ApprovalRule,
   ) {
     if (
-      selection !== "project-managers" ||
+      !["project-managers", "approve", "accept"].includes(selection) ||
       !["approved", "rejected"].includes(outcome)
     )
       return false;
     await this.runtime.require(ProjectAccessRuntimeCapability).assertManage(c);
-    const e = await this.pinned(c),
-      p = await this.input(c, "proposal");
+    const e = await this.pinned(c);
+    const p = await this.input(c, "proposal");
+    if (p.revision !== e.revision || !["propose", "review"].includes(p.nodeKey))
+      return false;
+    const rules = caseConfig(e).approvalRules;
+    if (selection === "project-managers") return !rules;
+    const gate = p.nodeKey === "propose" ? "approve" : "accept";
     return (
-      p.revision === e.revision && ["propose", "review"].includes(p.nodeKey)
+      selection === gate &&
+      !!approval &&
+      digest(approval) === digest((rules ?? defaultMarginApprovals)[gate])
     );
   }
   async decision(c: ProjectPipelineOperationContext, execute: boolean) {
@@ -572,6 +588,12 @@ export class MarginService {
     const d = z
       .object({
         kind: z.literal("human"),
+        roundId: z.literal(c.work.roundId),
+        nodeInstanceId: z.string().uuid(),
+        policyRef: z.literal(refs.approval),
+        evidence: z.array(
+          z.object({ objectKey: z.string(), digest: z.string() }),
+        ),
         outcome: z.enum(["approved", "rejected"]),
         actorId: z.string().uuid(),
         inputDigest: z.literal(c.work.inputDigest),
@@ -586,6 +608,32 @@ export class MarginService {
       .require(ProjectAccessRuntimeCapability)
       .assertManage({ ...c, actor: { ...c.actor, userId: d.actorId } });
     const proposal = await this.input(c, "proposal");
+    const expected = c.inputs.proposal;
+    if (
+      !["propose", "review"].includes(proposal.nodeKey) ||
+      expected?.kind !== "evidence" ||
+      !d.evidence.some(
+        (ref) =>
+          ref.objectKey === expected.value.objectKey &&
+          ref.digest === expected.value.digest,
+      )
+    )
+      throw new ForbiddenException("approval_proposal_mismatch");
+    if (caseConfig(e).approvalRules) {
+      const graph = await this.runtime
+        .require(ProjectPipelinesRuntimeCapability)
+        .graph(c, c.work.instanceId);
+      if (
+        graph.roundId !== c.work.roundId ||
+        !graph.nodes.some(
+          (node) =>
+            node.id === d.nodeInstanceId &&
+            node.projection.nodeKey ===
+              (proposal.nodeKey === "propose" ? "approve" : "accept"),
+        )
+      )
+        throw new ForbiddenException("approval_node_mismatch");
+    }
     const result: Result = {
       caseId: e.id,
       roundId: c.work.roundId,

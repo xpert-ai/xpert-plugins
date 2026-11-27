@@ -1,8 +1,9 @@
 import { ConflictException } from "@nestjs/common";
 import { z } from "zod/v3";
 import type { ProjectHumanAccess } from "@xpert-ai/plugin-sdk";
-import { PROJECT_TYPE } from "./definition.js";
-import { configSchema } from "./model.js";
+import { approvalRuleSchema } from "@xpert-ai/contracts";
+import { PROJECT_TYPE, STEPS } from "./definition.js";
+import { configSchema, type Config } from "./model.js";
 
 const orderProject = z.object({
   applicationKey: z.literal(PROJECT_TYPE.applicationKey),
@@ -12,7 +13,10 @@ const scopedAccess = orderProject.extend({
   applicationBindings: z.object({
     coordinatorId: z.string().uuid(),
     roles: configSchema.shape.assistants.unwrap().strip(),
-    settings: z.object({ members: configSchema.shape.approvers.unwrap().strip() }),
+    settings: z.object({
+      members: z.record(z.array(z.string().uuid())),
+      approvals: z.record(approvalRuleSchema).optional(),
+    }),
   }),
 });
 export function organizationConfig(access: ProjectHumanAccess) {
@@ -20,7 +24,36 @@ export function organizationConfig(access: ProjectHumanAccess) {
   if (!parsed.success)
     throw new ConflictException("organization_application_setup_required");
   const { coordinatorId, roles, settings } = parsed.data.applicationBindings;
-  return { coordinatorId, config: { assistants: roles, approvers: settings.members } };
+  if (!settings.approvals) {
+    const legacy = configSchema.shape.approvers
+      .unwrap()
+      .strip()
+      .safeParse(settings.members);
+    if (!legacy.success)
+      throw new ConflictException("organization_application_setup_required");
+    return {
+      coordinatorId,
+      config: { assistants: roles, approvers: legacy.data },
+    };
+  }
+  if (STEPS.some((step) => !settings.approvals?.[step.key]))
+    throw new ConflictException("organization_application_setup_required");
+  return {
+    coordinatorId,
+    config: { assistants: roles, approvalRules: settings.approvals },
+  };
+}
+
+export function orderApprovalRules(config: Config) {
+  return (
+    config.approvalRules ??
+    Object.fromEntries(
+      Object.entries(config.approvers ?? {}).map(([key, userIds]) => [
+        key,
+        { userIds },
+      ]),
+    )
+  );
 }
 
 const maintenanceRole = orderProject.extend({

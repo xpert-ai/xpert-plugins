@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { organizationConfig } from "./organization-config.js";
 import { installationSchema } from "./model.js";
 
+import { configuration } from "./configuration.js";
 import { PROJECT_TYPE } from "./definition.js";
 
 const project = {
@@ -59,6 +60,26 @@ describe("organization margin configuration", () => {
     expect(selected.coordinatorId).toBe(coordinatorId);
     expect(selected.config.assistants).toEqual(roles);
     expect(selected.config.factsBinding?.source).toEqual(binding.source);
+  });
+  it("defaults both gates for older installs and binds their new assignments independently", () => {
+    const defaults = organizationConfig(access).config.approvalRules!;
+    expect(defaults.approve.projectRoles).toEqual(["owner", "manager"]);
+    expect(defaults.accept).toEqual(defaults.approve);
+    const approvals = {
+      approve: { userIds: [randomUUID()] },
+      accept: { groupIds: [randomUUID()] },
+    };
+    const selected = organizationConfig({
+      ...project,
+      applicationBindings: {
+        coordinatorId,
+        roles,
+        settings: { queries, approvals },
+      },
+    });
+    const { binding } = configuration(roles, selected.config.approvalRules);
+    expect(binding.roleBindings.approve.approval).toEqual(approvals.approve);
+    expect(binding.roleBindings.accept.approval).toEqual(approvals.accept);
   });
   it("rejects old tenant bindings, missing setup, and a mismatched provider", () => {
     expect(installationSchema.parse({ assistants: roles, ...queries })).toEqual(

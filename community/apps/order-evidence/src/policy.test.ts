@@ -15,7 +15,12 @@ import { validateStageEvidence, type PriorEvidence } from "./policy.js";
 import { OrderService, digest, owner } from "./service.js";
 import { OrderRulesService } from "./improvement/rules.service.js";
 import { OrderImprovementService } from "./improvement/source.service.js";
-import { configSchema, resultSchema, finalizeSchema } from "./model.js";
+import {
+  OrderCase,
+  configSchema,
+  resultSchema,
+  finalizeSchema,
+} from "./model.js";
 const c: ProjectPipelineOperationContext = {
   actor: {
     tenantId: randomUUID(),
@@ -61,6 +66,34 @@ const service = () =>
     ),
   );
 describe("order decision boundaries", () => {
+  it("checks the gate, proposal and pinned rule before accepting a platform-authorized actor", async () => {
+    const orders = service();
+    vi.spyOn(orders.runtime, "require").mockReturnValue({
+      assertManage: vi.fn(),
+    });
+    const approval = { groupIds: [randomUUID()] };
+    vi.spyOn(orders, "pinned").mockResolvedValue(
+      Object.assign(new OrderCase(), {
+        revision: 1,
+        bindingsJson: JSON.stringify({ approvalRules: { contract: approval } }),
+      }),
+    );
+    vi.spyOn(orders, "input").mockResolvedValue(result("contract"));
+    expect(
+      await orders.authorize(c, "approve-contract", "approved", approval),
+    ).toBe(true);
+    expect(
+      await orders.authorize(c, "approve-engineering", "approved", approval),
+    ).toBe(false);
+    expect(
+      await orders.authorize(c, "approve-contract", "approved", {
+        userIds: [c.actor.userId],
+      }),
+    ).toBe(false);
+    expect(await orders.authorize(c, "configured-approvers", "approved")).toBe(
+      false,
+    );
+  });
   it("authorizes only the assigned project maintenance Assistant without requiring publishers", async () => {
     const orders = service();
     const maintenance = new OrderImprovementService(orders, new OrderRulesService(orders.db, orders.runtime));

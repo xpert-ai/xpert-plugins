@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { canPublishMethod, maintenanceAssistantId, organizationConfig } from "./organization-config.js";
 import { installationSchema } from "./model.js";
+import { configuration } from "./configuration.js";
 import { PROJECT_TYPE } from "./definition.js";
 
 const project = {
@@ -36,6 +37,35 @@ describe("organization order configuration", () => {
     expect(selected.coordinatorId).toBe(coordinatorId);
     expect(selected.config.assistants).toEqual(roles);
     expect(selected.config.approvers).toEqual(members);
+  });
+  it("binds the selection to its own gate and rejects a partial organization configuration", () => {
+    const approvals = Object.fromEntries(
+      Object.keys(roles).map((key) => [key, { userIds: members[key] }]),
+    );
+    const contract = {
+      groupIds: [randomUUID()],
+      projectRoles: ["manager" as const],
+    };
+    const read = (rules: Record<string, unknown>) =>
+      organizationConfig({
+        ...project,
+        applicationBindings: {
+          coordinatorId,
+          roles,
+          settings: { members: {}, approvals: rules },
+        },
+      });
+    const selected = read({ ...approvals, contract });
+    const config = configuration(roles, false, selected.config.approvalRules);
+    expect(config.binding.roleBindings["approve-contract"].approval).toEqual(
+      contract,
+    );
+    expect(config.binding.roleBindings["approve-procurement"].approval).toEqual(
+      approvals.procurement,
+    );
+    expect(() => read({ contract })).toThrow(
+      "organization_application_setup_required",
+    );
   });
   it("resolves maintenance and publication independently of order-stage approvers", () => {
     const assistant = randomUUID();

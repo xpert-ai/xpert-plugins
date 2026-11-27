@@ -250,6 +250,38 @@
               },
               "organizationSetup": [
                 {
+                  "key": "approve",
+                  "label": {
+                    "en_US": "Approve the action plan",
+                    "zh_Hans": "人类批准当前方案"
+                  },
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "defaultProjectRoles": [
+                    "owner",
+                    "manager"
+                  ]
+                },
+                {
+                  "key": "accept",
+                  "label": {
+                    "en_US": "Accept the review result",
+                    "zh_Hans": "人类验收复查结果"
+                  },
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "defaultProjectRoles": [
+                    "owner",
+                    "manager"
+                  ]
+                },
+                {
                   "key": "analysisBinding",
                   "label": {
                     "en_US": "Margin analysis query",
@@ -414,8 +446,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限；Data Xpert 资源与只读动作需明确授权。内置数据为合成样本，本地回执不代表 SAP 写回或真实业务成效。"
                 },
                 "initializationSummary": {
-                  "en_US": "Initialization binds the published Assistants for this organization. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
-                  "zh_Hans": "初始化时自动绑定本组织的财务、采购和执行角色。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。"
+                  "en_US": "Initialization binds the published Assistants for this organization. Assign approvers separately for the plan and final review. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织的财务、采购和执行角色。分别配置方案批准和复查验收的审批人。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {
@@ -682,6 +714,38 @@
               },
               "organizationSetup": [
                 {
+                  "key": "approve",
+                  "label": {
+                    "en_US": "Approve the action plan",
+                    "zh_Hans": "人类批准当前方案"
+                  },
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "defaultProjectRoles": [
+                    "owner",
+                    "manager"
+                  ]
+                },
+                {
+                  "key": "accept",
+                  "label": {
+                    "en_US": "Accept the review result",
+                    "zh_Hans": "人类验收复查结果"
+                  },
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "defaultProjectRoles": [
+                    "owner",
+                    "manager"
+                  ]
+                },
+                {
                   "key": "analysisBinding",
                   "label": {
                     "en_US": "Margin analysis query",
@@ -846,8 +910,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限；Data Xpert 资源与只读动作需明确授权。内置数据为合成样本，本地回执不代表 SAP 写回或真实业务成效。"
                 },
                 "initializationSummary": {
-                  "en_US": "Initialization binds the published Assistants for this organization. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
-                  "zh_Hans": "初始化时自动绑定本组织的财务、采购和执行角色。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。"
+                  "en_US": "Initialization binds the published Assistants for this organization. Assign approvers separately for the plan and final review. Choose an authorized connection and model to preview the November 2026 Suzhou M200 margin, purchase facts and review. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织的财务、采购和执行角色。分别配置方案批准和复查验收的审批人。选择已授权的连接和业务模型，试读 2026 年 11 月苏州一厂精密电机 M200 的毛利、采购及复查数据。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {

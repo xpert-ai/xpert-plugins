@@ -3,6 +3,7 @@ import {
   pluginArtifactTableName,
   analyticsBindingSchema,
 } from "@xpert-ai/plugin-sdk";
+import { marginApprovalsSchema } from "./approval.js";
 import type { AnalyticalDataset } from "@xpert-ai/contracts";
 import { z } from "zod/v3";
 export const installationSchema = z.object({});
@@ -17,6 +18,7 @@ export const configSchema = z
       })
       .strict()
       .optional(),
+    approvalRules: marginApprovalsSchema.optional(),
     analysisBinding: analyticsBindingSchema.optional(),
     factsBinding: analyticsBindingSchema.optional(),
     reviewBinding: analyticsBindingSchema.optional(),

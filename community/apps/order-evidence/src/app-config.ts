@@ -1,5 +1,5 @@
-import type { PluginMarketplaceContribution } from "@xpert-ai/contracts";
-import { ICON, ROLES, ALL_ROLES, templateKey, agentKey } from "./definition.js";
+import type { ApprovalProjectRole, PluginMarketplaceContribution } from "@xpert-ai/contracts";
+import { ICON, ROLES, STEPS, ALL_ROLES, templateKey, agentKey } from "./definition.js";
 
 export const APP_COVER = "./assets/brand/order-evidence-cover-zh-v1.png";
 
@@ -7,12 +7,19 @@ const text = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans });
 
 const organizationSetup = {
   organizationSetup: [
-    ...ROLES.filter(role => role.key !== "coordinator").map(role => ({
-      key: role.key, kind: "members" as const,
-      label: text(role.key + " approvers", role.title.replace(" Assistant", "") + "审批人"),
+    ...STEPS.map((step) => ({
+      key: step.key,
+      kind: "approvers" as const,
+      projectRoles: ["owner", "manager"] satisfies ApprovalProjectRole[],
+      label: text(step.key + " approval", step.human),
     })),
-    {key: "capabilityPublishers", kind: "members" as const, optional: true, label: text("Method publishers", "判断方法发布人（可选）")}
-  ]
+    {
+      key: "capabilityPublishers",
+      kind: "members" as const,
+      optional: true,
+      label: text("Method publishers", "判断方法发布人（可选）"),
+    },
+  ],
 };
 
 export const app = {
@@ -128,8 +135,8 @@ export const app = {
         "访问遵循组织、工作空间及项目权限。当前演示使用合成业务快照与本地决定记录，不调用 SAP 或 Data Xpert，不产生生产交易。",
       ),
       initializationSummary: text(
-        "Initialization binds the published Assistants for this organization. Select a human approver for each stage. Existing installations can complete these selections in place.",
-        "初始化时自动绑定本组织已发布的角色，请为六个阶段分别选择审批人。已有实例可在应用详情补全配置。",
+        "Initialization binds the published Assistants for this organization. For each gate, select organization users, groups or project roles. Existing installations can complete these selections in place.",
+        "初始化时自动绑定本组织已发布的角色，请为六个审批节点分别选择组织成员、用户组或项目角色。已有实例可在应用详情补全配置。",
       ),
       initializationSteps: [
         text("Check an available primary model.", "检查可用主模型。"),
