@@ -23,6 +23,9 @@ async function setup(t) {
   const url = 'https://platform.test/artifacts/view/abc?token=exact%2Bvalue&version=1'
   const state = { published: { versionId: 'v1', versionNumber: 1, title: 'Dashboard' }, issues: [],
     link: { status: 'active', versionMode: 'latest', url } }
+  const tokenState = { artifactId: 'dashboard', versionId: 'v1', versionNumber: 1, title: 'Dashboard', canShare: true,
+    datasets: [{ key: 'sales', title: 'Regional sales', fields: ['Region', 'Amount'], controls: ['region'] }], link: null }
+  const tokenCalls = []
   let clipboard = '', copyMode = 'success', copyCalls = 0, releaseRevoke
   document.execCommand = command => {
     assert.equal(command, 'copy')
@@ -49,9 +52,26 @@ async function setup(t) {
         if (id === '@xpert-ai/plugin-shadcn-ui/i18n') return i18nUi
         if (id === './share-recipients') return { ShareRecipients: () => null }
         if (id === './group-grant-panel') return { GroupGrantPanel: () => null }
+        if (id === './token-share-panel') return load('token-share-panel.tsx')
         if (id === './i18n') return load('i18n.ts')
         if (id.startsWith('./locales/')) return require(`../src/remote/${id}`)
         if (id === './bridge') return { captureViewScope: () => () => {}, requestHost: async (kind, request) => {
+          if (kind === 'invokeClientCommand') {
+            assert.equal(request.commandKey, 'artifact.token-shares.manage')
+            tokenCalls.push(request.payload)
+            if (request.payload.action === 'inspect') return { success: true, data: tokenState }
+            if (request.payload.action === 'create') {
+              assert.equal(request.payload.confirmed, true)
+              assert.equal(request.payload.expectedLinkId, tokenState.link?.id ?? null)
+              tokenState.link = { id: `link-${tokenCalls.length}`, slug: 'token-slug', versionId: 'v1', status: 'active', expiresAt: request.payload.expiresAt, url: 'https://platform.test/artifacts/open/token-slug' }
+              return { success: true, data: { link: tokenState.link, url: tokenState.link.url + '#token=one-time-secret' } }
+            }
+            if (request.payload.action === 'revoke') {
+              assert.equal(request.payload.expectedLinkId, tokenState.link.id)
+              tokenState.link = null
+              return { success: true, data: { success: true } }
+            }
+          }
           assert.equal(kind, 'executeAction')
           assert.equal(request.input.artifactId, 'dashboard')
           if (request.actionKey === 'revoke-share') {
@@ -80,6 +100,15 @@ async function setup(t) {
     assert.ok(input())
     return messages
   }
+  async function tokenShare() {
+    await render(null)
+    copyMode = 'success'; copyCalls = 0
+    const messages = load('i18n.ts').messages('en')
+    await render(React.createElement(load('token-share-panel.tsx').TokenSharePanel, {
+      artifactId: 'dashboard', versionId: 'v1', versions: [{ versionId: 'v1', versionNumber: 1 }], t: messages
+    }))
+    return messages
+  }
   t.after(async () => {
     await act(async () => root.unmount())
     // Radix restores focus asynchronously; finish that cleanup before restoring DOM globals.
@@ -90,7 +119,7 @@ async function setup(t) {
       else delete globalThis[key]
     }
   })
-  return { React, ui, render, share, click, button, input, url,
+  return { React, ui, render, share, tokenShare, tokenState, tokenCalls, click, button, input, url,
     clipboard: () => clipboard, copyCalls: () => copyCalls,
     failCopy: mode => { copyMode = mode },
     releaseRevoke: async () => { await act(async () => releaseRevoke()) }
@@ -173,5 +202,65 @@ test('shared Input refs and share-link copying', async t => {
     assert.equal(app.copyCalls(), 0)
     await app.releaseRevoke()
     assert.equal(app.input(), null)
+  })
+  await t.test('token consent is explicit, copying works, reopening hides the secret and rotation requires new consent', async () => {
+    const labels = await app.tokenShare()
+    assert.equal(app.button(labels.tokenShareCreate).disabled, true)
+    assert.match(document.body.textContent, /Regional sales/)
+    const checkboxes = () => [...document.querySelectorAll('[role="checkbox"]')]
+    await app.click(checkboxes()[0])
+    await app.click(checkboxes()[1])
+    await app.click(app.button(labels.tokenShareCreate))
+    assert.equal(app.tokenCalls.at(-1).expiresAt, null)
+    const firstId = app.tokenState.link.id
+    const secret = () => document.querySelector(`input[aria-label="${labels.tokenShareUrl}"]`)
+    assert.ok(secret().value.endsWith('#token=one-time-secret'))
+    await app.click(app.button(labels.copyLink))
+    assert.equal(app.clipboard(), secret().value)
+    assert.equal(checkboxes().length, 1, 'Consent is replaced by persisted authorization status')
+    assert.match(document.querySelector('[role="status"]').textContent, new RegExp(labels.tokenShareAuthorized))
+    assert.equal(app.button(labels.tokenShareRotate).disabled, false)
+    await app.tokenShare()
+    assert.equal(secret(), null)
+    assert.ok(document.body.textContent.includes(labels.tokenShareHidden))
+    assert.ok(document.querySelector('[role="status"]').textContent.includes(labels.tokenShareAuthorized))
+    assert.equal(checkboxes()[0].getAttribute('aria-checked'), 'true', 'Reopening preserves the existing never-expire policy')
+    const beforeRotation = app.tokenCalls.length
+    await app.click(app.button(labels.tokenShareRotate))
+    assert.equal(app.tokenCalls.length, beforeRotation, 'Opening confirmation does not change authority')
+    assert.equal(app.button(labels.tokenShareRotateConfirm).disabled, true)
+    assert.ok(document.querySelector('[role="alertdialog"]').textContent.includes('Regional sales'))
+    assert.ok(document.querySelector('[role="alertdialog"]').textContent.includes(labels.shareNoExpiry))
+    await app.click(document.querySelector('[role="alertdialog"] [role="checkbox"]'))
+    await app.click(app.button(labels.cancel))
+    assert.equal(app.tokenState.link.id, firstId)
+    await app.click(app.button(labels.tokenShareRotate))
+    assert.equal(app.button(labels.tokenShareRotateConfirm).disabled, true, 'Cancellation discards pending consent')
+    await app.click(document.querySelector('[role="alertdialog"] [role="checkbox"]'))
+    await app.click(app.button(labels.tokenShareRotateConfirm))
+    assert.notEqual(app.tokenState.link.id, firstId)
+    assert.equal(app.tokenCalls.at(-1).expectedLinkId, firstId)
+    assert.ok(document.querySelector('[role="status"]').textContent.includes(labels.tokenShareAuthorized))
+    await app.click(app.button(labels.revokeShare))
+    await app.click(document.querySelector('[role="alertdialog"] button:last-child'))
+    assert.equal(app.tokenState.link, null)
+    assert.equal(secret(), null)
+    assert.equal(app.button(labels.tokenShareCreate).disabled, true)
+    assert.equal(document.querySelector('[role="status"]'), null)
+  })
+  await t.test('expired grants are not presented as active authorization', async () => {
+    app.tokenState.link = { id: 'expired', slug: 's', versionId: 'v1', status: 'expired', expiresAt: '2020-01-01T00:00:00Z', url: 'https://platform.test/artifacts/open/s' }
+    const labels = await app.tokenShare()
+    assert.ok(document.querySelector('[role="status"]').textContent.includes(labels.tokenShareExpired))
+    assert.ok(!document.querySelector('[role="status"]').textContent.includes(labels.tokenShareAuthorized))
+    assert.equal(app.button(labels.tokenShareRotate).disabled, true)
+  })
+  await t.test('source permission failure blocks token creation but still permits revocation', async () => {
+    app.tokenState.canShare = false
+    app.tokenState.link = { id: 'unavailable-source', slug: 's', versionId: 'v1', status: 'active', expiresAt: null, url: 'https://platform.test/artifacts/token/s' }
+    const labels = await app.tokenShare()
+    assert.equal(app.button(labels.tokenShareRotate).disabled, true)
+    assert.equal(app.button(labels.revokeShare).disabled, false)
+    assert.ok(document.body.textContent.includes(labels.tokenSourceUnavailable))
   })
 })

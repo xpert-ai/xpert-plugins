@@ -60,6 +60,12 @@ export class FileAnalyticsProvider implements AnalyticsQueryProvider {
     await this.file(definition, context)
   }
 
+  /** Explicit bearer-audience approval requires management of the exact source Project.
+   * The host pins the published binding and rechecks this authority on every request. */
+  async authorizeTokenSharing(binding: AnalyticsBinding, context: AnalyticsProviderContext) {
+    await this.authorizeGroupSharing(binding, context)
+  }
+
   private check(context: AnalyticsProviderContext) {
     context.signal.throwIfAborted()
     if (Date.now() >= context.deadlineAt) throw new Error('FILE_DATASET_DEADLINE_EXCEEDED')

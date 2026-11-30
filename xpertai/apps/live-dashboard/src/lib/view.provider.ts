@@ -40,6 +40,7 @@ export class DashboardViewProvider implements IXpertViewExtensionProvider {
       dataSource: { mode: 'platform', querySchema: { supportsSelection: true, supportsParameters: true, supportsPagination: true, defaultPageSize: 50 }, cache: { enabled: false } },
       fileAccess: { purposes: ['download'] },
       clientCommands: [{ key: 'workbench.resource.open', label: text('Open authorized resource', '打开授权资源') }, { key: 'artifact.use-grants.manage', label: text('Manage group authorization', '管理群聊授权') }, { key: 'workbench.content.close' }, { key: 'workbench.content.status' }, { key: 'workbench.content.resolve' }, { key: ASSISTANT_CONTEXT_SET_COMMAND, label: text('Select dashboard for Assistant', '设置助理当前看板') },
+        { key: 'artifact.token-shares.manage', label: text('Manage token sharing', '管理 Token 分享') },
         { key: ASSISTANT_CHAT_SEND_MESSAGE_COMMAND, label: text('Create with Assistant', '交给助理制作') },
         { key: ARTIFACT_PRESENTATION_OPEN_COMMAND, label: text('Open shared page', '打开独立页面') },
         { key: WORKBENCH_NAVIGATION_OPEN_COMMAND, label: text('Open dashboard', '打开看板') }],
