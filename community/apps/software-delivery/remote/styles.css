@@ -1,0 +1,83 @@
+@import "@xpert-ai/plugin-shadcn-ui/style.css";
+:root {
+  font-family: var(--xui-font-family, system-ui, sans-serif);
+  color: var(--foreground);
+  background: var(--background);
+}
+body {
+  margin: 0;
+}
+.delivery-page {
+  min-height: 100vh;
+}
+.delivery-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+}
+.header-top,
+.header-heading,
+.header-meta,
+.header-meta > div,
+.section-toolbar,
+.project-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.header-top,
+.section-toolbar {
+  justify-content: space-between;
+}
+.header-heading p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.header-heading h1 {
+  margin: 0.25rem 0 0;
+}
+.header-icon {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.header-meta {
+  margin: 1rem 0 0;
+  gap: 1.5rem;
+}
+.header-meta dt {
+  color: var(--muted-foreground);
+}
+.header-meta dd {
+  margin: 0;
+}
+.delivery-content {
+  padding: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+.field,
+.grant-form,
+.project-choices {
+  display: grid;
+  gap: 0.75rem;
+}
+.section-toolbar h2 {
+  margin: 0;
+}
+.project-choices {
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.header-heading h1 {font-size:2rem;font-weight:600;line-height:1.2}
+.header-icon {border:1px solid var(--border);border-radius:1rem;background:var(--background);color:var(--primary)}
+.header-icon svg {width:2rem;height:2rem}
+.section-toolbar h2 {font-size:1.125rem;font-weight:600}
+.delivery-page {height:100vh;overflow:auto}

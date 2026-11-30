@@ -1,0 +1,12 @@
+@import "@xpert-ai/plugin-shadcn-ui/style.css";
+body { margin: 0; }
+.results-page { height: 100vh; overflow: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.results-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.results-toolbar h1, .results-toolbar h2, .results-toolbar p { margin: 0; }
+.results-version { display: flex; align-items: center; gap: .75rem; }
+.results-case { display: grid; gap: 1rem; }
+.results-brief { flex: 1; min-width: min(100%, 20rem); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.results-records { min-width: 0; overflow-x: auto; }
+.results-requirement, .results-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
+.results-summary { min-width: 18rem; max-width: 48rem; margin: 0; }
+.results-sha { overflow-wrap: anywhere; display: block; min-width: 12rem; max-width: 24rem; }
