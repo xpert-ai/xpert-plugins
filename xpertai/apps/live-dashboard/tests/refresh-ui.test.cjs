@@ -186,6 +186,24 @@ test('refresh preserves the selected dashboard definition', async t => {
     assert.equal(h.queries.at(-1).input.controls.region, 'west')
     assert.equal(document.querySelector('#region').value, 'west')
   })
+  await t.test('failed data stays inside the canvas and an explicit retry recovers the same published version', async t => {
+    const h = await setup(t)
+    h.backend.calls.denied = true
+    await h.startOpen({ mode: 'published', versionId: h.v1.versionId })
+    const alert = document.querySelector('.canvas-panel [role="alert"]')
+    assert.ok(alert)
+    assert.match(alert.textContent, /First version/)
+    assert.match(alert.textContent, /Dashboard data could not be loaded/)
+    assert.match(alert.textContent, /does not grant data source access/)
+    assert.equal(document.querySelector('.dashboard-shell > [role="alert"]'), null)
+    const before = h.backend.calls.queries.length
+    h.backend.calls.denied = false
+    await h.click('Reload data')
+    assert.equal(document.querySelector('[role="alert"]'), null)
+    assert.ok(h.backend.calls.queries.length > before)
+    assert.equal(h.selectedVersion(), h.v1.versionId)
+    assert.equal(h.queries.at(-1).input.versionId, h.v1.versionId)
+  })
   await t.test('a draft receipt cannot replace a pinned published version', async t => {
     const h = await setup(t)
     await h.open({ mode: 'published', versionId: h.v1.versionId })
