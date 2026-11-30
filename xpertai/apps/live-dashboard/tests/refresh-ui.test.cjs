@@ -77,7 +77,7 @@ async function setup(t, stage = 'edited', html = false) {
     const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true
     } }).outputText
-    vm.runInNewContext(code, { exports: api, window: dom.window, document: dom.window.document, console, Error, clearTimeout, AbortController,
+    vm.runInNewContext(code, { exports: api, window: dom.window, document: dom.window.document, HTMLInputElement: dom.window.HTMLInputElement, console, Error, clearTimeout, AbortController,
       require: key => {
         if (key === 'react') return React
         if (key === '@xpert-ai/plugin-shadcn-ui') return ui
@@ -102,7 +102,6 @@ async function setup(t, stage = 'edited', html = false) {
         for (const [module, symbol] of [['evidence-app', 'EvidenceApp'], ['sources-panel', 'SourcesPanel'], ['import-dialog', 'ImportDialog'], ['share-dialog', 'ShareDialog'], ['dashboard-starter', 'DashboardStarter']]) {
           if (key === `./${module}`) return { [symbol]: () => null }
         }
-        if (key === './viewer-controls') return { ViewerControls: props => props.children }
         if (['./i18n', './save-progress'].includes(key)) return load(key.slice(2) + '.ts')
         if (key.startsWith('./locales/')) return require(`../src/remote/${key}`)
         return require(key.startsWith('../lib/') ? key.replace('../lib/', '../dist/lib/') : key)
@@ -136,6 +135,11 @@ async function setup(t, stage = 'edited', html = false) {
     fill: async (selector, value) => {
       const element = document.querySelector(selector)
       await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set.call(element, value); element.dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
+    },
+    enter: async (selector, isComposing = false) => {
+      const event = new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing })
+      await act(async () => document.querySelector(selector).dispatchEvent(event)); await flush()
+      return event.defaultPrevented
     }
   }
 }
@@ -179,12 +183,41 @@ test('refresh preserves the selected dashboard definition', async t => {
   await t.test('a first draft refresh preserves applied filters', async t => {
     const h = await setup(t, 'initial')
     await h.open({ mode: 'draft' })
+    assert.ok(document.querySelector('header #region'), 'Filters are available in the header without opening a menu')
     await h.fill('#region', 'west'); await h.click('Apply filters')
     await h.click('Refresh')
     assert.equal(h.selections.at(-1).draftRevision, 1)
     assert.equal(h.requests.at(-1).parameters.versionId, undefined)
     assert.equal(h.queries.at(-1).input.controls.region, 'west')
     assert.equal(document.querySelector('#region').value, 'west')
+  })
+  await t.test('header Enter queries locally and ignores composition and button key events', async t => {
+    const h = await setup(t, 'initial')
+    await h.open({ mode: 'draft' })
+    await h.fill('#region', 'west')
+    const before = h.queries.length
+    assert.equal(document.querySelector('#region').closest('form'), null)
+    assert.equal(await h.enter('#region', true), false)
+    assert.equal(await h.enter('.dashboard-filters button'), false)
+    assert.equal(h.queries.length, before)
+    assert.equal(await h.enter('#region'), true, 'prevent native navigation in sandboxed frames')
+    assert.equal(h.queries.length, before + 1)
+    assert.equal(h.queries.at(-1).input.controls.region, 'west')
+    await h.click('Enable periodic refresh'); await h.tick()
+    assert.equal(h.queries.at(-1).input.controls.region, 'west')
+  })
+  await t.test('pending refresh disables header filters and ignores another Enter', async t => {
+    const h = await setup(t, 'initial')
+    await h.open({ mode: 'draft' })
+    h.hold(); await h.click('Refresh')
+    assert.equal(document.querySelector('#region').disabled, true)
+    assert.equal(h.button('Apply filters').disabled, true)
+    const before = h.queries.length
+    assert.equal(await h.enter('#region'), true)
+    assert.equal(h.queries.length, before)
+    await h.release()
+    assert.equal(document.querySelector('#region').disabled, false)
+    assert.equal(h.button('Apply filters').disabled, false)
   })
   await t.test('failed data stays inside the canvas and an explicit retry recovers the same published version', async t => {
     const h = await setup(t)
