@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common'
 import type { AnalyticsBinding, AnalyticsProviderDescriptor, AnalyticsValue, JSONValue } from '@xpert-ai/contracts'
-import { AnalyticsProvider, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
+import { AnalyticsProvider, authorizeDataSourceTokenSharing, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
   type AnalyticsQueryProvider, type AnalyticsProviderContext, type AnalyticsProviderResult,
   type DatabaseLocation, type DatabaseWorkbenchAdapter, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
 import { discoverHana, hanaPayloadSchema, parseHanaDiscoveryRequest } from './hana-discovery.js'
@@ -11,6 +11,12 @@ export class HanaAnalyticsProvider implements AnalyticsQueryProvider {
   readonly descriptor: AnalyticsProviderDescriptor = { id: 'hana.sql', name: 'SAP HANA', sourceKinds: ['data-source'],
     dataSourceTypes: ['hana'], operations: [{ name: 'query', contractVersion: 1, readOnly: true }] }
   constructor(@Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry) {}
+
+  /** Token disclosure requires current connection management; pin configuration, not changing query rows. */
+  async authorizeTokenSharing(binding: AnalyticsBinding, context: AnalyticsProviderContext) {
+    hanaPayloadSchema.parse(binding.payload)
+    return authorizeDataSourceTokenSharing(this.runtime, context)
+  }
 
   private async withAdapter<T>(context: AnalyticsProviderContext, location: DatabaseLocation | undefined,
     run: (adapter: DatabaseWorkbenchAdapter) => Promise<T>): Promise<T> {

@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common'
 import type { AnalyticsBinding, AnalyticsProviderDescriptor, AnalyticsValue, JSONValue } from '@xpert-ai/contracts'
 import {
-  AnalyticsProvider, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
+  AnalyticsProvider, authorizeDataSourceTokenSharing, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
   type AnalyticsQueryProvider, type AnalyticsProviderContext, type AnalyticsProviderResult,
   type DatabaseLocation, type DatabaseWorkbenchAdapter, type RuntimeCapabilityRegistry
 } from '@xpert-ai/plugin-sdk'
@@ -12,6 +12,12 @@ import { bindMysqlParameters, mysqlPayloadSchema, normalizeMysqlCell } from './q
 abstract class MysqlProtocolProvider implements AnalyticsQueryProvider {
   abstract readonly descriptor: AnalyticsProviderDescriptor
   constructor(private readonly runtime: RuntimeCapabilityRegistry, private readonly engine: 'mysql' | 'doris') {}
+
+  /** Token disclosure requires current connection management; pin configuration, not changing query rows. */
+  async authorizeTokenSharing(binding: AnalyticsBinding, context: AnalyticsProviderContext) {
+    mysqlPayloadSchema.parse(binding.payload)
+    return authorizeDataSourceTokenSharing(this.runtime, context)
+  }
 
   private async withAdapter<T>(context: AnalyticsProviderContext, location: DatabaseLocation | undefined, run: (adapter: DatabaseWorkbenchAdapter) => Promise<T>): Promise<T> {
     context.signal.throwIfAborted()

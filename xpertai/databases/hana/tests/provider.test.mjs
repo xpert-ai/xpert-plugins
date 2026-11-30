@@ -27,6 +27,40 @@ function fixture(overrides = {}) {
   } })
   return { provider, adapter, calls }
 }
+test('token disclosure rechecks trusted source management and configuration without opening SQL', async () => {
+  const calls = [], ctx = context()
+  let revision = 'connection-v1', allowed = true
+  const provider = new HanaAnalyticsProvider({ require: capability => {
+    assert.equal(capability.id, 'platform.datasource.workbench')
+    return {
+      open: async () => assert.fail('Authorization must not open a database connection'),
+      assertManage: async input => {
+        calls.push(input)
+        if (!allowed) throw new Error('management revoked')
+        return { revision }
+      }
+    }
+  } })
+  assert.deepEqual(await provider.authorizeTokenSharing(binding(), ctx), { sourceVersion: 'connection-v1' })
+  revision = 'connection-v2'
+  assert.deepEqual(await provider.authorizeTokenSharing(binding(), ctx), { sourceVersion: 'connection-v2' })
+  allowed = false
+  await assert.rejects(provider.authorizeTokenSharing(binding(), ctx), /management revoked/)
+  assert.deepEqual(calls, Array.from({ length: 3 }, () => ({ actor, dataSourceId: 'authorized-source' })))
+})
+test('SQL read capability alone never authorizes token disclosure', async () => {
+  const { provider, calls } = fixture()
+  await assert.rejects(provider.authorizeTokenSharing(binding(), context()), /ANALYTICS_TOKEN_SHARING_UNAVAILABLE/)
+  assert.deepEqual(calls, [])
+})
+test('token authorization rejects payload overrides and non-database sources before management access', async () => {
+  let managementCalls = 0
+  const provider = new HanaAnalyticsProvider({ require: () => ({ assertManage: async () => { managementCalls++; return { revision: 'v1' } } }) })
+  for (const payload of [{ ...binding().payload, credentials: {} }, { ...binding().payload, location: { engineCatalog: 'external' } }, { ...binding().payload, sql: ' ' }])
+    await assert.rejects(provider.authorizeTokenSharing(binding({ payload }), context()))
+  await assert.rejects(provider.authorizeTokenSharing(binding(), context({ source: { kind: 'definition', definitionId: 'other' } })), /SOURCE_UNAVAILABLE/)
+  assert.equal(managementCalls, 0)
+})
 test('provider opens the trusted actor/source and forwards repeated parameters without interpolation', async () => {
   const { provider, calls } = fixture(), ctx = context()
   const result = await provider.execute(binding(), { region: null }, ctx)
