@@ -1,5 +1,12 @@
 # @xpert-ai/plugin-agent-runtimes
 
+## 0.4.2
+
+### Patch Changes
+
+- 9e40181: Recognize a typed Codex completion after a recovered transport error while retaining explicit terminal failures and nonzero exits.
+- 59cbe07: Clarify that file-transfer selection does not reduce the assigned implementation and delivery requirements, and continue ordinary implementation and readiness work until completion or a concrete blocker.
+
 ## 0.4.1
 
 ### Patch Changes

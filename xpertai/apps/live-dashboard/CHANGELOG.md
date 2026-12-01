@@ -1,5 +1,23 @@
 # @xpert-ai/plugin-live-dashboard
 
+## 0.8.0
+
+### Minor Changes
+
+- 48f9271: Add organization and specific-account sharing with recipient search, expiry controls, and clear active-link policies. Account shares continue to query with each viewer's own data permissions. Keep authorized dashboards open after data-query failures, with partial results or a recoverable data-unavailable state.
+
+  Add explicit, fixed-version token authorization for live queries without account login, including scope confirmation, expiry or no expiry, token replacement, and revocation. Show the persisted authorization after creation and reopening, and require fresh consent for replacement. Token holders can use only approved queries and published filters; sharing does not grant editing or arbitrary source access.
+
+  Move standard-dashboard filters into the header and simplify the viewer menu. Preserve filters during refresh and auto-refresh, and support Enter without relaxing the iframe sandbox. Use the shared secure browser UUID helper for remote-view requests in embedded contexts where native `crypto.randomUUID` is unavailable.
+
+  Requires matching Xpert platform, Contracts, and plugin SDK support for recipient lookup, token delegation, and the `@xpert-ai/plugin-sdk/browser` entry. Token sharing also requires explicit authorization support from every source provider used by the published dashboard.
+
+### Patch Changes
+
+- d0368c8: Support host-provided TypeORM from 0.3.24 and `@nestjs/typeorm` from 11.0.0 within their existing compatible ranges. Pin development dependencies to the same minimum versions used in PostgreSQL integration tests.
+- a01fe07: Declare data and content activity semantics and descriptive titles for Live Dashboard tools so compatible Xpert/ChatKit releases can summarize tool-call groups without inferring categories from tool names.
+- 47b142e: Hide Office Editor and Live Dashboard views from Workbench recommendations by default. Files, resource cards, and workflows can still open the relevant view on demand.
+
 ## 0.7.3
 
 ### Patch Changes

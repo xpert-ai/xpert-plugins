@@ -1,5 +1,11 @@
 # @xpert-ai/plugin-markdown-editor
 
+## 0.2.2
+
+### Patch Changes
+
+- 733b467: Open the Markdown editor on demand for a selected document and hide its generic view menu entry. Opening Workbench views now defaults to Spaces instead of an empty Markdown tab, while existing document tabs can still be restored.
+
 ## 0.2.1
 
 ### Patch Changes
