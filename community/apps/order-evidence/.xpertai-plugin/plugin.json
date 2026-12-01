@@ -77,6 +77,89 @@
               }
             ],
             "appConfig": {
+              "organizationSetup": [
+                {
+                  "key": "contract",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "contract approval",
+                    "zh_Hans": "销售 / 工程确认要求"
+                  }
+                },
+                {
+                  "key": "engineering",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "engineering approval",
+                    "zh_Hans": "工程负责人批准变更"
+                  }
+                },
+                {
+                  "key": "procurement",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "procurement approval",
+                    "zh_Hans": "采购负责人确认供应"
+                  }
+                },
+                {
+                  "key": "production",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "production approval",
+                    "zh_Hans": "计划负责人批准调整"
+                  }
+                },
+                {
+                  "key": "quality",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "quality approval",
+                    "zh_Hans": "质量 / 授权人确认交付"
+                  }
+                },
+                {
+                  "key": "aftercare",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "aftercare approval",
+                    "zh_Hans": "质量 / 工程确认改进"
+                  }
+                },
+                {
+                  "key": "capabilityPublishers",
+                  "kind": "members",
+                  "optional": true,
+                  "label": {
+                    "en_US": "Method publishers",
+                    "zh_Hans": "判断方法发布人（可选）"
+                  }
+                }
+              ],
               "scope": "organization",
               "assistantTemplateKey": "order-evidence-coordinator",
               "assistantSuite": {
@@ -253,8 +336,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限。当前演示使用合成业务快照与本地决定记录，不调用 SAP 或 Data Xpert，不产生生产交易。"
                 },
                 "initializationSummary": {
-                  "en_US": "Prepare a dedicated workspace and publish the coordinator and six specialists. Before running a Project, bind the published role members and assign authorized human approvers for each stage.",
-                  "zh_Hans": "准备专用工作空间并发布协调者与六个专业 Assistant。运行项目前，需绑定已发布的角色成员，并为各阶段配置具备权限的人类批准人。"
+                  "en_US": "Initialization binds the published Assistants for this organization. For each gate, select organization users, groups or project roles. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个审批节点分别选择组织成员、用户组或项目角色。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {
@@ -266,8 +349,8 @@
                     "zh_Hans": "创建应用专用工作空间。"
                   },
                   {
-                    "en_US": "Install and publish seven Assistant roles.",
-                    "zh_Hans": "安装并发布七个 Assistant 角色。"
+                    "en_US": "Publish the coordinator, six specialists and the method maintenance Assistant.",
+                    "zh_Hans": "发布协调者、六个专业角色和能力维护 Assistant。"
                   }
                 ]
               },
@@ -352,6 +435,89 @@
               }
             ],
             "appConfig": {
+              "organizationSetup": [
+                {
+                  "key": "contract",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "contract approval",
+                    "zh_Hans": "销售 / 工程确认要求"
+                  }
+                },
+                {
+                  "key": "engineering",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "engineering approval",
+                    "zh_Hans": "工程负责人批准变更"
+                  }
+                },
+                {
+                  "key": "procurement",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "procurement approval",
+                    "zh_Hans": "采购负责人确认供应"
+                  }
+                },
+                {
+                  "key": "production",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "production approval",
+                    "zh_Hans": "计划负责人批准调整"
+                  }
+                },
+                {
+                  "key": "quality",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "quality approval",
+                    "zh_Hans": "质量 / 授权人确认交付"
+                  }
+                },
+                {
+                  "key": "aftercare",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
+                  "label": {
+                    "en_US": "aftercare approval",
+                    "zh_Hans": "质量 / 工程确认改进"
+                  }
+                },
+                {
+                  "key": "capabilityPublishers",
+                  "kind": "members",
+                  "optional": true,
+                  "label": {
+                    "en_US": "Method publishers",
+                    "zh_Hans": "判断方法发布人（可选）"
+                  }
+                }
+              ],
               "scope": "organization",
               "assistantTemplateKey": "order-evidence-coordinator",
               "assistantSuite": {
@@ -528,8 +694,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限。当前演示使用合成业务快照与本地决定记录，不调用 SAP 或 Data Xpert，不产生生产交易。"
                 },
                 "initializationSummary": {
-                  "en_US": "Prepare a dedicated workspace and publish the coordinator and six specialists. Before running a Project, bind the published role members and assign authorized human approvers for each stage.",
-                  "zh_Hans": "准备专用工作空间并发布协调者与六个专业 Assistant。运行项目前，需绑定已发布的角色成员，并为各阶段配置具备权限的人类批准人。"
+                  "en_US": "Initialization binds the published Assistants for this organization. For each gate, select organization users, groups or project roles. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个审批节点分别选择组织成员、用户组或项目角色。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {
@@ -541,8 +707,8 @@
                     "zh_Hans": "创建应用专用工作空间。"
                   },
                   {
-                    "en_US": "Install and publish seven Assistant roles.",
-                    "zh_Hans": "安装并发布七个 Assistant 角色。"
+                    "en_US": "Publish the coordinator, six specialists and the method maintenance Assistant.",
+                    "zh_Hans": "发布协调者、六个专业角色和能力维护 Assistant。"
                   }
                 ]
               },

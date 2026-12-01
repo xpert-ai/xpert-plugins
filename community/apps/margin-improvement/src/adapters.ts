@@ -6,6 +6,7 @@ import {
   type ProjectPipelineAssistantContext,
 } from "@xpert-ai/plugin-sdk";
 import type {
+  ApprovalRule,
   ProjectPipelineEvidenceRef,
   ProjectPipelineSubjectVersion,
 } from "@xpert-ai/contracts";
@@ -66,11 +67,26 @@ export class MarginApproval {
   async evaluate() {
     return { status: "blocked" as const, code: "human_decision_required" };
   }
+  decisionRecipientRoles(selection: string, approval?: ApprovalRule) {
+    return selection === "project-managers" ||
+      (approval && ["approve", "accept"].includes(selection))
+      ? (["owner", "manager"] as const)
+      : [];
+  }
   authorizeDecision(
     c: ProjectPipelineOperationContext,
-    i: { candidateSelectionKey: string; outcome: string },
+    i: {
+      candidateSelectionKey: string;
+      outcome: string;
+      approval?: ApprovalRule;
+    },
   ) {
-    return this.service.authorize(c, i.candidateSelectionKey, i.outcome);
+    return this.service.authorize(
+      c,
+      i.candidateSelectionKey,
+      i.outcome,
+      i.approval,
+    );
   }
 }
 @Injectable()

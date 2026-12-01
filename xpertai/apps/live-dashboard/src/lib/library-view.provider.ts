@@ -40,7 +40,7 @@ export class DashboardLibraryViewProvider implements IXpertViewExtensionProvider
     if (!this.supports(context) || !['agent.workbench','agent.workbench.fixed','agent.workbench.main'].includes(slot)) return []
     return libraryPages.map((key, index) => ({ key, title: titles[key], hostType: 'agent', slot, order: 36 + index, icon: dashboardIcon,
       activation: { projectResource: true, requiredFeatures: [FEATURE] }, source: { provider: LIBRARY_PROVIDER, plugin: PLUGIN_NAME }, refreshable: true,
-      workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: true, label: titles[key], icon: dashboardIcon, order: 36 + index } },
+      workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false, label: titles[key], icon: dashboardIcon, order: 36 + index } },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: key }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', querySchema: { supportsSelection: true, supportsParameters: true, supportsPagination: true, defaultPageSize: 30 }, cache: { enabled: false } },
       clientCommands: [{ key: WORKBENCH_NAVIGATION_OPEN_COMMAND }, { key: 'assistant.composer.insert' }],

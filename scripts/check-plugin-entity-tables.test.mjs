@@ -88,3 +88,46 @@ test('continues to reject unresolved or non-prefixed table expressions', () => {
   assert.equal(nonPrefixed.status, 1)
   assert.match(nonPrefixed.stderr, /uses "project"/)
 })
+
+function packageNamespaceFixture(namespace, tableExpression = "pluginArtifactTableName(ns, 'project')") {
+  return {
+    'package.json': JSON.stringify({ name: '@community/apps-sample', xpert: { plugin: { artifactNamespace: namespace } } }),
+    'src/domain.ts': `
+      import { createRequire } from 'node:module'
+      export const pkg = createRequire(import.meta.url)('../package.json') as {
+        xpert: { plugin: { artifactNamespace: string } }
+      }
+      export const ns = pkg.xpert.plugin.artifactNamespace
+    `,
+    'src/project.entity.ts': `
+      import { Entity } from 'typeorm'
+      import { pluginArtifactTableName } from '@xpert-ai/plugin-sdk'
+      import { ns } from './domain.js'
+      @Entity(${tableExpression})
+      export class ProjectEntity {}
+    `
+  }
+}
+
+test('resolves imported namespace from createRequire package metadata without executing code', () => {
+  const files = packageNamespaceFixture('sample_app')
+  files['src/domain.ts'] += '\nthrow new Error("must not execute")'
+  const result = runFixture(files)
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('enforces the namespace declared in package metadata', () => {
+  const result = runFixture(packageNamespaceFixture('sample_app', "'plugin_other_project'"))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /expected prefix "plugin_sample_app_"/)
+})
+
+test('rejects invalid package namespaces and untrusted loaders', () => {
+  const invalid = runFixture(packageNamespaceFixture('bad-namespace'))
+  assert.equal(invalid.status, 1)
+  const files = packageNamespaceFixture('sample_app')
+  files['src/domain.ts'] = files['src/domain.ts'].replace("from 'node:module'", "from './custom-loader.js'")
+  const untrusted = runFixture(files)
+  assert.equal(untrusted.status, 1)
+  assert.match(untrusted.stderr, /unresolved @Entity/)
+})

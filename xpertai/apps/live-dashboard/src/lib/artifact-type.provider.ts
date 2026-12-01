@@ -29,7 +29,8 @@ export class DashboardArtifactType implements IArtifactTypeProvider {
     kinds: ['file'], content: { mimeTypes: ['application/json'], maxBytes: MAX_DASHBOARD_PACKAGE_BYTES },
     collection: { allowCopy: false },
     useGrants: { audience: 'group', permission: 'read', queryOperations: ['query', 'query-binding'] },
-    sharing: { projectAccess: 'link-audience', accessModes: ['organization_all'], versionModes: ['latest', 'version'],
+    tokenSharing: { queryOperations: ['query', 'query-binding'] },
+    sharing: { projectAccess: 'link-audience', accessModes: ['organization_all', 'custom_principals'], versionModes: ['latest', 'version'],
       allowDownload: false, mutableLinks: true, descriptor: true, shareKey: DASHBOARD_SHARE_KEY },
     presentation: sdk.authenticatedArtifactPresentation?.(DASHBOARD_DOWNLOAD_POLICY) ?? { mode: 'authenticated' }
   }

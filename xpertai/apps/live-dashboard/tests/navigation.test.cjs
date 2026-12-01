@@ -162,6 +162,8 @@ test('collection and document register separate views; document reads do not enu
   const provider = new DashboardViewProvider(service, undefined, { current: async () => null })
   const views = provider.getViewManifests(ctx, 'agent.workbench')
   assert.equal(views.length, 2)
+  assert.equal(views[0].workbench.openMode, 'on-demand')
+  assert.equal(views[0].workbench.menu.enabled, false)
   assert.equal(views[1].key, DOCUMENT_VIEW_KEY)
   assert.equal(views[1].workbench.menu.enabled, false)
   assert.equal(views[1].workbench.fixed, true, 'Workbench discovers document manifests through the fixed slot; content IDs create instances')

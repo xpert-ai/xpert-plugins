@@ -20,7 +20,7 @@ describe('OfficeEditorViewProvider', () => {
   it('registers a platform remote component without embedding sensitive host context', () => {
     const provider = new OfficeEditorViewProvider(createService() as never)
     const context = testContext('agent')
-    const manifests = provider.getViewManifests(context, 'agent.workbench.fixed')
+    const manifests = provider.getViewManifests(context, 'agent.workbench')
 
     expect(provider.supports(context)).toBe(true)
     expect(OFFICE_EDITOR_ROUTE_NAMESPACE).toBe('office-editor')
@@ -29,6 +29,7 @@ describe('OfficeEditorViewProvider', () => {
     expect(manifests[0]).toEqual(
       expect.objectContaining({
         key: OFFICE_EDITOR_VIEW_KEY,
+        workbench: expect.objectContaining({ openMode: 'on-demand', menu: expect.objectContaining({ enabled: false }) }),
         source: expect.objectContaining({
           provider: OFFICE_EDITOR_PROVIDER_KEY
         }),

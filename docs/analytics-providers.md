@@ -17,7 +17,7 @@ A Binding uses one source reference: `{kind:"data-source",dataSourceId}`, `{kind
 
 ## Published dependencies and verification
 
-The eight plugins require published `@xpert-ai/contracts` and `@xpert-ai/plugin-sdk` 3.26.1 or newer, which provide the canonical Analytics API. Their development dependencies are pinned to 3.26.1 in the workspace lockfile. No companion platform checkout or temporary dependency links are required.
+Live Dashboard and the Files, PostgreSQL, MySQL/Doris, and HANA providers require published `@xpert-ai/contracts` and `@xpert-ai/plugin-sdk` 3.40.0 or later in the 3.x series for token sharing. The workspace lockfile records the selected versions for each plugin. No companion platform checkout or temporary dependency links are required.
 
 ```sh
 # From this plugin repository, install the public dependencies with the pinned pnpm.

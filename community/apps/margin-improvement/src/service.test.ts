@@ -2,12 +2,14 @@ import "reflect-metadata";
 import { describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { DataSource } from "typeorm";
+import { DefaultRuntimeCapabilityRegistry } from "@xpert-ai/plugin-sdk";
 import type {
   ProjectPipelineOperationContext,
   RuntimeCapabilityRegistry,
 } from "@xpert-ai/plugin-sdk";
 import { MarginService, digest } from "./service.js";
-import { configSchema, resultSchema } from "./model.js";
+import { resultSchema, MarginCase } from "./model.js";
+import { PROJECT_TYPE } from "./definition.js";
 import { configuration } from "./configuration.js";
 const c: ProjectPipelineOperationContext = {
   actor: {
@@ -35,11 +37,33 @@ const service = () =>
   new MarginService(
     {} as DataSource,
     runtime as unknown as RuntimeCapabilityRegistry,
-    configSchema.parse({}),
   );
 describe("governed margin workflow", () => {
+  it("uses the original instance and coordinator when a started case is retried", async () => {
+    const coordinator = randomUUID();
+    const instanceId = randomUUID();
+    const tool = {
+      surface: "middleware" as const, tenantId: c.actor.tenantId, organizationId: c.actor.organizationId,
+      principal: { type: "user" as const, id: c.actor.userId }, projectId: c.projectId,
+      xpertId: coordinator, agentKey: "Agent_coordinator", host: {},
+    };
+    const assertManage = vi.fn().mockImplementation(async (request) => {
+      if (request.includeApplicationBindings) throw Error("installation_not_ready");
+      return { ...PROJECT_TYPE, canManage: true };
+    });
+    const findOneBy = vi.fn().mockResolvedValue({ coordinatorId: coordinator, instanceId });
+    const db = { getRepository: () => ({ findOneBy }) } as unknown as DataSource;
+    const capabilities = new DefaultRuntimeCapabilityRegistry();
+    vi.spyOn(capabilities, "require").mockReturnValue({ assertManage });
+    const subject = new MarginService(db, capabilities);
+    await expect(subject.start(tool, "retry")).resolves.toMatchObject({ status: "already_started", instanceId });
+    await expect(subject.start({ ...tool, xpertId: randomUUID() }, "retry")).rejects.toThrow("case_coordinator_mismatch");
+    findOneBy.mockResolvedValue(null);
+    await expect(subject.start(tool, "new")).rejects.toThrow("installation_not_ready");
+  });
   it("uses native route, two human gates and published assistant slots", () => {
     const f = configuration();
+    expect(f.binding.limits).not.toHaveProperty("runTimeoutMinutes");
     expect(f.template.executionAuthority).toBe("platform");
     expect(
       f.template.nodes.filter((n) => n.kind === "human_gate"),
@@ -117,6 +141,39 @@ describe("governed margin workflow", () => {
   });
   it("does not accept an agent-provided selector as human authority", async () => {
     expect(await service().authorize(c, "assistant", "approved")).toBe(false);
+  });
+  it("keeps approval and acceptance tied to the matching proposal and saved assignment", async () => {
+    const margin = service();
+    runtime.require.mockReturnValue({ assertManage: vi.fn() });
+    const approve = { groupIds: [randomUUID()] },
+      accept = { userIds: [randomUUID()] };
+    vi.spyOn(margin, "pinned").mockResolvedValue(
+      Object.assign(new MarginCase(), {
+        revision: 1,
+        bindingsJson: JSON.stringify({ approvalRules: { approve, accept } }),
+      }),
+    );
+    vi.spyOn(margin, "input").mockResolvedValue({
+      nodeKey: "review",
+      revision: 1,
+      caseId: randomUUID(),
+      roundId: c.work.roundId,
+      generation: 1,
+      inputDigest: c.work.inputDigest,
+      summary: "review",
+      needsAction: true,
+      evidenceIds: [],
+    });
+    expect(await margin.authorize(c, "accept", "approved", accept)).toBe(true);
+    expect(await margin.authorize(c, "approve", "approved", approve)).toBe(
+      false,
+    );
+    expect(await margin.authorize(c, "accept", "approved", approve)).toBe(
+      false,
+    );
+    expect(await margin.authorize(c, "project-managers", "approved")).toBe(
+      false,
+    );
   });
   it("canonical digest is key-order independent and content sensitive", () => {
     expect(digest({ a: 1, b: 2 })).toBe(digest({ b: 2, a: 1 }));

@@ -159,6 +159,23 @@ function resolveTableName(argument, source, packageInfo, file, seen = new Set())
     return stringLiteral[1]
   }
 
+  // Read a package namespace without executing the plugin's module or require call.
+  const packageMember = expression.match(/^([A-Za-z_$][\w$]*)\.xpert\.plugin\.artifactNamespace$/)
+  if (packageMember) {
+    const initializer = extractConstInitializer(source, packageMember[1])
+    const loader = initializer?.match(/^([A-Za-z_$][\w$]*)\(import\.meta\.url\)\(\s*['"]([^'"]+)['"]\s*\)(?:\s+as\b|\s*$)/)
+    const imported = loader && findNamedImport(source, loader[1])
+    if (imported?.specifier !== 'node:module' || imported.importedName !== 'createRequire') return null
+    const packageFile = resolveImportFile(file, loader[2])
+    if (!packageFile || path.basename(packageFile) !== 'package.json') return null
+    try {
+      const namespace = JSON.parse(readFileForMode(packageFile)).xpert?.plugin?.artifactNamespace
+      return typeof namespace === 'string' && ARTIFACT_NAMESPACE_PATTERN.test(namespace) ? namespace : null
+    } catch {
+      return null
+    }
+  }
+
   const objectName = expression.match(/(?:^|[,{\s])name\s*:\s*['"`]([^'"`]+)['"`]/)
   if (objectName) {
     return objectName[1]
@@ -467,14 +484,17 @@ function findPackageInfo(file) {
   }
 
   let name = null
+  let declaredNamespace = null
   try {
-    name = JSON.parse(readWorkspaceFile(packageJsonPath)).name ?? null
+    const manifest = JSON.parse(readFileForMode(packageJsonPath))
+    name = manifest.name ?? null
+    declaredNamespace = manifest.xpert?.plugin?.artifactNamespace ?? null
   } catch {
     name = null
   }
 
   const root = path.dirname(packageJsonPath)
-  const explicitNamespace = findExplicitArtifactNamespace(root)
+  const explicitNamespace = declaredNamespace ?? findExplicitArtifactNamespace(root)
   const derivedNamespace = name ? derivePluginArtifactNamespace(name) : null
   const namespace = explicitNamespace ?? derivedNamespace
   const packageInfo = {

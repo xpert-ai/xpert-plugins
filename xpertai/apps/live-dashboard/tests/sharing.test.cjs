@@ -5,13 +5,13 @@ const { DashboardPresentationProvider } = require('../dist/lib/presentation.prov
 const { DashboardArtifactType } = require('../dist/lib/artifact-type.provider.js')
 const { DASHBOARD_DOWNLOAD_POLICY } = require('../dist/lib/dashboard-download-policy.js')
 const hostSdk = require('@xpert-ai/plugin-sdk')
-const { DashboardSharingService } = require('../dist/lib/sharing.service.js')
+const { DashboardSharingService, shareInput } = require('../dist/lib/sharing.service.js')
 const { encodeDashboardPackage } = require('../dist/lib/document-package.js')
 const { normalizeAnalyticsResult, resolveAnalyticsParameters } = require('@xpert-ai/plugin-sdk/analytics')
 const example = require('../examples/postgres-sales.json')
 
 function fixture(manifest = example) {
-  const queries = [], links = [], versions = [{ artifactId: randomUUID(), versionId: randomUUID(), versionNumber: 1, current: true, title: 'Published' }]
+  const recipientId = randomUUID(), queries = [], links = [], versions = [{ artifactId: randomUUID(), versionId: randomUUID(), versionNumber: 1, current: true, title: 'Published' }]
   const artifactId = versions[0].artifactId, versionId = versions[0].versionId
   const content = encodeDashboardPackage(manifest, [])
   const context = { actor: { userId: 'teammate', tenantId: 'tenant', organizationId: 'team' },
@@ -28,12 +28,13 @@ function fixture(manifest = example) {
         completeness: { returnedRows: rows.length, totalRows: rows.length, totalAccuracy: 'exact', scope: 'full_query_result', truncated: false } }, randomUUID(), 1000)
     } },
     'platform.artifacts': {
+      async listArtifactShareRecipients(input) { return { items: input.userIds?.includes(recipientId) ? [{ userId: recipientId, name: 'Member', email: 'member@example.test' }] : [], nextOffset: null } },
       async getArtifactShare() { return links.find(link => link.status === 'active') ?? null },
       async ensureArtifactShare(input) {
         const old = links.find(link => link.status === 'active')
-        if (old && old.versionMode === input.versionMode && old.artifactVersionId === input.artifactVersionId) return { link: old }
+        if (old && old.versionMode === input.versionMode && old.artifactVersionId === input.artifactVersionId && JSON.stringify(old.access) === JSON.stringify(input.access)) return { link: old }
         if (old) old.status = 'revoked'
-        const link = { ...input, status: 'active', presentationUrl: `https://platform.test/artifacts/view/${randomUUID()}` }; links.push(link); return { link }
+        const link = { ...input, accessMode: input.access.mode, customPrincipals: input.access.customPrincipals, expiresAt: input.access.expiresAt, status: 'active', presentationUrl: `https://platform.test/artifacts/view/${randomUUID()}` }; links.push(link); return { link }
       },
       async revokeArtifactShare() { for (const link of links) link.status = 'revoked' }
     }
@@ -45,7 +46,7 @@ function fixture(manifest = example) {
     async open(actor, id, version) { assert.equal(version, versionId); return { manifest } },
     async sources() { return [source] }
   }
-  return { context, artifactId, versionId, source, versions, queries, links,
+  return { context, artifactId, versionId, source, versions, queries, links, recipientId,
     owner: { userId: 'creator' }, viewer: new DashboardPresentationProvider(runtime), sharing: new DashboardSharingService(dashboards, runtime) }
 }
 
@@ -120,6 +121,25 @@ test('team shares reuse links, distinguish latest and fixed, revoke and use plat
   assert.notEqual(fixed.link.url, first.link.url)
   assert.equal(f.links[0].status, 'revoked')
   assert.equal(fixed.link.versionId, f.versionId)
+  await f.sharing.revoke(f.owner, f.artifactId)
+  assert.equal((await f.sharing.inspect(f.owner, f.artifactId)).link, null)
+})
+
+test('explicit-account sharing validates current recipients, expiry and persisted audience', async () => {
+  const f = fixture(), expiresAt = new Date(Date.now() + 3600000).toISOString()
+  const input = shareInput.parse({ artifactId: f.artifactId, versionMode: 'version', versionId: f.versionId,
+    accessMode: 'custom_principals', userIds: [f.recipientId], expiresAt })
+  const first = await f.sharing.share(f.owner, input)
+  assert.equal(first.link.accessMode, 'custom_principals')
+  assert.deepEqual(first.link.userIds, [f.recipientId])
+  assert.equal(first.link.expiresAt, expiresAt)
+  assert.deepEqual(f.links[0].access.customPrincipals, [`user:${f.recipientId}`])
+  assert.equal((await f.sharing.share(f.owner, input)).link.url, first.link.url)
+  await assert.rejects(f.sharing.share(f.owner, { ...input, userIds: [randomUUID()] }), /DASHBOARD_SHARE_RECIPIENT_UNAVAILABLE/)
+  assert.equal(f.links.length, 1)
+  for (const patch of [{ userIds: [] }, { userIds: ['organization:team'] }, { expiresAt: new Date(0).toISOString() },
+    { accessMode: 'public_link' }, { accessMode: 'signed_preview' }, { accessMode: 'organization_all' }])
+    assert.equal(shareInput.safeParse({ ...input, ...patch }).success, false)
   await f.sharing.revoke(f.owner, f.artifactId)
   assert.equal((await f.sharing.inspect(f.owner, f.artifactId)).link, null)
 })

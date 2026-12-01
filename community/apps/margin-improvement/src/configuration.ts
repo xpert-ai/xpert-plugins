@@ -11,7 +11,13 @@ import {
   refs,
   operationRef,
 } from "./definition.js";
-export function configuration(assistants: Record<string, string> = {}) {
+import { defaultMarginApprovals } from "./approval.js";
+import type { Config } from "./model.js";
+
+export function configuration(
+  assistants: Record<string, string> = {},
+  approvals: NonNullable<Config["approvalRules"]> = defaultMarginApprovals,
+) {
   const input = (nodeKey: string) => ({
     from: "node_output",
     nodeKey,
@@ -35,7 +41,7 @@ export function configuration(assistants: Record<string, string> = {}) {
     kind: "human_gate",
     laneKey: "human",
     stageKey,
-    candidateRoleKey: "human",
+    candidateRoleKey: key,
     policyRef: refs.approval,
     outcomes: ["approved", "rejected"],
     outcomeLabels: {
@@ -71,9 +77,13 @@ export function configuration(assistants: Record<string, string> = {}) {
     schemaVersion: 1,
     template: {
       key: "margin_improvement.closed_loop",
-      version: "1.0.0",
+      version: "1.0.1",
       title: "经营偏差闭环 · 分析—批准—执行—复查",
       executionAuthority: "platform",
+      hostRequirements: {
+        protocol: 1,
+        features: { "pipeline.approval_assignments": 1 },
+      },
       projectTypes: [PROJECT_TYPE],
       subjectResolverRef: refs.subject,
       topology: { source: "definition" },
@@ -82,7 +92,8 @@ export function configuration(assistants: Record<string, string> = {}) {
           key: r.key,
           allowedKinds: ["assistant"],
         })),
-        { key: "human", allowedKinds: ["human"] },
+        { key: "approve", allowedKinds: ["human"] },
+        { key: "accept", allowedKinds: ["human"] },
         { key: "system", allowedKinds: ["service"] },
       ],
       lanes: [
@@ -94,7 +105,7 @@ export function configuration(assistants: Record<string, string> = {}) {
         })),
         {
           key: "human",
-          roleKey: "human",
+          roleKey: "approve",
           label: "业务负责人 · 批准 / 验收",
           order: 30,
         },
@@ -184,9 +195,18 @@ export function configuration(assistants: Record<string, string> = {}) {
       },
     },
     binding: {
-      templateRef: "margin_improvement.closed_loop@1.0.0",
+      templateRef: "margin_improvement.closed_loop@1.0.1",
       roleBindings: {
-        human: { kind: "human", selectionKey: "project-managers" },
+        approve: {
+          kind: "human",
+          selectionKey: "approve",
+          approval: approvals.approve,
+        },
+        accept: {
+          kind: "human",
+          selectionKey: "accept",
+          approval: approvals.accept,
+        },
       },
       executorBindings: {
         ...Object.fromEntries(
@@ -209,7 +229,6 @@ export function configuration(assistants: Record<string, string> = {}) {
       limits: {
         maxConcurrentExecutions: 1,
         maxTechnicalAttemptsPerNode: 2,
-        runTimeoutMinutes: 180,
       },
     },
   });

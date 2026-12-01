@@ -30,6 +30,8 @@ export function standardDashboardDocument(html: string, inspectorPrefix: string,
   const parsed = new DOMParser().parseFromString(html, 'text/html')
   parsed.documentElement.dataset.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
   parsed.head.insertAdjacentHTML('afterbegin', inspectorPrefix)
+  // The host header owns the title, filters and menu; omit the renderer's duplicate title bar.
+  parsed.head.insertAdjacentHTML('beforeend', '<style data-dashboard-layout>.analytics-top-bar{display:none}</style>')
   parsed.head.insertAdjacentHTML('beforeend', standardThemeStyle(theme))
   return '<!doctype html>' + parsed.documentElement.outerHTML
 }

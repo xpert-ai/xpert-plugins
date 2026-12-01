@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import * as React from 'react'
 import { z } from 'zod/v3'
 import { Button, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -23,7 +24,7 @@ export function ResourceImport({ t, open, onClose, onImported }: { t: T; open: b
   async function upload(file: File) {
     if (file.size > limits.archiveBytes) throw Error('LIBRARY_ARCHIVE_LIMIT')
     const assertCurrent = captureViewScope()
-    if (uploadIntent.current?.file !== file || uploadIntent.current.mode !== mode) uploadIntent.current = { file, mode, id: crypto.randomUUID() }
+    if (uploadIntent.current?.file !== file || uploadIntent.current.mode !== mode) uploadIntent.current = { file, mode, id: createSecureUuid() }
     const buffer = await file.arrayBuffer(); assertCurrent()
     const result = z.object({ success: z.literal(true), data: jobSchema }).parse(await requestHost('executeFileAction', { actionKey: 'resource-import',
       input: { mode, requestId: uploadIntent.current.id }, file: { name: file.name, type: file.type, size: file.size, buffer } }))

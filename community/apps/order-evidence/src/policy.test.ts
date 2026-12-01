@@ -9,12 +9,18 @@ import {
 import { checkProjectPipelineConfiguration } from "@xpert-ai/contracts";
 import { configuration, descriptors } from "./configuration.js";
 import { routingStages } from "./routing.js";
-import { STEPS, refs } from "./definition.js";
+import { PROJECT_TYPE, STEPS, refs } from "./definition.js";
 import { fixture, documentsFor } from "./fixture.js";
 import { validateStageEvidence, type PriorEvidence } from "./policy.js";
 import { OrderService, digest, owner } from "./service.js";
 import { OrderRulesService } from "./improvement/rules.service.js";
-import { configSchema, resultSchema, finalizeSchema } from "./model.js";
+import { OrderImprovementService } from "./improvement/source.service.js";
+import {
+  OrderCase,
+  configSchema,
+  resultSchema,
+  finalizeSchema,
+} from "./model.js";
 const c: ProjectPipelineOperationContext = {
   actor: {
     tenantId: randomUUID(),
@@ -60,6 +66,76 @@ const service = () =>
     ),
   );
 describe("order decision boundaries", () => {
+  it("checks the gate, proposal and pinned rule before accepting a platform-authorized actor", async () => {
+    const orders = service();
+    vi.spyOn(orders.runtime, "require").mockReturnValue({
+      assertManage: vi.fn(),
+    });
+    const approval = { groupIds: [randomUUID()] };
+    vi.spyOn(orders, "pinned").mockResolvedValue(
+      Object.assign(new OrderCase(), {
+        revision: 1,
+        bindingsJson: JSON.stringify({ approvalRules: { contract: approval } }),
+      }),
+    );
+    vi.spyOn(orders, "input").mockResolvedValue(result("contract"));
+    expect(
+      await orders.authorize(c, "approve-contract", "approved", approval),
+    ).toBe(true);
+    expect(
+      await orders.authorize(c, "approve-engineering", "approved", approval),
+    ).toBe(false);
+    expect(
+      await orders.authorize(c, "approve-contract", "approved", {
+        userIds: [c.actor.userId],
+      }),
+    ).toBe(false);
+    expect(await orders.authorize(c, "configured-approvers", "approved")).toBe(
+      false,
+    );
+  });
+  it("authorizes only the assigned project maintenance Assistant without requiring publishers", async () => {
+    const orders = service();
+    const maintenance = new OrderImprovementService(orders, new OrderRulesService(orders.db, orders.runtime));
+    const assistant = randomUUID();
+    const access = { ...PROJECT_TYPE, assistantIds: [assistant], applicationBindings: { roles: { capability: assistant } } };
+    const assertManage = vi.fn().mockResolvedValue(access);
+    const assertAssistant = vi.fn();
+    vi.spyOn(orders.runtime, "require").mockReturnValue({ assertManage, assertAssistant });
+    const tool = {
+      surface: "middleware" as const, tenantId: c.actor.tenantId, organizationId: c.actor.organizationId,
+      principal: { type: "user" as const, id: c.actor.userId }, projectId: c.projectId,
+      xpertId: assistant, agentKey: "Agent_capability", host: {},
+    };
+    await expect(maintenance.authorize(tool)).resolves.toEqual({ actor: c.actor, projectId: c.projectId });
+    expect(assertAssistant).toHaveBeenCalledWith({ actor: c.actor, projectId: c.projectId, assistantId: assistant });
+    await expect(maintenance.authorize({ ...tool, agentKey: "Agent_contract" })).rejects.toThrow("configured_maintenance_assistant_required");
+    assertManage.mockResolvedValue({ ...access, assistantIds: [] });
+    await expect(maintenance.authorize(tool)).rejects.toThrow("configured_maintenance_assistant_required");
+    expect(assertAssistant).toHaveBeenCalledTimes(1);
+  });
+  it("uses the original instance and coordinator when a started case is retried", async () => {
+    const coordinator = randomUUID();
+    const instanceId = randomUUID();
+    const tool = {
+      surface: "middleware" as const, tenantId: c.actor.tenantId, organizationId: c.actor.organizationId,
+      principal: { type: "user" as const, id: c.actor.userId }, projectId: c.projectId,
+      xpertId: coordinator, agentKey: "Agent_coordinator", host: {},
+    };
+    const assertManage = vi.fn().mockImplementation(async (request) => {
+      if (request.includeApplicationBindings) throw Error("installation_not_ready");
+      return { ...PROJECT_TYPE, canManage: true };
+    });
+    const findOneBy = vi.fn().mockResolvedValue({ coordinatorId: coordinator, instanceId });
+    const db = { getRepository: () => ({ findOneBy }) } as unknown as DataSource;
+    const capabilities = new DefaultRuntimeCapabilityRegistry();
+    vi.spyOn(capabilities, "require").mockReturnValue({ assertManage });
+    const subject = new OrderService(db, capabilities, { debug: false }, new OrderRulesService(db, capabilities));
+    await expect(subject.start(tool, "retry")).resolves.toMatchObject({ status: "already_started", instanceId });
+    await expect(subject.start({ ...tool, xpertId: randomUUID() }, "retry")).rejects.toThrow("case_coordinator_mismatch");
+    findOneBy.mockResolvedValue(null);
+    await expect(subject.start(tool, "new")).rejects.toThrow("installation_not_ready");
+  });
   it("requires a native human decision at every stage before advancement", () => {
     const f = configuration();
     expect(

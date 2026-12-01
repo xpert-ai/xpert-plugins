@@ -1,0 +1,69 @@
+{
+  "name": "@community/apps-software-delivery",
+  "version": "0.6.6",
+  "private": true,
+  "type": "module",
+  "description": "Manual software delivery on Xpert-Pro Computer with independent PR review, CI and runtime verification.",
+  "license": "AGPL-3.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "assets/avatars",
+    "README.md",
+    "docs",
+    "blueprints"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build-view.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p remote/tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "verify:dist": "tsc -p tsconfig.json --noEmit && tsc -p remote/tsconfig.json && node test/package-check.mjs"
+  },
+  "xpert": {
+    "plugin": {
+      "level": "system",
+      "artifactNamespace": "software_delivery"
+    }
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.1.13",
+    "@nestjs/core": "^11.1.13",
+    "@nestjs/typeorm": "^11.0.0",
+    "@xpert-ai/contracts": "^3.40.0",
+    "@xpert-ai/plugin-sdk": "^3.40.0",
+    "typeorm": "^0.3.28",
+    "zod": "3.25.67",
+    "@langchain/core": ">=0.3.0"
+  },
+  "devDependencies": {
+    "@nestjs/common": "11.1.13",
+    "@nestjs/core": "11.1.13",
+    "@nestjs/typeorm": "11.0.0",
+    "@xpert-ai/contracts": "3.40.0",
+    "@xpert-ai/plugin-sdk": "3.40.0",
+    "typeorm": "^0.3.28",
+    "zod": "3.25.67",
+    "@langchain/core": "0.3.72",
+    "@types/node": "^22.17.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4",
+    "reflect-metadata": "^0.2.2",
+    "@xpert-ai/plugin-shadcn-ui": "workspace:*",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "esbuild": "^0.27.0",
+    "lucide-react": "1.24.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0"
+  }
+}

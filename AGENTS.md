@@ -2,6 +2,7 @@
 
 ## Remote View UI
 
+- Generate browser UUIDs with `createSecureUuid` from `@xpert-ai/plugin-sdk/browser`. Do not call the secure-context-only `crypto.randomUUID()` or use `Math.random()`/timestamps as a fallback; remote views must support non-secure iframe ancestors while preserving secure randomness.
 - React remote views must compose interactive controls from `@xpert-ai/plugin-shadcn-ui` (Dialog, DialogFooter, Select, Checkbox, Tabs, Command, Button, Input, Textarea, and Table). Do not implement equivalents using native controls, browser confirm/prompt dialogs, or ad hoc ARIA widgets. Vue views should use the shared shadcn-vue package.
 - Preserve the shared shadcn component styles and variants. Host theme variables are the only customization mechanism for typography, density, colors, radius, borders, and shadows. Plugin CSS may arrange page layout, constrain content/viewport dimensions, and format authored document content; do not override component surfaces, title sizes, control heights, or interaction states.
 - Keep semantic HTML for layout and document content. Editor-engine-owned DOM and noninteractive download/NodeView mount elements are not replacement UI widgets. Any plugin-owned controls inside a NodeView must still use the shared UI primitives.

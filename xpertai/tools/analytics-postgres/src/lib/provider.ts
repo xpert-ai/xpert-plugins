@@ -3,7 +3,7 @@ import { BadRequestException, Inject } from '@nestjs/common'
 import { z } from 'zod/v3'
 import type { AnalyticsBinding, AnalyticsProviderDescriptor, AnalyticsValue, JSONValue } from '@xpert-ai/contracts'
 import {
-  AnalyticsProvider, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
+  AnalyticsProvider, authorizeDataSourceTokenSharing, DataSourceRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
   type AnalyticsQueryProvider, type AnalyticsProviderContext, type AnalyticsProviderResult, type RuntimeCapabilityRegistry
 } from '@xpert-ai/plugin-sdk'
 
@@ -22,6 +22,12 @@ export class PostgresAnalyticsProvider implements AnalyticsQueryProvider {
     operations: [{ name: 'query', contractVersion: 1, readOnly: true }]
   }
   constructor(@Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry) {}
+  /** A transferable audience requires connection management, not merely SQL read access.
+   * Pin the saved connection revision; execution still uses the issuer's current read-only adapter. */
+  async authorizeTokenSharing(binding: AnalyticsBinding, context: AnalyticsProviderContext) {
+    postgresPayloadSchema.parse(binding.payload)
+    return authorizeDataSourceTokenSharing(this.runtime, context)
+  }
   async discover(request: JSONValue, context: AnalyticsProviderContext) {
     const parsed = parsePostgresDiscoveryRequest(request)
     const location = parsed.kind === 'catalog' ? parsed.location : parsed.object

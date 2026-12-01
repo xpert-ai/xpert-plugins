@@ -1,3 +1,4 @@
+import { organizationConfig, orderApprovalRules } from "./organization-config.js";
 import {
   ConflictException,
   ForbiddenException,
@@ -30,7 +31,7 @@ import type {
 import {
   CONFIG,
   configSchema,
-  type Config,
+  installationSchema,
   type Finalize,
   OrderCase,
   OrderWork,
@@ -59,6 +60,7 @@ import {
   type RoutingStage,
   type DemoScenario,
 } from "./routing.js";
+import type { ApprovalRule } from "@xpert-ai/contracts";
 import { validateStageEvidence } from "./policy.js";
 import { configuration } from "./configuration.js";
 import { OrderRulesService } from "./improvement/rules.service.js";
@@ -95,7 +97,7 @@ export class OrderService {
     @InjectDataSource() readonly db: DataSource,
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
     readonly runtime: RuntimeCapabilityRegistry,
-    @Inject(CONFIG) readonly config: Config,
+    @Inject(CONFIG) readonly config: ReturnType<typeof installationSchema.parse>,
     private readonly rules: OrderRulesService,
   ) {}
   async root(c: ProjectPipelineContext, id?: string) {
@@ -115,9 +117,8 @@ export class OrderService {
   ) {
     const snapshot = fixtureFor(scenario);
     const c = context(tool);
-    const access = await this.runtime
-      .require(ProjectAccessRuntimeCapability)
-      .assertManage(c);
+    const projects = this.runtime.require(ProjectAccessRuntimeCapability);
+    const access = await projects.assertManage(c);
     if (
       access.applicationKey !== PROJECT_TYPE.applicationKey ||
       access.projectTypeKey !== PROJECT_TYPE.projectTypeKey
@@ -125,21 +126,22 @@ export class OrderService {
       throw new ConflictException("project_type_mismatch");
     if (!tool.xpertId || !tool.agentKey)
       throw new ForbiddenException("assistant_required");
-    const bindings = configSchema.parse(this.config);
-    if (!bindings.assistants || !bindings.approvers)
-      throw new ConflictException("configure_assistants_and_human_approvers");
     const repo = this.db.getRepository(OrderCase);
     let e = await repo.findOneBy(owner(c));
     if (!e) {
+      const request = { ...c, includeApplicationBindings: true };
+      const installation = await projects.assertManage(request);
+      const { coordinatorId, config: bindings } = organizationConfig(installation);
+      if (coordinatorId !== tool.xpertId)
+        throw new ForbiddenException("organization_application_coordinator_required");
+
       // This is a direct Project type: the platform owns its lifecycle.
       // Installation configuration explicitly binds published roles; do not infer
       // roles from names, member order, or silently restore removed members.
-      if (!bindings.assistants)
-        throw new ConflictException("configure_published_role_assistants");
       const assistants: Record<string, string> = {};
       for (const role of ROLES.filter((r) => r.key !== "coordinator")) {
         const id = bindings.assistants[role.key];
-        if (!id || !access.assistantIds?.includes(id))
+        if (!id || !installation.assistantIds?.includes(id))
           throw new ConflictException(
             "published_role_project_membership_required",
           );
@@ -213,6 +215,7 @@ export class OrderService {
           configuration: configuration(
             e.assistants,
             !!persistedSnapshot.adoptPublishedMethod,
+            orderApprovalRules(caseConfig(e)),
           ),
         })
       ).bindingId;
@@ -598,30 +601,31 @@ export class OrderService {
     c: ProjectPipelineOperationContext,
     selection: string,
     outcome: string,
+    approval?: ApprovalRule,
   ) {
     if (
-      selection !== "configured-approvers" ||
+      (selection !== "configured-approvers" &&
+        !STEPS.some((step) => selection === `approve-${step.key}`)) ||
       !["approved", "rejected"].includes(outcome)
     )
       return false;
     await this.runtime.require(ProjectAccessRuntimeCapability).assertManage(c);
-    const e = await this.pinned(c),
-      p = await this.input(c, "proposal");
+    const e = await this.pinned(c);
+    const proposal = await this.input(c, "proposal");
+    const step = STEPS.find((s) => s.key === proposal.nodeKey);
+    if (!step || proposal.revision !== e.revision) return false;
+    const config = caseConfig(e);
+    if (selection === "configured-approvers")
+      return (
+        !config.approvalRules &&
+        !!config.approvers?.[step.key]?.includes(c.actor.userId)
+      );
+    const expected = orderApprovalRules(config)[step.key];
     return (
-      p.revision === e.revision &&
-      !!STEPS.find((s) => s.key === p.nodeKey) &&
-      !!caseConfig(e).approvers?.[
-        z
-          .enum([
-            "contract",
-            "engineering",
-            "procurement",
-            "production",
-            "quality",
-            "aftercare",
-          ])
-          .parse(p.nodeKey)
-      ].includes(c.actor.userId)
+      selection === `approve-${step.key}` &&
+      !!expected &&
+      !!approval &&
+      digest(approval) === digest(expected)
     );
   }
   async decision(c: ProjectPipelineOperationContext, execute: boolean) {
@@ -648,6 +652,12 @@ export class OrderService {
     const d = z
       .object({
         kind: z.literal("human"),
+        roundId: z.literal(c.work.roundId),
+        nodeInstanceId: z.string().uuid(),
+        policyRef: z.literal(refs.approval),
+        evidence: z.array(
+          z.object({ objectKey: z.string(), digest: z.string() }),
+        ),
         outcome: z.enum(["approved", "rejected"]),
         actorId: z.string().uuid(),
         inputDigest: z.literal(c.work.inputDigest),
@@ -672,8 +682,33 @@ export class OrderService {
         "aftercare",
       ])
       .parse(proposal.nodeKey);
-    if (!caseConfig(e).approvers?.[step].includes(d.actorId))
+    const expected = c.inputs.proposal;
+    if (
+      expected?.kind !== "evidence" ||
+      !d.evidence.some(
+        (ref) =>
+          ref.objectKey === expected.value.objectKey &&
+          ref.digest === expected.value.digest,
+      )
+    )
+      throw new ForbiddenException("approval_proposal_mismatch");
+    const saved = caseConfig(e);
+    if (!saved.approvalRules && !saved.approvers?.[step]?.includes(d.actorId))
       throw new ForbiddenException("configured_human_approver_required");
+    if (saved.approvalRules) {
+      const graph = await this.runtime
+        .require(ProjectPipelinesRuntimeCapability)
+        .graph(c, c.work.instanceId);
+      if (
+        graph.roundId !== c.work.roundId ||
+        !graph.nodes.some(
+          (node) =>
+            node.id === d.nodeInstanceId &&
+            node.projection.nodeKey === `approve-${step}`,
+        )
+      )
+        throw new ForbiddenException("approval_node_mismatch");
+    }
     const result: Result = {
       caseId: e.id,
       roundId: c.work.roundId,

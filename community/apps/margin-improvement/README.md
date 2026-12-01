@@ -4,6 +4,12 @@
 
 ## 演示流程
 
+新生成的绑定允许跨天等待人工批准或验收，整条运行默认无总时限。模板为每个业务实例保留 10 个业务轮次。旧绑定启动的运行继续执行其已保存的时限。
+
+新版绑定需要支持省略 `binding.limits.runTimeoutMinutes` 的 Xpert 契约。先升级平台与开发环境的 `@xpert-ai/contracts`，再安装插件并生成新绑定。旧绑定中的 180 分钟时限继续生效。
+
+跨仓库本地联调时，先构建含审批分派功能的 Xpert 契约和 SDK，然后按[本地平台包联调指南](../../../docs/local-platform-packages.md)链接本应用，再构建和测试。
+
 ```mermaid
 flowchart LR
  A[财务 Assistant\n发现差异] --> R{Router\n是否达到阈值}
@@ -35,13 +41,13 @@ flowchart LR
 
 ## 安装与配置
 
-包：`@xpert-ai/plugin-margin-improvement`，租户级安装，公共 SDK/contracts 3.37.2。可复用 Assistant 套件位于 `blueprints/assistant-suite.json`，不包含实例 ID 或凭据。
+包：`@xpert-ai/plugin-margin-improvement`，租户级安装，新流水线绑定要求平台支持 `pipeline.approval_assignments` 版本 1。可复用 Assistant 套件位于 `blueprints/assistant-suite.json`，不包含实例 ID 或凭据。
 
 1. 依照平台本地环境流程更新代码、安装依赖并验证健康状态。
 2. `pnpm build`、`pnpm test`、`pnpm verify:dist`，再通过 `plugin-dev-harness` 验证加载。
 3. 使用平台 `plugin:deploy:local` 安装，按实际 `pending_restart` 状态重启 API。
-4. 使用 `assistant:suite:init` 发布四个角色；在 Data Xpert 将所需本体资源授权给财务和采购角色，并配置当前演示者的精确只读动作策略。
-5. 经真实 discovery/query 验证后配置 `analysisBinding`、`factsBinding`、`reviewBinding`，均须采用 `data-xpert.ontology`。`actualField`、`budgetField` 指向规范化结果中的实际、预算毛利率字段；`threshold` 单位为百分点。将套件发布回执中的角色 ID 明确配置到 `assistants.finance/procurement/execution`；启动时检查项目类型和实际成员，移除的角色不会自动补回。
+4. 在目标组织的应用详情初始化，平台发布协调者、财务、采购及执行 Assistant，并绑定角色。在“人类批准当前方案”和“人类验收复查结果”中分别选择本组织账号、用户组或项目角色。两个节点默认均选择项目所有者和管理员。已有实例可在“补全组织配置”中保存。
+5. 在支持引导配置的 Bosi 中选择本组织获准使用的 Data Xpert 连接和已发布的业务模型，点击“试读查询”。检查毛利分析、采购事实、毛利复查三组样本后，点击“确认并使用组织共享分析定义”，然后安装或保存组织配置。平台复用与当前连接、模型及运行身份匹配的组织共享版本，缺少时自动创建。试读使用本组织在 Data Xpert 中已配置的本体运行身份和当前用户的读权限。本演示查询 2026 年 11 月苏州一厂精密电机 M200，已启动项目沿用启动时的查询快照。
 6. 在协调 Assistant 中创建“经营改善项目”并启动流程。在原生项目任务 Pipeline 中跟踪和批准。财务 Assistant 可在同一项目制作看板；看板保存草稿后由人决定正式发布。
 
 实例配置、安装回执、模型查询凭据与截图保存在仓库外的本地交付目录，不纳入可复用插件。

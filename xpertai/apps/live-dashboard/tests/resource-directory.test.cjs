@@ -40,6 +40,7 @@ test('all resource pages are on demand and expose scoped directory actions throu
   assert.deepEqual(views.map(view => view.key), ['explore', 'templates', 'data'])
   for (const view of views) {
     assert.equal(view.workbench.openMode, 'on-demand')
+    assert.equal(view.workbench.menu.enabled, false)
     assert.ok(view.actions.some(action => action.key === 'resource-directory'))
     assert.ok(view.clientCommands.some(command => command.key === 'workbench.navigation.open'))
     const result = await provider.executeViewAction(context, view.key, 'resource-directory', { input: { kind: 'public-dataset', audience: 'public' } })
