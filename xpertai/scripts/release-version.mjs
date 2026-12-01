@@ -12,8 +12,7 @@ const versions = new Map(before.packages.map((pkg) => [pkg.dir, pkg.packageJson.
 
 execFileSync(process.execPath, [cli, 'version'], { cwd, stdio: 'inherit' });
 
-// changesets/action commits with `git add .` in xpertai. Include versioned
-// shared packages outside that directory in the same release PR commit.
+// Stage changed shared packages outside xpertai for the release PR commit.
 const after = await getPackages(cwd);
 // Bundle metadata is shipped alongside package.json and must advance in the
 // same version PR, before build/prepack validates the distribution.

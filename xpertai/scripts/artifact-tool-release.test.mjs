@@ -64,7 +64,7 @@ test('version PR includes the shared package version and changelog without chang
     const changelog = await readFile(join(root, 'packages/artifact-tool/CHANGELOG.md'), 'utf8');
     assert.match(changelog, /## 1\.2\.4/);
     assert.match(changelog, /Verify the shared package release/);
-    // Simulate the action's final staging step, which is scoped to its cwd.
+    // The version job stages the workspace in addition to the shared package.
     git(['-C', 'xpertai', 'add', '.']);
     assert.deepEqual(git(['diff', '--cached', '--name-only']).trim().split('\n'), [
       'packages/artifact-tool/CHANGELOG.md', 'packages/artifact-tool/package.json',
@@ -95,31 +95,78 @@ test('source package preparation keeps ordinary plugins on the existing Nx build
   ], ['bad']), /Invalid release:prepare/);
 });
 
-test('release workflow covers shared-package changes and runs Changesets in its workspace', async () => {
+test('the release workflow has one version writer and publishes each workspace separately', async () => {
   const workflow = yaml(await text('.github/workflows/release-plugin.yml'));
   assert.ok(workflow.on.push.paths.includes('packages/artifact-tool/**'));
   const filter = workflow.jobs.detect.steps.find((step) => step.uses?.startsWith('dorny/paths-filter@'));
   const paths = yaml(filter.with.filters);
   assert.ok(paths.xpertai.includes('packages/artifact-tool/**'));
   assert.ok(!paths.community.includes('packages/artifact-tool/**'));
-  const steps = workflow.jobs.release.steps;
-  const version = steps.find((step) => step.uses === 'changesets/action@v1');
-  assert.equal(version.with.cwd, '${{ matrix.changesets_cwd }}');
-  assert.equal(version.with.version, '${{ matrix.version_command }}');
-  const publish = steps.find((step) => step.name === 'Publish packages');
+
+  const version = workflow.jobs.version.steps;
+  assert.equal(version.find((step) => step.uses?.startsWith('actions/checkout@')).with.ref, 'main');
+  assert.ok(version.some((step) => step.run === 'node scripts/version-release-workspaces.mjs'));
+  assert.equal(Object.values(workflow.jobs).flatMap((job) => job.steps ?? [])
+    .filter((step) => step.run?.includes('branch=changeset-release/main')).length, 1);
+
+  const publication = workflow.jobs.release;
+  assert.deepEqual(publication.strategy.matrix.workspace, ['xpertai', 'community']);
+  assert.ok(!publication.steps.some((step) => step.run?.includes('release:version')));
+  const publish = publication.steps.find((step) => step.name === 'Publish packages');
   assert.ok(publish.run.includes('package_paths+=("packages/artifact-tool")'));
-  const official = workflow.jobs.release.strategy.matrix.include.find((row) => row.workspace === 'xpertai');
-  assert.equal(official.changesets_cwd, 'xpertai');
-  assert.equal(official.version_command, 'pnpm run release:version');
-  assert.equal((await json('xpertai/package.json')).scripts['release:version'], 'node scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
-  const community = workflow.jobs.release.strategy.matrix.include.find((row) => row.workspace === 'community');
-  assert.equal(community.changesets_cwd, '.');
-  assert.equal(community.version_command, 'pnpm -C community run release:version');
-  assert.equal((await json('community/package.json')).scripts['release:version'], 'pnpm exec changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
-  for (const row of [official, community]) assert.match(row.install_command, /install --frozen-lockfile$/);
-  const setup = steps.find((step) => step.uses === 'pnpm/action-setup@v4');
+  const setup = publication.steps.find((step) => step.uses === 'pnpm/action-setup@v4');
   assert.equal(setup.with.package_json_file, '${{ matrix.workspace }}/package.json');
-  assert.equal(setup.with.version, undefined);
+  assert.equal((await json('xpertai/package.json')).scripts['release:version'], 'node scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+  assert.equal((await json('community/package.json')).scripts['release:version'], 'pnpm exec changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+});
+
+test('a new Community changeset keeps the already pending xpertai versions in the shared PR', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'plugin-release-workspaces-'));
+  const run = (command, args) => {
+    const result = spawnSync(command, args, {
+      cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}` },
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    return result.stdout.trim();
+  };
+  try {
+    for (const workspace of ['xpertai', 'community']) {
+      await mkdir(join(root, workspace, '.changeset'), { recursive: true });
+      await writeFile(join(root, workspace, '.changeset/README.md'), 'Release notes');
+      await writeFile(join(root, workspace, 'package.json'), '{"version":"1.0.0"}');
+    }
+    await mkdir(join(root, 'scripts'));
+    await writeFile(join(root, 'scripts/version-release-workspaces.mjs'), await text('scripts/version-release-workspaces.mjs'));
+    await mkdir(join(root, 'bin'));
+    await writeFile(join(root, 'bin/pnpm'), `#!/bin/sh
+set -eu
+test "$*" = "run release:version"
+printf '%s' '{"version":"1.1.0"}' > package.json
+rm .changeset/pending.md
+`, { mode: 0o755 });
+
+    const plan = () => run(process.execPath, ['scripts/version-release-workspaces.mjs', '--plan']);
+    assert.equal(plan(), 'xpertai=false\ncommunity=false\nany=false');
+    await writeFile(join(root, 'xpertai/.changeset/pending.md'), 'Already waiting for release');
+    assert.equal(plan(), 'xpertai=true\ncommunity=false\nany=true');
+    run('git', ['init', '-q']);
+    run('git', ['add', '.']);
+    run('git', ['-c', 'user.name=Release Test', '-c', 'user.email=release@example.test', 'commit', '-qm', 'existing changeset']);
+    await writeFile(join(root, 'community/.changeset/pending.md'), 'New Community update');
+    run('git', ['add', 'community/.changeset/pending.md']);
+    run('git', ['-c', 'user.name=Release Test', '-c', 'user.email=release@example.test', 'commit', '-qm', 'Community-only change']);
+    await writeFile(join(root, 'unrelated.txt'), 'outside the version commit');
+
+    assert.equal(plan(), 'xpertai=true\ncommunity=true\nany=true');
+    run(process.execPath, ['scripts/version-release-workspaces.mjs']);
+    assert.equal(plan(), 'xpertai=false\ncommunity=false\nany=false');
+    assert.deepEqual(run('git', ['diff', '--cached', '--name-only']).split('\n'), [
+      'community/.changeset/pending.md', 'community/package.json',
+      'xpertai/.changeset/pending.md', 'xpertai/package.json',
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('npm publication metadata identifies the public package and monorepo path', async () => {

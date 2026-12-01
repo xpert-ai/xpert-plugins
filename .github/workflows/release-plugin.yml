@@ -20,6 +20,7 @@ on:
       - "community/**"
       - "packages/artifact-tool/**"
       - ".github/workflows/release-plugin.yml"
+      - "scripts/version-release-workspaces.mjs"
 
 concurrency:
   group: release-plugins
@@ -40,6 +41,8 @@ jobs:
       xpertai: ${{ steps.filter.outputs.xpertai }}
       community: ${{ steps.filter.outputs.community }}
       presentation_action: ${{ steps.filter.outputs.presentation_action }}
+      pending_xpertai: ${{ steps.pending.outputs.xpertai }}
+      pending_community: ${{ steps.pending.outputs.community }}
 
     steps:
       - name: Checkout
@@ -59,6 +62,11 @@ jobs:
               - "community/**"
             presentation_action:
               - "xpertai/apps/presentation-studio/**"
+
+      - name: Detect pending changesets
+        id: pending
+        run: node scripts/version-release-workspaces.mjs --plan >> "$GITHUB_OUTPUT"
+
   presentation-action:
     name: Verify Presentation Sandbox Action
     needs: detect
@@ -72,11 +80,92 @@ jobs:
       packages: read
     uses: ./.github/workflows/presentation-sandbox-action.yml
 
+  version:
+    name: Update Plugin Release PR
+    needs: [detect, presentation-action]
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      needs.detect.result == 'success'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Plan versions for both workspaces
+        id: pending
+        run: node scripts/version-release-workspaces.mjs --plan >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: steps.pending.outputs.any == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+
+      - name: Set up pnpm
+        if: steps.pending.outputs.any == 'true'
+        run: corepack enable pnpm
+
+      - name: Check and install locked dependencies
+        if: steps.pending.outputs.any == 'true'
+        env:
+          PENDING_XPERTAI: ${{ steps.pending.outputs.xpertai }}
+          PENDING_COMMUNITY: ${{ steps.pending.outputs.community }}
+        run: |
+          if [ "$PENDING_XPERTAI" = true ]; then
+            node scripts/check-release-dependencies.mjs --workspace xpertai
+            (cd xpertai && pnpm install --frozen-lockfile)
+            node --test xpertai/scripts/artifact-tool-release.test.mjs
+          fi
+          if [ "$PENDING_COMMUNITY" = true ]; then
+            node scripts/check-release-dependencies.mjs --workspace community
+            (cd community && pnpm install --frozen-lockfile)
+          fi
+
+      - name: Version pending changesets
+        if: steps.pending.outputs.any == 'true'
+        run: node scripts/version-release-workspaces.mjs
+
+      - name: Create or update the shared release PR
+        if: steps.pending.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          branch=changeset-release/main
+          ref="refs/heads/$branch"
+          previous=$(git ls-remote origin "$ref")
+          previous=${previous%%$'\t'*}
+          title='chore(release): version plugin packages'
+          body='This PR includes all pending Changesets from both plugin workspaces on main. Merging it starts the workspace publishing jobs.'
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "$title"
+          git push --force-with-lease="$ref:$previous" origin "HEAD:$ref"
+
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          pr=$(gh api --method GET "$pulls" -f state=open -f base=main \
+            -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh api --method PATCH "$pulls/$pr" -f "title=$title" -f "body=$body" --silent
+          else
+            gh api --method POST "$pulls" -f base=main -f "head=$branch" \
+              -f "title=$title" -f "body=$body" --jq '.html_url'
+          fi
+
   release:
-    name: Version Or Publish (${{ matrix.workspace }})
-    needs:
-      - detect
-      - presentation-action
+    name: Publish (${{ matrix.workspace }})
+    needs: [detect, presentation-action]
     if: >-
       always() &&
       github.ref == 'refs/heads/main' &&
@@ -85,22 +174,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - workspace: xpertai
-            changesets_cwd: xpertai
-            install_command: pnpm -C xpertai install --frozen-lockfile
-            version_command: pnpm run release:version
-          - workspace: community
-            changesets_cwd: .
-            install_command: pnpm -C community install --frozen-lockfile
-            version_command: pnpm -C community run release:version
+        workspace: [xpertai, community]
 
     steps:
       - name: Decide whether to run this workspace
         id: decide
+        env:
+          PENDING_CHANGESETS: ${{ needs.detect.outputs[format('pending_{0}', matrix.workspace)] }}
         run: |
           run_workspace="false"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$PENDING_CHANGESETS" = true ]; then
+            echo "Pending changesets for ${{ matrix.workspace }} will be included in the version PR."
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             selected="${{ github.event.inputs.workspace }}"
             if [ "$selected" = "all" ] || [ "$selected" = "${{ matrix.workspace }}" ]; then
               run_workspace="true"
@@ -117,7 +202,7 @@ jobs:
 
       - name: Skip workspace
         if: steps.decide.outputs.run != 'true'
-        run: echo "No matching changes or workspace selection for ${{ matrix.workspace }}. Skipping."
+        run: echo "No publish scheduled for ${{ matrix.workspace }}."
 
       - name: Checkout
         if: steps.decide.outputs.run == 'true'
@@ -147,7 +232,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.decide.outputs.run == 'true'
-        run: ${{ matrix.install_command }}
+        run: pnpm -C ${{ matrix.workspace }} install --frozen-lockfile
 
       - name: Verify artifact-tool release integration
         if: steps.decide.outputs.run == 'true' && matrix.workspace == 'xpertai'
@@ -160,33 +245,8 @@ jobs:
             touch "${{ matrix.workspace }}/.npmrc"
           fi
 
-      - name: Detect release mode
-        if: steps.decide.outputs.run == 'true'
-        id: release_mode
-        shell: bash
-        run: |
-          if find "${{ matrix.workspace }}/.changeset" -maxdepth 1 -type f -name "*.md" ! -name "README.md" | grep -q .; then
-            echo "mode=version" >> "$GITHUB_OUTPUT"
-          else
-            echo "mode=publish" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Create release PR
-        if: steps.decide.outputs.run == 'true' && steps.release_mode.outputs.mode == 'version'
-        id: changesets
-        uses: changesets/action@v1
-        with:
-          cwd: ${{ matrix.changesets_cwd }}
-          createGithubReleases: false
-          branch: main
-          commit: "chore(release): version ${{ matrix.workspace }} packages"
-          title: "chore(release): version ${{ matrix.workspace }} packages"
-          version: ${{ matrix.version_command }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Publish packages
-        if: steps.decide.outputs.run == 'true' && steps.release_mode.outputs.mode == 'publish'
+        if: steps.decide.outputs.run == 'true'
         shell: bash
         run: |
           before_tags="$(mktemp)"
