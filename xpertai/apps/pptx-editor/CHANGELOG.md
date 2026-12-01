@@ -1,5 +1,11 @@
 # @xpert-ai/plugin-pptx-editor
 
+## 0.2.1
+
+### Patch Changes
+
+- b9792b1: Fix overlapping text when entering slide text editing by reusing the authored text layout instead of overlaying a generic textarea. Keep browser selection stable during input and preserve paragraph breaks when saving. Reduce the slide navigation width and thumbnail spacing for a more compact presentation workspace.
+
 ## 0.2.0
 
 ### Minor Changes
