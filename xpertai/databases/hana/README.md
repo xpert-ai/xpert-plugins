@@ -107,8 +107,8 @@ no longer owns an engine allowlist or HANA-specific schema/tenant mapping.
 The strategy declares `workbench.engine: 'hana'`; this plugin validates the requested
 location and creates its dedicated adapter.
 
-SDK 3.29.0 removes the old SQL implementation exports. The plugin dependencies
-and frozen lockfile now use that published release, without local SDK overrides.
+SDK 3.29.0 removed the old SQL implementation exports. Token sharing requires
+SDK and Contracts 3.40.0 or later in the 3.x series.
 MySQL/Doris, PostgreSQL and DB Studio must migrate together with that host upgrade.
 
 After both releases are installed and active:
