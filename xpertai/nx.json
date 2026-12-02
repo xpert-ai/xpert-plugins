@@ -177,7 +177,8 @@
       "@xpert-ai/plugin-analytics-mysql",
       "@xpert-ai/plugin-analytics-postgres",
       "@xpert-ai/plugin-analytics-rest",
-      "@xpert-ai/plugin-analytics-workspace-script"
+      "@xpert-ai/plugin-analytics-workspace-script",
+      "release-video"
     ],
     "version": {
       "preVersionCommand": "npx nx run-many -t build && npx nx run-many -t prepack"
