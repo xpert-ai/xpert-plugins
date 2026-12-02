@@ -66,8 +66,10 @@ export class CodexComputerRuntimeStrategy implements IAgentRuntimeStrategy {
       : undefined
     return {
       ...observation,
+      // Cancellation cannot replace an outcome already saved before cleanup.
+      ...context.settlement,
       status: controlEvidence
-        ? observation.status
+        ? outcome
         : result.state === 'stopping' && observation.status === 'cancelled'
         ? ('cancelling' as const)
         : ('unknown' as const),
