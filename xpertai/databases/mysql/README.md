@@ -92,6 +92,24 @@ npm install @xpert-ai/plugin-mysql
 
 ## Schema & Import Utilities
 
+### Exact numeric query results
+
+The MySQL/RDS query runner returns `DECIMAL`/`NEWDECIMAL` as strings with
+`logicalType: 'decimal'`, and `BIGINT` (`LONGLONG`) as strings with
+`logicalType: 'int64'`. This preserves precision beyond JavaScript's safe integer
+range. SQL NULL remains `null`. Column declarations come from MySQL field metadata,
+including empty or all-NULL results; numeric-looking text is not reclassified.
+Consumers should use the logical type for analytics instead of coercing these
+values to JavaScript numbers.
+
+The plugin is system-level because it registers global data-source strategies.
+Archive upgrades must use the default tenant's tenant scope. The permanent
+artifact namespace `mysql` is independent of the package version. The plugin
+registers data-source strategies with stable engine keys and owns no persisted
+entities or controller routes that require migration from the legacy namespace.
+After installation, wait for runtime convergence and verify the running version
+before querying.
+
 - `getCatalogs()` lists user databases while filtering system schemas.
 - `getSchema(catalog, table)` returns table metadata with column types normalized for Xpert.
 - `describe(catalog, statement)` executes a guarded preview (`LIMIT 1`) to infer result columns.
@@ -101,12 +119,16 @@ npm install @xpert-ai/plugin-mysql
 ## Development & Testing
 
 ```bash
-npm install
-npx nx build @xpert-ai/plugin-mysql
-npx nx test @xpert-ai/plugin-mysql
+corepack pnpm install --frozen-lockfile
+corepack pnpm exec nx build @xpert-ai/plugin-mysql
+corepack pnpm --filter @xpert-ai/plugin-mysql test:workbench
 ```
 
-TypeScript build artifacts are emitted to `packages/mysql/dist`. Run tests against a staging database before publishing new versions.
+Run these commands from the `xpertai` workspace. TypeScript build artifacts are
+emitted to `databases/mysql/dist`. Tests include a local MySQL protocol fixture
+that exercises mysql2 decoding of exact numerics, NULL and empty results without
+database credentials. Verify the packed artifact against a staging database
+before publishing new versions.
 
 ## License
 
