@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 import { OpenCodeRuntimeStrategy } from '../dist/lib/opencode.strategy.js'
 import { directTarget, directCapabilities } from './managed-fixture.mjs'
 import { ProcessRuntime } from '../dist/lib/process-runtime.js'
@@ -113,7 +112,6 @@ test('OpenCode waits through completed tool steps, retries and newer incomplete 
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   t.after(() => new Promise((resolve) => server.close(resolve)))
-  const profiles = new RuntimeProfiles()
   const snapshots = []
   const context = {
     invocationId: randomUUID(),
@@ -123,7 +121,7 @@ test('OpenCode waits through completed tool steps, retries and newer incomplete 
     scope: { workspaceId },
     checkpoint: async (s) => snapshots.push(structuredClone(s))
   }
-  const strategy = new OpenCodeRuntimeStrategy(profiles)
+  const strategy = new OpenCodeRuntimeStrategy()
   const started = await strategy.start({ target: directTarget('opencode'), input: { prompt: 'fixture' } }, context)
   assert.equal(snapshots.length, 1)
   assert.equal(started.status, 'running', 'prompt acknowledgement cannot prove completion')
@@ -151,7 +149,7 @@ test('OpenCode waits through completed tool steps, retries and newer incomplete 
 test('Claude synchronous startup failure aborts partial execution and clears pending approvals, timers and run state', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'claude-startup-fixture-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const profiles = new ProcessRuntime(new RuntimeProfiles())
+  const profiles = new ProcessRuntime()
   let abort
   let permission
   const strategy = new ClaudeCodeRuntimeStrategy(profiles, {
@@ -216,8 +214,7 @@ test('remote OpenCode abort acceptance cannot prove tool exit, and stale or shar
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   t.after(() => new Promise((resolve) => server.close(resolve)))
-  const profiles = new RuntimeProfiles()
-  const strategy = new OpenCodeRuntimeStrategy(profiles)
+  const strategy = new OpenCodeRuntimeStrategy()
   const context = {
     invocationId,
     capabilities: directCapabilities('opencode', workspaceId, tmpdir(), {
