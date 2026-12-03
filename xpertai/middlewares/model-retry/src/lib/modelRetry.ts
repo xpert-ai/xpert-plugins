@@ -205,6 +205,15 @@ const configSchemaProperties: JsonSchemaObjectType['properties'] = {
       },
     },
   },
+  emitEvents: {
+    type: 'boolean',
+    default: true,
+    title: { en_US: 'Show Retry Events', zh_Hans: '显示重试事件' },
+    description: {
+      en_US: 'Emit retry progress to the conversation. Server diagnostics are retained when disabled.',
+      zh_Hans: '向对话发送重试进度，关闭后仍保留服务端诊断日志。',
+    },
+  },
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -417,7 +426,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
             this.logger.warn(
               `Scheduling model retry${logScope}. phase=retry-scheduled attempt=${attemptsMade}/${totalAllowedAttempts} nextDelayMs=${delay} elapsedMs=${Date.now() - startedAt}`
             )
-            await this.emitMiddlewareEvent(context, request, {
+            await this.emitMiddlewareEvent(retryConfig, context, request, {
               phase: 'retry_scheduled',
               status: 'running',
               message: `Scheduling model retry attempt ${attemptsMade}/${totalAllowedAttempts}`,
@@ -432,7 +441,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
               await sleep(delay)
             }
 
-            await this.emitMiddlewareEvent(context, request, {
+            await this.emitMiddlewareEvent(retryConfig, context, request, {
               phase: 'retry_started',
               status: 'running',
               message: `Retrying model call, attempt ${attemptsMade}/${totalAllowedAttempts}`,
@@ -448,7 +457,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
               this.logger.log(
                 `Model retry succeeded${logScope}. phase=retry-succeeded attempt=${attemptsMade}/${totalAllowedAttempts} elapsedMs=${Date.now() - startedAt}`
               )
-              await this.emitMiddlewareEvent(context, request, {
+              await this.emitMiddlewareEvent(retryConfig, context, request, {
                 phase: 'retry_succeeded',
                 status: 'success',
                 message: `Model retry succeeded, attempt ${attemptsMade}/${totalAllowedAttempts}`,
@@ -464,7 +473,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
               retryable =
                 !isModelOutputValidationError(lastError) &&
                 shouldRetryError(lastError, retryConfig)
-              await this.emitMiddlewareEvent(context, request, {
+              await this.emitMiddlewareEvent(retryConfig, context, request, {
                 phase: 'retry_failed',
                 status: 'fail',
                 message: `Model retry failed, attempt ${attemptsMade}/${totalAllowedAttempts}`,
@@ -497,10 +506,12 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
   }
 
   private async emitMiddlewareEvent(
+    config: ReturnType<typeof normalizeRetryConfig>,
     context: IAgentMiddlewareContext,
     request: ModelRequest<AgentBuiltInState>,
     event: ModelRetryMiddlewareEvent
   ) {
+    if (!config.emitEvents) return
     const emit = context.runtime.emitMiddlewareEvent
     if (typeof emit !== 'function') return
 
@@ -586,7 +597,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
       this.logger.warn(
         `${message}${logScope}. phase=output-repair-started elapsedMs=${Date.now() - startedAt}`
       )
-      await this.emitMiddlewareEvent(context, request, {
+      await this.emitMiddlewareEvent(retryConfig, context, request, {
         phase: 'retry_started',
         status: 'running',
         message,
@@ -600,7 +611,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
 
       try {
         const result = await this.invokeModel(repairRequest, handler, context)
-        await this.emitMiddlewareEvent(context, request, {
+        await this.emitMiddlewareEvent(retryConfig, context, request, {
           phase: 'retry_succeeded',
           status: 'success',
           message: `Invalid model tool output repaired, attempt ${repairAttempt}/${retryConfig.maxOutputRepairRetries}`,
@@ -620,7 +631,7 @@ export class ModelRetryMiddleware implements IAgentMiddlewareStrategy {
         }
       } catch (repairError) {
         lastError = normalizeError(repairError)
-        await this.emitMiddlewareEvent(context, request, {
+        await this.emitMiddlewareEvent(retryConfig, context, request, {
           phase: 'retry_failed',
           status: 'fail',
           message: `Model output repair failed, attempt ${repairAttempt}/${retryConfig.maxOutputRepairRetries}`,
