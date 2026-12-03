@@ -23,16 +23,16 @@ export const evidenceRef = (evidence: Evidence): ProjectPipelineEvidenceRef => (
 @Injectable()
 export class VideoEvidence {
   constructor(readonly store: VideoStore) {}
-  async read(c: ProjectPipelineContext, reference: ProjectPipelineEvidenceRef) {
-    const row = await this.store.operation(c, reference.objectKey)
+  async read(c: ProjectPipelineContext, reference: ProjectPipelineEvidenceRef, access: 'read' | 'edit' = 'edit') {
+    const row = await this.store.operation(c, reference.objectKey, access)
     if (!row.evidence || canonical(evidenceRef(row.evidence)) !== canonical(reference))
       throw conflict('VIDEO_EVIDENCE_IDENTITY_MISMATCH')
     return row.evidence
   }
-  async input(c: ProjectPipelineOperationContext) {
+  async input(c: ProjectPipelineOperationContext, access: 'read' | 'edit' = 'edit') {
     const input = c.inputs.previous
     if (input?.kind !== 'evidence') throw conflict('VIDEO_PREVIOUS_EVIDENCE_REQUIRED')
-    const evidence = await this.read(c, input.value)
+    const evidence = await this.read(c, input.value, access)
     if (
       evidence.work.roundId !== c.work.roundId ||
       evidence.work.generation !== c.work.generation ||
@@ -59,10 +59,14 @@ export class VideoEvidence {
     }
     return results.reverse()
   }
-  async load(c: ProjectPipelineContext, ref: { artifactId: string; versionId: string }) {
+  async load(
+    c: ProjectPipelineContext,
+    ref: { artifactId: string; versionId: string },
+    purpose: 'view' | 'copy' = 'copy'
+  ) {
     const result = await this.store.capabilities
       .require(ArtifactsRuntimeCapability)
-      .readArtifactVersion({ artifactId: ref.artifactId, artifactVersionId: ref.versionId, purpose: 'copy' })
+      .readArtifactVersion({ artifactId: ref.artifactId, artifactVersionId: ref.versionId, purpose })
     if (
       result.artifact.projectId !== c.projectId ||
       result.artifact.tenantId !== c.actor.tenantId ||

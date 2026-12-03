@@ -31,8 +31,13 @@ export class VideoStore {
     @InjectRepository(VideoWork) readonly works: Repository<VideoWork>,
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) readonly capabilities: RuntimeCapabilityRegistry
   ) {}
-  access(c: ProjectPipelineContext) {
-    return this.capabilities.require(ProjectAccessRuntimeCapability).assertEdit(c)
+  async access(c: ProjectPipelineContext, mode: 'read' | 'edit' = 'edit') {
+    const api = this.capabilities.require(ProjectAccessRuntimeCapability)
+    if (mode === 'edit') return api.assertEdit(c)
+    const projects = await api.listReadable({ actor: c.actor, projectIds: [c.projectId] })
+    const project = projects.find((item) => item.projectId === c.projectId)
+    if (!project) throw new NotFoundException('VIDEO_PROJECT_NOT_FOUND')
+    return project
   }
   async get(c: ProjectPipelineContext, id: string) {
     await this.access(c)
@@ -54,8 +59,8 @@ export class VideoStore {
     if (canonical(this.version(row)) !== canonical(subject)) throw conflict('VIDEO_BRIEF_SUPERSEDED')
     return row
   }
-  async operation(c: ProjectPipelineContext, id: string) {
-    await this.access(c)
+  async operation(c: ProjectPipelineContext, id: string, access: 'read' | 'edit' = 'edit') {
+    await this.access(c, access)
     const row = await this.works.findOneBy({ ...scopeWhere(c), id })
     if (!row) throw new NotFoundException('VIDEO_OPERATION_NOT_FOUND')
     return {

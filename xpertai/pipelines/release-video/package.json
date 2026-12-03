@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/pipeline-release-video",
-  "version": "0.0.5",
+  "version": "0.0.12",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -47,7 +47,7 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.lib.json && node scripts/verify-dist.mjs --record",
     "typecheck": "tsc -p tsconfig.lib.json --noEmit",
-    "test": "tsx --tsconfig tsconfig.lib.json --test tests/*.test.ts && node --test scripts/inspect-video.test.mjs",
+    "test": "tsx --tsconfig tsconfig.lib.json --test tests/*.test.ts && node --test scripts/*.test.mjs",
     "verify:dist": "node scripts/verify-dist.mjs"
   },
   "peerDependencies": {

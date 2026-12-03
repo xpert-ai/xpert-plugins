@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "remotion-best-practices",
+  "repository": "https://github.com/remotion-dev/skills.git",
+  "revision": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+  "directory": "skills/remotion-best-practices",
+  "contentSha256": "d23c9c84f057044e3b9f71a7e850d0a7e1bbc31809b87700af6fc3e5158310fd",
+  "fileCount": 133,
+  "documentation": "https://www.remotion.dev/docs/agents/skills"
+}

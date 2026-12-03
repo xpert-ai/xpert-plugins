@@ -8,6 +8,8 @@ import { VideoStore } from './lib/store.js'
 import { VideoEvidence } from './lib/evidence.js'
 import { VideoService } from './lib/service.js'
 import { VideoMiddleware } from './lib/middleware.js'
+import { VideoDelivery } from './lib/delivery.js'
+import { VideoDeliveryView } from './lib/delivery-view.js'
 import { VideoController } from './lib/controller.js'
 import { VideoPipelineContribution } from './lib/pipeline.js'
 import { adapters } from './lib/adapters.js'
@@ -26,7 +28,16 @@ const entities = [VideoBrief, VideoWork]
   imports: [TypeOrmModule.forFeature(entities)],
   entities,
   controllers: [VideoController],
-  providers: [VideoStore, VideoEvidence, VideoService, VideoMiddleware, VideoPipelineContribution, ...adapters]
+  providers: [
+    VideoStore,
+    VideoEvidence,
+    VideoService,
+    VideoDelivery,
+    VideoDeliveryView,
+    VideoMiddleware,
+    VideoPipelineContribution,
+    ...adapters
+  ]
 })
 export class ReleaseVideoModule {}
 const configSchema = z.object({}).strict()

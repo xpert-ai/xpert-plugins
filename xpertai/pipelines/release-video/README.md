@@ -33,3 +33,7 @@ corepack pnpm exec nx run release-video:test
 ```
 
 包的安装、实际加载、Assistant 发布以及真实视频验收是不同状态；历史验收记录见 `docs/ACCEPTANCE.zh-CN.md`（0.0.2/0.0.3）与 `docs/CODING_DEFAULTS_ACCEPTANCE.md`（已被替代的 0.0.4 方案）。当前 Provider 预设方案需单独部署和验收。
+
+## Motion skills
+
+The template includes product-video direction and three attributed video-shotcraft motion recipes. Cloud Codex installs the pinned official Remotion skill through the bundled installer; existing matching files are reused, and user changes are never overwritten. See [integration and distribution](docs/MOTION_SKILLS.zh-CN.md).

@@ -54,7 +54,7 @@ corepack pnpm assistant:suite:init \
 {
   "requestId": "<本次配置请求 UUID>",
   "contributionKey": "release_video",
-  "templateRef": "release_video.production@1.2.0",
+  "templateRef": "release_video.production@1.3.4",
   "assistants": {"coordinator": "<已发布 coordinator UUID>"},
   "parameters": {}
 }
@@ -91,3 +91,9 @@ corepack pnpm assistant:suite:init \
 ## 使用本次 Codex 登录认证
 
 在授权云电脑的 Codex 连接设置中选择 native，并确认 authentication 为 authenticated。需要保留原生认证时不要选择 auto（认证缺失时可能选择 platform）或 platform。派发后核对实际 invocation 的 runner.connection.mode=native；历史验收曾验证该状态，当前候选部署后仍需重新核查。认证缺失或失效时先完成该云电脑的正常登录流程，不替换为 Model Gateway，也不把登录凭据写入 Project 文件、插件或报告。
+
+## 成品交付
+
+最终 review 通过并封存后，`release_video_submit` 自动发送已验收视频资源卡片，包含封面、播放入口和 MP4 下载。卡片绑定该次验收的不可变 ArtifactVersion；后续轮次不会替换历史卡片中的视频。打开和下载经过当前 Project 与 Artifact 授权。
+
+`delivery.status=emitted` 表示卡片事件已发送；`unavailable` 只表示展示失败，已封存证据仍然有效。协调助手可用原 `operationId` 和已验收 `taskId` 重复调用提交工具补发卡片，不新建任务或重新渲染。非最终阶段及未通过的 review 不发送成品卡片。

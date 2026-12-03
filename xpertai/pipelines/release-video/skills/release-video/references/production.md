@@ -6,19 +6,15 @@ The current Codex CLI execution owns installation, implementation, preview, rend
 
 Inspect the current Project instructions and environment first. Confirm Node/npm, Git and the selected package manager. Inspect the existing video directory before scaffolding; preserve its source and lockfile when resuming.
 
-Install official Remotion Agent Skills in the video project when missing:
+Read [Product video direction](motion-design.md) and the accepted storyboard. Create or select a dedicated video project directory, then install the package's fixed official Remotion Agent Skills:
 
 ```sh
-npx skills add remotion-dev/skills
+node <skill-directory>/scripts/prepare-motion-skills.mjs --project <video-project>
 ```
 
-Or, inside an existing Remotion project:
+The installer verifies the commit and complete file digest from `motion-skills.lock.json`, installs into `.agents/skills/remotion-best-practices`, and writes `motion-skills-receipt.json`. It reuses matching files without network and refuses to overwrite other versions or local edits. Read the installed `SKILL.md` and its create, markup and render references explicitly in this execution; metadata discovery is not proof that the current session read them. For offline preparation, `--checkout <directory>` accepts the exact pinned upstream checkout and still verifies its contents. Do not replace a failed pinned install with an unrecorded latest version.
 
-```sh
-npx remotion skills add
-```
-
-Use installer-supported options from its current help to select Codex and a Project-local install in a noninteractive execution. Read the installed `remotion-best-practices/SKILL.md` and relevant referenced rules explicitly in the current session. Do not assume metadata reload or a desktop installation makes skills available here. Record their source and actual digest or pinned commit, alongside the Remotion version.
+Use the bundled motion recipes during implementation; keep their original source/license in any adapted source delivery. Record selected recipe names, the installation receipt, Remotion/browser versions and font provenance in `toolchain.json` inside the source archive. The Pipeline already owns stage transitions and independent acceptance; do not start an upstream skill's separate approval, publication or Workbench workflow.
 
 Official sources:
 
@@ -28,7 +24,11 @@ Official sources:
 - [Still-frame CLI](https://www.remotion.dev/docs/cli/still)
 - [Browser management](https://www.remotion.dev/docs/cli/browser)
 
-Create a small Remotion project if none exists. Install compatible versions and retain a lockfile. Use the installed CLI's help rather than guessing flags. Chromium must actually launch. Prefer the Computer's prepared browser when compatible; otherwise install the supported browser in the Project's permitted cache. Do not change host privileges or global security settings to bypass a browser failure.
+Create a small Remotion project if none exists. Install compatible versions and retain a lockfile. Use the installed CLI's help rather than guessing flags. Run `npx remotion browser ensure` for the installed Remotion version and use its managed Chrome Headless Shell for ordinary CPU rendering. A browser prepared for interactive Computer testing is not automatically the appropriate video renderer. Do not force a desktop Playwright Chromium through `--browser-executable` simply because it exists. For ordinary DOM/CSS scenes without WebGL/WebGPU, keep the default GL renderer; do not add `--gl=angle` without a measured need. Record the actual browser version and execution architecture. Do not change host privileges or global security settings to bypass a browser failure.
+
+Before a full render, time a bounded representative short render with conservative concurrency and inspect its actual frames. A browser launching successfully does not establish reasonable rendering speed. If the render stalls or is unexpectedly slow, preserve the log, stop only that render's processes, confirm they have exited, and check the managed browser, capture mode, resource pressure and architecture emulation before one measured retry. Do not launch duplicate full renders writing the same output, repeatedly restart all frames without a diagnosis, or silently reduce the brief's resolution/frame rate. Report an unresolved environment blocker with measurements. See [stuck renders](https://www.remotion.dev/docs/troubleshooting/stuck-render), [Chrome Headless Shell](https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell) and [GL choices](https://www.remotion.dev/docs/gl-options).
+
+For a visual fix, inspect the affected frame range, including both sides of each changed transition, before another full render. Confirm cuts, fades and overlaps against the accepted storyboard and settle the change before starting the long render. Reuse earlier performance measurements when the toolchain is unchanged. Consider a partial `--frames` render and reuse of unaffected footage; verify actual keyframes, timestamps and codec compatibility before stream-copy assembly. A documented high-quality re-encode is also acceptable when the brief permits it. Check the assembled video's complete decoding, frame count, duration, seams and visual quality. Do not impose pixel identity or zero additional encoding generations as a new gate, and do not claim a re-encode is lossless without evidence. Preserve the previous candidate and record the chosen method and measurements.
 
 Locate ffmpeg/ffprobe and a font with the requested language's glyphs. Use the existing package's supported binaries or install tools in the authorized user environment. Record paths and versions, never credentials. Successful package installation is not proof that fonts or the browser render correctly: render a short first scene to test them.
 

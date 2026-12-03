@@ -13,12 +13,13 @@ import {
 import type { TAgentMiddlewareMeta } from '@xpert-ai/contracts'
 import { VideoService, startSchema } from './service.js'
 import { VideoEvidence } from './evidence.js'
+import { VideoDelivery } from './delivery.js'
 import { conflict } from './store.js'
 import { PROVIDER, FEATURE, label } from './constants.js'
 @Injectable()
 @AgentMiddlewareStrategy(PROVIDER)
 export class VideoMiddleware implements IAgentMiddlewareStrategy<VideoRuntimeOptions> {
-  constructor(readonly service: VideoService, readonly evidence: VideoEvidence) {}
+  constructor(readonly service: VideoService, readonly evidence: VideoEvidence, readonly delivery: VideoDelivery) {}
   getToolNames() {
     return ['release_video_start', 'release_video_context', 'release_video_submit']
   }
@@ -86,16 +87,17 @@ export class VideoMiddleware implements IAgentMiddlewareStrategy<VideoRuntimeOpt
           }
         ),
         tool(
-          async (input) =>
-            JSON.stringify(
-              await this.evidence.submit(
-                scope(),
-                context.conversationId!,
-                input.operationId,
-                input.taskId,
-                input.manifestArtifactId
-              )
-            ),
+          async (input, config) => {
+            const submitted = await this.evidence.submit(
+              scope(),
+              context.conversationId!,
+              input.operationId,
+              input.taskId,
+              input.manifestArtifactId
+            )
+            const delivery = await this.delivery.emitAfterSubmit(scope(), input.operationId, config)
+            return JSON.stringify({ ...submitted, delivery })
+          },
           {
             name: 'release_video_submit',
             schema: operation
@@ -103,7 +105,7 @@ export class VideoMiddleware implements IAgentMiddlewareStrategy<VideoRuntimeOpt
               .strict(),
             verboseParsingErrors: true,
             description:
-              'Seal immutable stage-result.json and all its files from a formally accepted Project summary task with independent execution review. Work, conversation, scope, upstream digests and file bytes must match. Only submitted=true confirms stage evidence. This tool never accepts tasks or starts review.',
+              'Seal immutable stage-result.json and all its files from a formally accepted Project summary task with independent execution review. Work, conversation, scope, upstream digests and file bytes must match. Only submitted=true confirms stage evidence. A passing final review emits an accepted-video resource card for playback and download. Repeating the same sealed submission safely re-emits its card without rerendering. If delivery.status=unavailable, preserve submission and report that card delivery needs retry. This tool never accepts tasks or starts review.',
             metadata: { toolName: label('Submit video stage', '提交视频阶段') }
           }
         )

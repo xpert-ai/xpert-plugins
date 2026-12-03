@@ -36,6 +36,11 @@ for (const file of [
   'dist/index.d.ts',
   'skills/release-video/SKILL.md',
   'skills/release-video/scripts/inspect-video.mjs',
+  'skills/release-video/scripts/prepare-motion-skills.mjs',
+  'skills/release-video/motion-skills.lock.json',
+  'skills/release-video/references/motion-design.md',
+  'skills/release-video/references/shotcraft/LICENSE',
+  'skills/release-video/references/shotcraft/UPSTREAM.json',
   'docs/PLAN.zh-CN.md',
   'docs/example-brief.json',
   'profiles/release-video.json',
@@ -58,7 +63,7 @@ if (
 for (const directory of ['dist', 'skills', 'scripts', 'docs', 'profiles', '.xpertai-plugin']) {
   if (!manifest.files.includes(directory)) throw new Error(`Package omits ${directory}`)
 }
-const receipt = { schemaVersion: 1, source, outputs: await hashes(outputs) }
+const receipt = { schemaVersion: 1, source, outputs: await hashes(outputs), skills: await hashes(await files('skills')) }
 const receiptPath = path.join(root, 'dist/.build-inputs.json')
 if (process.argv.slice(2).length === 1 && process.argv[2] === '--record') {
   await writeFile(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`)

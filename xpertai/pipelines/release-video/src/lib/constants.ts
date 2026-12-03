@@ -5,7 +5,7 @@ export const NAMESPACE = 'release_video'
 export const PROVIDER = 'ReleaseVideoMiddleware'
 export const FEATURE = 'release-video'
 export const TYPE = { applicationKey: `${PLUGIN_NAME}:release-video`, projectTypeKey: 'release_video' }
-export const TEMPLATE_REF = 'release_video.production@1.2.0'
+export const TEMPLATE_REF = 'release_video.production@1.3.4'
 export const stages = ['research', 'script', 'produce', 'review'] as const
 export const refs = {
   subject: 'release_video.brief@1',

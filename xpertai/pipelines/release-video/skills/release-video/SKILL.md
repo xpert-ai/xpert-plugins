@@ -7,7 +7,7 @@ description: Research a fixed repository change range, turn verified findings in
 
 Perform only the assigned Pipeline stage. Read the task's source input, exact work identity, input files and result schema before working. The platform has already launched this Codex execution: use your current shell and browser tools, never start a nested Codex process.
 
-This workflow uses the cloud Computer's own Remotion installation and official Agent Skills. It does not use Xpert Motion, `motion_*` tools or a platform video-render queue. Skills guide your work; they do not grant access to another Project, credentials or host files.
+This workflow uses the cloud Computer's own Remotion installation and pinned official Agent Skills. The complete package includes [product video direction and motion recipes](references/motion-design.md); read them for script, produce and review. It does not use Xpert Motion, `motion_*` tools or a platform video-render queue. Skills guide your work; they do not grant access to another Project, credentials or host files.
 
 ## Stage routing
 
