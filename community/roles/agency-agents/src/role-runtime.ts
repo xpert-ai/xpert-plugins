@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 // Mirrors the connected middleware configuration in the host's xpert-my-claw-xpert.yaml.
 // Keep the role prompt separate; the host comparison test detects changes to this runtime preset.
 const providers = [
-  'ModelRetryMiddleware', 'scheduler', 'FileMemorySystemMiddleware', 'ContextCompressionMiddleware',
+  'ModelRetryMiddleware', 'scheduler', 'XpertFileMemoryMiddleware', 'ContextCompressionMiddleware',
   'SandboxShell', 'SandboxFile', 'WebTools', 'todoListMiddleware', 'LoopGuardMiddleware',
   'ViewImageMiddleware', 'DanglingToolCallMiddleware', 'skillsMiddleware'
 ] as const
@@ -17,7 +17,9 @@ export function rolePluginDependencies() {
 
 export function roleRuntime(agentKey: string) {
   const nodes = providers.map((provider, index) => {
-    const key = `Middleware_${createHash('sha256').update(`${agentKey}:${provider}`).digest('hex').slice(0, 16)}`
+    // Keep the existing memory node identity when upgrading a role template.
+    const nodeIdentity = provider === 'XpertFileMemoryMiddleware' ? 'FileMemorySystemMiddleware' : provider
+    const key = `Middleware_${createHash('sha256').update(`${agentKey}:${nodeIdentity}`).digest('hex').slice(0, 16)}`
     return {
       type: 'workflow' as const, key,
       position: { x: (index % 4) * 300, y: 220 + Math.floor(index / 4) * 140 },
