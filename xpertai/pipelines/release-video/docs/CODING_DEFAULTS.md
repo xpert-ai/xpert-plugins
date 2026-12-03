@@ -2,7 +2,7 @@
 
 Release Video selects a named Codex runtime preset through its middleware configuration. Xpert.options, Project settings and Pipeline definitions/stages/bindings do not contain Coding defaults. The Computer executor does not query Assistant configuration.
 
-The coordinator template contains this ordinary plugin middleware node:
+The unified Assistant template contains this ordinary plugin middleware node:
 
 ```json
 {
@@ -13,7 +13,7 @@ The coordinator template contains this ordinary plugin middleware node:
 }
 ```
 
-`managed-codex-native` is the Agent Runtimes provider's built-in preset: existing native authentication, `high` effort recommendation, and no forced model. The entry Assistant delegates to the coordinator and carries no Coding settings.
+`managed-codex-native` is the Agent Runtimes provider's built-in preset: existing native authentication, `high` effort recommendation, and no forced model. The same Assistant handles requirements and stage execution; only its provider-owned middleware selects this preset.
 
 For a different model size recommendation, configure a named preset in the Agent Runtimes plugin, then change the middleware's `runtime.reference` to that preset. Example (replace the model placeholder with an available ID from the native account catalog):
 

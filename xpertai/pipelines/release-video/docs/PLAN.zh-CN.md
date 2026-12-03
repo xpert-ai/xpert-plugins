@@ -42,9 +42,9 @@ Xpert 负责原生 Pipeline 定义、授权运行时绑定、阶段调度、执�
 | produce | Codex 安装或复用 Remotion 技能和依赖，生成工程，预览，渲染 MP4 | 可编辑源码、依赖锁定信息、预览帧、非空且可解码的 MP4、文件摘要 |
 | review | 新执行检查固定候选的内容与媒体结果 | 明确 pass/fail，复核引用、字幕、画面、时长、分辨率、帧率和实际播放/解码 |
 
-采用平台 `executionAuthority: platform`。已核实当前主机禁止 Pipeline 的 `runtime_binding` 直接指向 Computer，因此各阶段绑定发布后的协调 Assistant，再由它使用原生 Project Tasks 派发授权的云电脑 Codex Runtime。协调 Assistant 只负责委派、检查与提交证据，文件写作和视频制作在云电脑完成。不添加插件调度器或把 shell 后台进程当成平台任务。第一版不加入外部发布操作；验收通过即交付 Project 文件。
+采用平台 `executionAuthority: platform`。已核实当前主机禁止 Pipeline 的 `runtime_binding` 直接指向 Computer，因此各阶段绑定同一个已发布的宣传视频 Assistant，再由它使用原生 Project Tasks 派发授权的云电脑 Codex Runtime。该 Assistant 负责需求沟通，并在阶段执行时负责委派、检查与提交证据；阶段产物的文件写作和视频制作在云电脑完成。不添加插件调度器或把 shell 后台进程当成平台任务。第一版不加入外部发布操作；验收通过即交付 Project 文件。
 
-包内提供入口与协调两个 Assistant 模板及可移植 suite profile。入口接收完整 brief 与本 Project 的 Pipeline 配置 bindingId；平台阶段直接绑定协调角色。Pipeline 配置 bindingId 与云电脑 Runtime bindingId 是两种不同身份，不能混用。阶段输出先作为 Project Task 的不可变 Artifact 交付，经独立执行审核及正式接受，再由领域工具收集为 Pipeline 证据。
+包内只提供一个 Assistant 模板及可移植 suite profile。它收集文件需求、启动本 Project 的 Pipeline、派发云电脑任务并交付成片；平台阶段在独立会话中调用同一 Assistant。Pipeline 的 coordinator 执行槽绑定这个 Assistant，不再安装额外协调助手。Pipeline 配置 bindingId 与云电脑 Runtime bindingId 是两种不同身份，不能混用。阶段输出先作为 Project Task 的不可变 Artifact 交付，经独立执行审核及正式接受，再由领域工具收集为 Pipeline 证据。
 
 ## 文件与证据
 

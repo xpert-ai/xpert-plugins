@@ -25,7 +25,7 @@ export class VideoRequirementsMiddleware implements IAgentMiddlewareStrategy {
     return { name: REQUIREMENTS_PROVIDER, tools: [
       tool(async ({ source }) => JSON.stringify(await this.requirements.inspect(scope(), source)), {
         name: 'release_video_read_requirements', schema: z.object({ source: requirementsSourceSchema }).strict(),
-        description: 'Read a Project Markdown file or exact ContentDocument revision, returning original text, its SHA-256, parsed specifications, mandatory checks and readiness issues. Does not start production. Use RequestUserInput for missing user decisions, then update the document. Pass its exact source and sha256 to the coordinator.',
+        description: 'Read a Project Markdown file or exact ContentDocument revision, returning original text, its SHA-256, parsed specifications, mandatory checks and readiness issues. Does not start production. Use RequestUserInput for missing user decisions, then update the document. Use its exact source and sha256 with release_video_start once ready.',
         metadata: { toolName: label('Read video requirements', '读取视频需求') }
       }),
       tool(async (input, config) => {
@@ -37,7 +37,7 @@ export class VideoRequirementsMiddleware implements IAgentMiddlewareStrategy {
         return JSON.stringify({ ...result, delivery })
       }, {
         name: 'release_video_save_requirements', schema: saveRequirementsSchema,
-        description: 'Create or update a user-facing Markdown requirements file under video-briefs/. Use the bundled requirements template. expectedHash=null creates a new file; updates require the last read SHA-256 and reject concurrent edits. Saves incomplete drafts too, without starting work. Never overwrite files owned by a collaborative editor: edit those through its document tools. After saving, read and validate the file before delegation.',
+        description: 'Create or update a user-facing Markdown requirements file under video-briefs/. Use the bundled requirements template. expectedHash=null creates a new file; updates require the last read SHA-256 and reject concurrent edits. Saves incomplete drafts too, without starting work. Never overwrite files owned by a collaborative editor: edit those through its document tools. After saving, read and validate the file before starting production.',
         metadata: { toolName: label('Save video requirements', '保存视频需求') }
       })
     ] }

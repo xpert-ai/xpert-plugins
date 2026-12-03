@@ -4,23 +4,13 @@
   "plugin": {
     "name": "@xpert-ai/pipeline-release-video"
   },
-  "roles": [
-    {
-      "key": "coordinator",
-      "templateKey": "release-video-coordinator",
-      "name": "release-video-coordinator",
-      "title": "仓库更新视频协调助手",
-      "primaryAgentKey": "release-video-coordinator"
-    }
-  ],
+  "roles": [],
   "orchestrator": {
     "key": "entry",
     "templateKey": "release-video-assistant",
     "name": "release-video-assistant",
     "title": "仓库更新宣传视频助手",
     "primaryAgentKey": "release-video-assistant",
-    "externalRoleKeys": [
-      "coordinator"
-    ]
+    "externalRoleKeys": []
   }
 }

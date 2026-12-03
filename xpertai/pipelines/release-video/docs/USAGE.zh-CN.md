@@ -28,7 +28,7 @@ corepack pnpm assistant:suite:init \
   --manifest-file "$PRIVATE_RECEIPT"
 ```
 
-更新已安装 suite 时使用 `--refresh --installation-file <原 receipt> --manifest-file <新 receipt>`，保留同一组 Assistant 身份及现有模型配置；恢复同一候选的中断发布使用 `--resume`，避免创建重复 Assistant。Pipeline 绑定 profile 中的 `coordinator` 角色；入口 Assistant 用于自然语言转交需求。可移植 profile 按插件名匹配当前已加载版本，suite 回执记录并固定实际版本；恢复发布仍使用精确回执，避免在 Changesets 升版后保留失效的版本常量。
+更新已安装 suite 时使用 `--refresh --installation-file <原 receipt> --manifest-file <新 receipt>`，保留原宣传视频 Assistant 身份及现有模型配置；恢复同一候选的中断发布使用 `--resume`，避免创建重复 Assistant。Profile 只有一个 `entry` Assistant，`roles` 和 `externalRoleKeys` 均为空。Pipeline 的 `coordinator` 是执行槽名称，绑定该 Assistant 的 ID；需求、调度、阶段执行与交付均由它负责。升级旧双 Assistant 安装时，旧协调助手断开连接但保留历史记录，已有流水线快照保持不变；后续配置选择原宣传视频 Assistant。可移植 profile 按插件名匹配当前已加载版本，suite 回执记录并固定实际版本；恢复发布仍使用精确回执，避免在 Changesets 升版后保留失效的版本常量。
 
 当前阶段资源按 operation 固定且不可覆写。升级前应让已有 Pipeline 完成或通过平台完成取消，再安装并刷新 suite；不要在运行中替换包含不同 schema/skill 的包，否则旧 operation 再次准备资源会因摘要变化被拒绝。保留旧包与发布回执，不能通过覆盖已固定文件绕过检查。
 
@@ -44,7 +44,7 @@ corepack pnpm assistant:suite:init \
     "applicationKey": "@xpert-ai/pipeline-release-video:release-video",
     "projectTypeKey": "release_video"
   },
-  "xpertIds": ["<已发布 coordinator UUID>"]
+  "xpertIds": ["<已发布宣传视频 Assistant UUID>"]
 }
 ```
 
@@ -55,7 +55,7 @@ corepack pnpm assistant:suite:init \
   "requestId": "<本次配置请求 UUID>",
   "contributionKey": "release_video",
   "templateRef": "release_video.production@1.4.1",
-  "assistants": {"coordinator": "<已发布 coordinator UUID>"},
+  "assistants": {"coordinator": "<已发布宣传视频 Assistant UUID>"},
   "parameters": {}
 }
 ```
@@ -64,9 +64,9 @@ corepack pnpm assistant:suite:init \
 
 ## 启动与结果
 
-入口 Assistant 先读取随包安装的 `release-video` skill，按需调用内置“向用户提问”。常用问题在 `references/requirements-intake.md`，文档模板在 `assets/requirements-template.md`。用户可以从对话描述需求、上传素材、直接编辑 Project Markdown，或指定已有 ContentDocument 的确切版本。助手把回答写进文档；模板的建议规格不能代替用户的选择。
+Assistant 先读取随包安装的 `release-video` skill，按需调用内置“向用户提问”。常用问题在 `references/requirements-intake.md`，文档模板在 `assets/requirements-template.md`。用户可以从对话描述需求、上传素材、直接编辑 Project Markdown，或指定已有 ContentDocument 的确切版本。助手把回答写进文档；模板的建议规格不能代替用户的选择。
 
-`release_video_save_requirements` 保存 `video-briefs/*.md` 并展示文件卡片；新建时 `expectedHash=null`，更新时传上次读取的 SHA-256。`release_video_read_requirements` 返回原文、摘要、规格和缺失项；`ready=true` 后才交给协调助手开工。协同编辑器管理的文件必须通过其文档能力编辑。
+`release_video_save_requirements` 保存 `video-briefs/*.md` 并展示文件卡片；新建时 `expectedHash=null`，更新时传上次读取的 SHA-256。`release_video_read_requirements` 返回原文、摘要、规格和缺失项；`ready=true` 后由同一 Assistant 调用 `release_video_start` 开工。协同编辑器管理的文件必须通过其文档能力编辑。
 
 同样可通过授权 API 操作：`POST /api/plugins/release-video/projects/:projectId/requirements/save` 接收 `{path,markdown,expectedHash}`；`.../requirements/read` 接收 `{source}`。`source` 为 `{kind:"file",path:"video-briefs/requirements.md"}`，或 `{kind:"document",documentId:"<UUID>",revisionId:"<UUID>"}`。
 
@@ -107,4 +107,4 @@ corepack pnpm assistant:suite:init \
 
 最终 review 通过并封存后，`release_video_submit` 自动发送已验收视频资源卡片，包含封面、播放入口和 MP4 下载。卡片绑定该次验收的不可变 ArtifactVersion；后续轮次不会替换历史卡片中的视频。打开和下载经过当前 Project 与 Artifact 授权。
 
-`delivery.status=emitted` 表示卡片事件已发送；`unavailable` 只表示展示失败，已封存证据仍然有效。协调助手可用原 `operationId` 和已验收 `taskId` 重复调用提交工具补发卡片，不新建任务或重新渲染。非最终阶段及未通过的 review 不发送成品卡片。
+`delivery.status=emitted` 表示卡片事件已发送；`unavailable` 只表示展示失败，已封存证据仍然有效。该 Assistant 可用原 `operationId` 和已验收 `taskId` 重复调用提交工具补发卡片，不新建任务或重新渲染。非最终阶段及未通过的 review 不发送成品卡片。

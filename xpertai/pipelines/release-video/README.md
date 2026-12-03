@@ -10,7 +10,7 @@
   → 独立检查固定候选 → Project 中交付 MP4 与源码
 ```
 
-Xpert 原生 Project Pipeline 负责阶段、任务、执行、重试和证据。协调 Assistant 派发云电脑 Codex 任务；视频在云电脑中生成。此包不使用 Xpert Motion 功能。
+Xpert 原生 Project Pipeline 负责阶段、任务、执行、重试和证据。同一个 Assistant 收集需求、启动流水线、派发云电脑 Codex 任务并交付成片；视频在云电脑中生成。此包不使用 Xpert Motion 功能。
 
 实施、视频制作和独立执行审核均选择已授权的 `provider=codex-computer` 运行时。独立审核通过另一次执行检查固定候选实现，可复用同一 Codex binding，无需切换 Claude 或其他 CLI。用户指定 `native` 认证时，各次执行沿用已登录的原生认证；认证不可用则明确报错，不回退 Model Gateway。
 
@@ -25,7 +25,7 @@ Xpert 原生 Project Pipeline 负责阶段、任务、执行、重试和证据�
 - [可移植 Assistant suite](profiles/release-video.json)
 - [云电脑制作技能](skills/release-video/SKILL.md)
 
-支持一个公开 GitHub 仓库、完整提交 SHA、10–180 秒 H.264 MP4。主题、受众、视频规格和特殊要求维护在需求文档中；模板提供 60 秒、1920×1080、30 fps、无音频的建议规格，缺失选择由入口 Assistant 通过“向用户提问”收集。配音需要已授权音频能力。启动后固定文档和素材；当前采用自动完成流程，不含分镜/样片人工暂停节点。最终卡片提供视频、源码、固定需求和验收文件。
+支持一个公开 GitHub 仓库、完整提交 SHA、10–180 秒 H.264 MP4。主题、受众、视频规格和特殊要求维护在需求文档中；模板提供 60 秒、1920×1080、30 fps、无音频的建议规格，缺失选择由 Assistant 通过“向用户提问”收集。配音需要已授权音频能力。启动后固定文档和素材；当前采用自动完成流程，不含分镜/样片人工暂停节点。最终卡片提供视频、源码、固定需求和验收文件。
 
 Computer 产物导出要求每个文件不超过 10 MiB（10485760 字节），MP4 与源码归档分别受此限制。`stage-result.json` 的 `files` 仅列其他交付物，不包含清单自身；清单通过 `delivery.paths` 单独导出，其哈希由交付 Artifact 记录。
 

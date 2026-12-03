@@ -1,10 +1,12 @@
 # Collect requirements through the user-facing Assistant
 
-Use this reference before starting a video, or when the user wants to change its requirements. The entry Assistant owns the conversation. The cloud CLI works from frozen files and does not have the entry Assistant's user-input tool.
+Use this reference before starting a video, or when the user wants to change its requirements. The same Assistant owns the user conversation and Pipeline stage coordination. The cloud CLI works from frozen files and does not have the Assistant's user-input tool.
 
 Read the current request, existing requirements file and supplied material references first. Use the Assistant's **向用户提问 / request_user_input** capability when user information is missing or contradictory. Do not replace it with a list of questions in a final chat message. Ask a small batch of relevant questions, wait for the submitted response, then write the answers into the Markdown. Never treat a suggested option, timeout or missing answer as consent. Do not ask again for information already supplied.
 
-Start from [the requirements template](../assets/requirements-template.md). Keep its 制作规格 table labels; the server validates those values. Preserve creative directions as ordinary Markdown. Explain defaults in the document rather than hiding them in an execution parameter. New files go under `video-briefs/`; read before updates and supply expectedHash. Saving is not starting. Read the saved document and fix readiness issues before passing its source and SHA-256 to the coordinator. Reuse a matching existing file for follow-up requests.
+For web documentation, use the available structured browser snapshots to read visible page text and source URLs. Screenshots help assess visual references; a page title or navigation shell alone is not evidence of the article contents. If the article is unavailable, report that limitation instead of repeatedly waiting or inventing its claims.
+
+Start from [the requirements template](../assets/requirements-template.md). Keep its 制作规格 table labels; the server validates those values. Preserve creative directions as ordinary Markdown. Explain defaults in the document rather than hiding them in an execution parameter. New files go under `video-briefs/`; read before updates and supply expectedHash. Saving is not starting. Read the saved document and fix readiness issues before calling release_video_start with its source and SHA-256. The same Assistant collects requirements and executes the Pipeline stages. Reuse a matching existing file for follow-up requests.
 
 ## Common questions: choose only the missing ones
 
@@ -33,4 +35,4 @@ The tool's actual schema determines question/option limits. Do not force every r
 - An existing ContentDocument can be supplied by documentId/revisionId and the read tool's SHA-256; edit it using its own editor/tools. Do not bypass editor ownership by overwriting the backing file.
 - For a changed brief, preserve the previous run and video. A new requestId starts another production. Do not create a duplicate or cancel an active run merely because a user edits a document.
 
-After the user has authorized production and the document is ready, report its path and selected specifications, then delegate the file reference. Do not request another approval for an already explicit “开始制作”.
+After the user has authorized production and the document is ready, report its path and selected specifications, then call release_video_start yourself with the inspected source, SHA-256 and this Project's configured Pipeline binding. Do not request another approval for an already explicit “开始制作”.

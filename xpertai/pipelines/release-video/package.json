@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/pipeline-release-video",
-  "version": "0.0.14",
+  "version": "0.0.16",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
