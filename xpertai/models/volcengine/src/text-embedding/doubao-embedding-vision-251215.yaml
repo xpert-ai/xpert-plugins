@@ -1,0 +1,21 @@
+model: doubao-embedding-vision-251215
+model_type: text-embedding
+label:
+  en_US: Doubao Embedding Vision 251215 (text)
+  zh_Hans: 豆包向量模型 251215（文本检索）
+model_properties:
+  context_size: 128000
+  max_chunks: 10
+parameter_rules:
+- name: dimensions
+  type: int
+  required: false
+  default: 2048
+  options: [1024, 2048]
+  label:
+    en_US: Dimensions
+    zh_Hans: 向量维度
+pricing:
+  input: "0.0007"
+  unit: "0.001"
+  currency: RMB
