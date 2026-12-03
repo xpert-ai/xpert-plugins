@@ -11,7 +11,7 @@ import type { ProjectPipelineEvidenceRef } from '@xpert-ai/contracts'
 import { VideoStore, scopeWhere, conflict } from './store.js'
 import { resultSchema, evidenceSchema, type Evidence } from './schemas.js'
 import { canonical, digest, bytesDigest, refs } from './constants.js'
-import { validateManifest, validateMediaReceipt } from './validation.js'
+import { validateManifest, validateMediaReceipt, validateRequirementsReceipt } from './validation.js'
 export const evidenceRef = (evidence: Evidence): ProjectPipelineEvidenceRef => ({
   resolverRef: refs.evidence,
   schemaRef: refs.evidenceSchema,
@@ -143,6 +143,11 @@ export class VideoEvidence {
       const media = matched.get(manifest.payload.mediaCheckPath)
       if (!video || !media) throw conflict('VIDEO_MEDIA_EVIDENCE_REQUIRED')
       validateMediaReceipt(media.buffer, brief.brief, video)
+    }
+    if (manifest.stage === 'review' && brief.brief.requirements) {
+      const checklist = manifest.payload.requirementsCheckPath && matched.get(manifest.payload.requirementsCheckPath)
+      if (!checklist) throw conflict('VIDEO_REQUIREMENTS_CHECKLIST_REQUIRED')
+      validateRequirementsReceipt(checklist.buffer, brief.brief, manifest.payload.verdict)
     }
     const evidence = evidenceSchema.parse({
       schemaVersion: 1,

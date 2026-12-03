@@ -38,11 +38,17 @@ export class VideoDelivery {
     const poster = production.artifacts.find((file) => file.path === payload.posterPath)
     if (!video || video.mimeType !== 'video/mp4' || !poster || !poster.mimeType.startsWith('image/'))
       throw conflict('VIDEO_DELIVERY_FILES_REQUIRED')
-    return { operationId, video, poster }
+    const reviewPayload = review.manifest.payload
+    const documents = [
+      ...production.artifacts.filter((file) => file.path === payload.sourcePath),
+      ...(review.artifacts ?? []).filter((file) => [reviewPayload.reportPath,
+        reviewPayload.requirementsPath, reviewPayload.requirementsCheckPath].includes(file.path))
+    ]
+    return { operationId, video, poster, documents }
   }
 
   async card(c: ProjectPipelineContext, operationId: string): Promise<ConversationResourceCard> {
-    const { video, poster } = await this.read(c, operationId)
+    const { video, poster, documents } = await this.read(c, operationId)
     const file = (versionId: string) => ({ viewKey: VIDEO_VIEW_KEY, targetId: operationId, fileKey: versionId })
     return {
       resource: { namespace: NAMESPACE, type: 'accepted-video', id: video.versionId, artifactId: video.artifactId },
@@ -57,7 +63,8 @@ export class VideoDelivery {
         {
           kind: 'file-list',
           files: [
-            { id: video.versionId, title: video.fileName, description: 'MP4 · 已验收版本', file: file(video.versionId) }
+            { id: video.versionId, title: video.fileName, description: 'MP4 · 已验收版本', file: file(video.versionId) },
+            ...documents.map((document) => ({ id: document.versionId, title: document.fileName, file: file(document.versionId) }))
           ]
         }
       ]
@@ -66,7 +73,7 @@ export class VideoDelivery {
 
   async file(c: ProjectPipelineContext, operationId: string, versionId: string, purpose: 'preview' | 'download') {
     const result = await this.read(c, operationId)
-    const ref = [result.video, result.poster].find((file) => file.versionId === versionId)
+    const ref = [result.video, result.poster, ...result.documents].find((file) => file.versionId === versionId)
     if (!ref) throw conflict('VIDEO_DELIVERY_FILE_NOT_FOUND')
     const loaded = await this.evidence.load(c, ref, purpose === 'download' ? 'copy' : 'view')
     if (

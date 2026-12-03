@@ -35,6 +35,8 @@ for (const file of [
   'dist/index.js',
   'dist/index.d.ts',
   'skills/release-video/SKILL.md',
+  'skills/release-video/references/requirements-intake.md',
+  'skills/release-video/assets/requirements-template.md',
   'skills/release-video/scripts/inspect-video.mjs',
   'skills/release-video/scripts/prepare-motion-skills.mjs',
   'skills/release-video/motion-skills.lock.json',

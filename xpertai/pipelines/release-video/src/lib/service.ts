@@ -10,12 +10,14 @@ import { VideoEvidence } from './evidence.js'
 import { briefSchema } from './schemas.js'
 import { TEMPLATE_REF, TYPE, canonical, requestIdentity } from './constants.js'
 import { prepareFiles } from './files.js'
-export const startSchema = z
-  .object({ requestId: z.string().uuid(), bindingId: z.string().uuid(), brief: briefSchema })
-  .strict()
+import { VideoRequirements } from './requirements.js'
+import { requirementsReferenceSchema } from './requirements-schema.js'
+export const documentStartSchema = z.object({ requestId: z.string().uuid(), bindingId: z.string().uuid(), requirements: requirementsReferenceSchema }).strict()
+// Existing API clients may replay legacy requests; the Assistant exposes only document-based starts.
+export const startSchema = z.union([documentStartSchema, z.object({ requestId: z.string().uuid(), bindingId: z.string().uuid(), brief: briefSchema.omit({ requirements: true }) }).strict()])
 @Injectable()
 export class VideoService {
-  constructor(readonly store: VideoStore, readonly evidence: VideoEvidence) {}
+  constructor(readonly store: VideoStore, readonly evidence: VideoEvidence, readonly requirements: VideoRequirements) {}
   get(c: ProjectPipelineContext, briefId: string) {
     return this.store.get(c, briefId)
   }
@@ -31,13 +33,14 @@ export class VideoService {
     const id = requestIdentity(c.actor.tenantId, c.actor.organizationId, c.projectId, parsed.requestId)
     let row = await this.store.briefs.findOneBy({ ...scopeWhere(c), id })
     if (!row) {
+      const brief = 'requirements' in parsed ? await this.requirements.freeze(c, id, parsed.requirements) : parsed.brief
       row = this.store.briefs.create({
         ...audit(c),
         id,
         createdById: c.actor.userId,
         bindingId: parsed.bindingId,
         revision: 1,
-        brief: parsed.brief,
+        brief,
         instanceId: null,
         createdAt: new Date()
       })
@@ -49,7 +52,10 @@ export class VideoService {
         row = replay
       }
     }
-    if (row.bindingId !== parsed.bindingId || canonical(row.brief) !== canonical(parsed.brief))
+    const sameInput = 'requirements' in parsed
+      ? row.brief.requirements && canonical({ source: row.brief.requirements.source, sha256: row.brief.requirements.sha256 }) === canonical(parsed.requirements)
+      : canonical(row.brief) === canonical(parsed.brief)
+    if (row.bindingId !== parsed.bindingId || !sameInput)
       throw conflict('VIDEO_START_REQUEST_CHANGED')
     const started = await this.store.capabilities
       .require(ProjectPipelineCommandsRuntimeCapability)
@@ -57,7 +63,7 @@ export class VideoService {
         bindingId: parsed.bindingId,
         objectKey: row.id,
         triggerKey: row.id,
-        title: parsed.brief.topic.slice(0, 240)
+        title: row.brief.topic.slice(0, 240)
       })
     await this.store.briefs.update({ ...scopeWhere(c), id: row.id }, { instanceId: started.instanceId })
     return { briefId: row.id, ...started, nextAction: 'finish_coordination_turn' }

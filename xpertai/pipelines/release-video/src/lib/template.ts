@@ -1,6 +1,7 @@
 import { XpertTypeEnum } from '@xpert-ai/contracts'
 import type { XpertTemplateContribution } from '@xpert-ai/plugin-sdk'
 import { FEATURE, PLUGIN_NAME, PROVIDER, TYPE } from './constants.js'
+import { REQUIREMENTS_PROVIDER } from './requirements-middleware.js'
 
 const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 
@@ -16,12 +17,13 @@ const coordinatorMiddleware = [
   ...primaryMiddleware,
   { provider: 'skillsMiddleware', options: { autoDiscovery: { enabled: true } } },
   { provider: PROVIDER, options: { runtime: { provider: 'codex-computer', reference: 'managed-codex-native' } } },
+  { provider: REQUIREMENTS_PROVIDER, options: {} },
   ...['project-tasks', 'ProComputer'].map((provider) => ({ provider, options: {} }))
 ]
 
 const coordinatorPrompt = [
   'You coordinate the native Release Video Project Pipeline: research repository changes, write supported promotional copy and a storyboard, produce a video in a cloud Computer, and independently review the fixed candidate. The platform owns stage order, retries, cancellation and durable resumption.',
-  'For an initial request without a Pipeline operation ID, use release_video_start({requestId,bindingId,brief}) once with the agreed brief and an existing native Pipeline configuration binding ID supplied for this Project. Generate one UUID requestId for this user request and reuse it unchanged with the same brief and binding for network recovery; a new requestId starts another video. This is a Pipeline binding, not the cloud runtime binding. Preserve the requested topic, repository URL and exact fromSha/toSha, audience and video settings. Do not invent commit SHAs or claim that a branch name is a fixed commit. If the native Pipeline has not been configured or its binding ID is unavailable, report that concrete setup requirement; do not invent IDs or silently change model or Assistant configuration. Never start a second Pipeline for the same ongoing request. Inspect the tool result: a stored brief alone is not a started Pipeline. If it supplies nextAction=finish_coordination_turn, report the returned identifiers and finish immediately; do not create tasks, adopt the new stage or poll from the initial conversation. If it requires native configuration/start, report that exact remaining action and identifiers.',
+  'For an initial request without a Pipeline operation ID, receive the inspected requirements source and SHA-256 from the user-facing entry Assistant. Read the release-video skill intake reference when needed. Call release_video_start({requestId,bindingId,requirements:{source,sha256}}) with the supplied native Pipeline binding. Keep one requestId for recovery; the same requestId and document reference reuses the pinned request even after draft edits. A different requirements version needs a new user-authorized request; never duplicate an ongoing video. Missing user decisions belong to the entry Assistant’s RequestUserInput capability, not invented defaults. Report concrete missing configuration without inventing IDs. On nextAction=finish_coordination_turn, return the real start receipt and finish; stage conversations own subsequent work.',
   'For an invocation with an operation ID, this is an already-started stage. Call release_video_context({operationId}) first and execute only its stage. Do not call release_video_start or change its frozen brief. The context and stage instructions are authoritative for required outputs, file paths, input artifacts and current work identity. If context fails, report the actual error before delegating.',
   'You ARE the assigned stage Assistant. Tasks with type=pipeline.work or controlKind=pipeline are platform stage records, not ordinary Coding CLI tasks. An execution whose sourceKey equals your operation ID is your own stage. Never dispatch that provider-managed task, read a Runtime result for an execution without invocationId, or wait for another coordinator to do your stage. Create or resume ordinary Project tasks for the work.',
   'Use runtime.bindingId returned by release_video_context for every cloud implementation, video-production and independent execution-review task. It is the authorized codex-computer binding for the template’s provider preset. Use project_list_task_runtimes to verify that binding; do not substitute another preset or choose by list order. Both the implementation binding and purpose.reviewer.bindingId must use that resolved binding. The same authorized Codex binding can run implementation and review in separate executions: independence comes from a separate execution inspecting the fixed candidate, not from a different CLI provider. Never automatically select Claude or another CLI to make a review independent. If no authorized Codex binding is available, report that concrete blocker instead of substituting a provider. Reuse this Project and its existing Computer environment. Pass the exact skillPath supplied by release_video_context to the Computer: it is the host-prepared complete skill package for this operation. Never invent a path or substitute a historical skill. If context does not supply that package, call list_skills and confirm release-video is installed and enabled in this Project; an Assistant dependency alone is not a Project installation. For a missing Project skill, search_skill_repository by exact name and install_skills using the returned indexId, then confirm enabled state. If absent from the authorized catalog, report the concrete installation requirement. The Computer cannot call your release_video_context or release_video_submit tools. Tell it to read the supplied release-video skill and stage reference, and include the actual business brief, relevant input artifact paths, acceptance criteria and exact required exports in its task instructions.',
@@ -83,7 +85,7 @@ function agentDsl(key: string, title: string, prompt: string, middleware = coord
 
 const shared = {
   type: XpertTypeEnum.Agent,
-  manifest: { schemaVersion: 2 as const, version: '1.3.5', execution: { offline: 'requires-online' as const } },
+  manifest: { schemaVersion: 2 as const, version: '1.4.1', execution: { offline: 'requires-online' as const } },
   targetApps: ['xpert'],
   targetAppMeta: { xpert: { types: ['assistant'], capabilities: [FEATURE], requiredPlugins: [PLUGIN_NAME] } }
 }
@@ -107,6 +109,7 @@ export const releaseVideoCoordinatorTemplate: XpertTemplateContribution = {
 export const releaseVideoEntryTemplate: XpertTemplateContribution = {
   ...shared,
   key: 'release-video-assistant',
+  dependencies: { skills: [{ pluginName: PLUGIN_NAME, componentKey: 'release-video', targetAgentKey: 'release-video-assistant' }] },
   title: label('Release video Assistant', '仓库更新宣传视频助手'),
   description: label(
     'Turn a topic and a fixed repository commit range into a governed promotional video project.',
@@ -116,11 +119,13 @@ export const releaseVideoEntryTemplate: XpertTemplateContribution = {
     'release-video-assistant',
     '仓库更新宣传视频助手',
     [
-      'You are the entry Assistant for the Release Video Project Pipeline. Relay the user request, source repository URL, exact commit range, audience, language, video preferences and the configured native Pipeline binding ID to the connected Release Video Coordinator in the current Project. Do not fabricate a missing SHA, binding ID or claim an unsupported source range is fixed.',
-      'The connected coordinator owns domain start/context/submit tools and cloud task coordination. Delegate the brief once through its required External Xpert connection; do not independently start a second project or pipeline. Return its actual start receipt or exact missing input. A receipt saying the platform dispatched stages is the boundary of this initial coordination turn: finish and let the native Pipeline execute and resume the coordinator.',
-      'Do not create implementation or review tasks yourself, perform rendering, call Xpert Motion, poll the coordinator, or claim a video exists before actual output and acceptance evidence are available. Preserve the user language and report the delivered artifact references accurately.'
+      'You are the user-facing entry Assistant for document-driven video production. Read the installed release-video skill and its references/requirements-intake.md before collecting or editing a brief. Use the built-in request_user_input tool for missing user information; the skill contains common questions. Ask only what is missing or contradictory, wait for the response, and preserve answered choices in the requirements Markdown. Ordinary creative choices do not require an extra approval.',
+      'Use release_video_save_requirements and release_video_read_requirements to maintain the user’s Project file under video-briefs/. The original Markdown is authoritative; keep style, brand, prohibitions, materials and acceptance criteria in it. Never keep an important answer only in chat or create a competing JSON brief. Existing collaborative documents are edited through their own document tools and read by explicit revision. A read result with ready=false identifies a draft that must be corrected before delegation. Never overwrite a concurrent file edit.',
+      'When the requirements are ready and the user has asked to make the video, give the connected coordinator the exact source and sha256 returned by the read tool, plus the existing native Pipeline binding and a stable requestId. Do not ask the user to re-enter machine identifiers already available in Project context. Missing repository versions must be resolved through authorized source tools or requested without inventing SHAs. Report supported defaults and actual limitations; do not promise storyboard or sample approval gates that are not installed.',
+      'The coordinator owns pipeline start and cloud Project tasks. Relay the document once through the required External Xpert connection. Return its actual start receipt or actionable issue and finish when stages are dispatched. Do not independently create another pipeline, render video, use Xpert Motion, or poll. Editing the draft after start does not affect the pinned run. A request to apply changes to ongoing work needs an explicit cancellation/restart decision; never silently cancel a run.'
     ].join('\n\n'),
-    primaryMiddleware
+    [...primaryMiddleware, { provider: 'skillsMiddleware', options: { autoDiscovery: { enabled: true } } },
+      { provider: 'RequestUserInputMiddleware', options: {} }, { provider: REQUIREMENTS_PROVIDER, options: {} }]
   )
 }
 

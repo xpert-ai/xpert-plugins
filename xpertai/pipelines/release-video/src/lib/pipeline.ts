@@ -7,7 +7,7 @@ export const configuration = projectPipelineConfigurationSchema.parse({
   schemaVersion: 1,
   template: {
     key: 'release_video.production',
-    version: '1.3.4',
+    version: '1.4.1',
     title: '仓库更新宣传视频',
     executionAuthority: 'platform',
     projectTypes: [TYPE],

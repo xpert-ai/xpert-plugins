@@ -54,7 +54,7 @@ corepack pnpm assistant:suite:init \
 {
   "requestId": "<本次配置请求 UUID>",
   "contributionKey": "release_video",
-  "templateRef": "release_video.production@1.3.4",
+  "templateRef": "release_video.production@1.4.1",
   "assistants": {"coordinator": "<已发布 coordinator UUID>"},
   "parameters": {}
 }
@@ -64,17 +64,28 @@ corepack pnpm assistant:suite:init \
 
 ## 启动与结果
 
+入口 Assistant 先读取随包安装的 `release-video` skill，按需调用内置“向用户提问”。常用问题在 `references/requirements-intake.md`，文档模板在 `assets/requirements-template.md`。用户可以从对话描述需求、上传素材、直接编辑 Project Markdown，或指定已有 ContentDocument 的确切版本。助手把回答写进文档；模板的建议规格不能代替用户的选择。
+
+`release_video_save_requirements` 保存 `video-briefs/*.md` 并展示文件卡片；新建时 `expectedHash=null`，更新时传上次读取的 SHA-256。`release_video_read_requirements` 返回原文、摘要、规格和缺失项；`ready=true` 后才交给协调助手开工。协同编辑器管理的文件必须通过其文档能力编辑。
+
+同样可通过授权 API 操作：`POST /api/plugins/release-video/projects/:projectId/requirements/save` 接收 `{path,markdown,expectedHash}`；`.../requirements/read` 接收 `{source}`。`source` 为 `{kind:"file",path:"video-briefs/requirements.md"}`，或 `{kind:"document",documentId:"<UUID>",revisionId:"<UUID>"}`。
+
 请求 `POST /api/plugins/release-video/projects/:projectId/briefs`，body 为：
 
 ```json
 {
   "requestId": "<本次制作请求的稳定 UUID>",
   "bindingId": "<上一步配置返回的 UUID>",
-  "brief": "<替换为 example-brief.json 的完整对象>"
+  "requirements": {
+    "source": {"kind": "file", "path": "video-briefs/requirements.md"},
+    "sha256": "<读取需求文件返回的 SHA-256>"
+  }
 }
 ```
 
-重试同一次请求沿用同一个 `requestId`。新需求使用新的请求 ID。完整输入包括主题、受众、仓库 URL、起止 SHA 和视频规格；不要从提交标题推断已经发布或部署。
+重试同一次请求沿用同一个 `requestId`。新需求使用新的请求 ID。启动时固定文档和所列 Project 素材；启动前文件变更会拒绝旧摘要，启动后修改草稿不影响已固定输入。旧 API 的 `brief` 形式仍可重放，Assistant 的启动工具只暴露文档引用。完整规格、内容要求和偏好都维护在文档中；不要从提交标题推断已经发布或部署。
+
+“必须包含”“禁止出现”“验收要求”的条目逐项进入独立验收。成片卡片同时提供源码、固定需求副本、验收报告和逐项检查文件下载。当前流程自动完成，不含分镜/样片人工暂停节点；修改需求后另开制作请求，原任务不会自动取消。详见 [文件需求设计](FILE_REQUIREMENTS.zh-CN.md)。
 
 启动成功会返回 `briefId`、`instanceId`、`runId`、`roundId`。Project Tasks/Pipeline 视图显示阶段进度。可用 `GET /api/xpert-project/:projectId/pipelines/:instanceId/graph` 和 `GET /api/xpert-project/:projectId/task-graph` 查询真实执行状态。
 

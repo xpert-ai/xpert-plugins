@@ -282,6 +282,16 @@ test('stage manifests exclude themselves while the delivery evidence records the
   assert.equal(prior.artifacts[0].fileName, 'stage-result.json')
   assert.equal(prior.artifacts[0].sha256, hash)
 })
+test('emitted JSON Schema rejects output-relative and other-operation file paths before dispatch acceptance', () => {
+  const schema = stageResultSchema('research', undefined, false, id)
+  const validate = new Ajv({ strict: false }).compile(zodToJsonSchema(schema))
+  assert.equal(validate(research), true)
+  for (const path of ['research.md', 'output/research.md', `.release-video/stages/22222222-2222-4222-a222-222222222222/output/research.md`]) {
+    const invalid = { ...research, files: [{ ...research.files[0], path }] }
+    assert.equal(validate(invalid), false, path)
+    assert.equal(schema.safeParse(invalid).success, false, path)
+  }
+})
 test('host receipt validation shares the inspector duration and frame tolerances', () => {
   validateMediaReceipt(
     encode({ ...receipt, video: { ...receipt.video, durationSeconds: 18.09, frames: 542 } }),

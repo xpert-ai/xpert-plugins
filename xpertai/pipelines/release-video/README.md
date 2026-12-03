@@ -3,7 +3,8 @@
 `@xpert-ai/pipeline-release-video` 把一个主题与固定 GitHub 提交范围转成有证据、可编辑、可独立验收的宣传视频。
 
 ```text
-主题 + 仓库 SHA 范围
+主题 + 仓库版本 → Assistant 按需提问 → Project 需求文档
+  → 固定文档与素材版本
   → 调研实际 diff → 宣传文案与分镜
   → 云电脑 Codex CLI 安装 Remotion Skills、制作并渲染
   → 独立检查固定候选 → Project 中交付 MP4 与源码
@@ -15,13 +16,16 @@ Xpert 原生 Project Pipeline 负责阶段、任务、执行、重试和证据�
 
 - [实施计划](docs/PLAN.zh-CN.md)
 - [安装与使用](docs/USAGE.zh-CN.md)
+- [文件需求与交付设计](docs/FILE_REQUIREMENTS.zh-CN.md)
+- [常见问题与需求收集](skills/release-video/references/requirements-intake.md)
+- [需求文档模板](skills/release-video/assets/requirements-template.md)
 - [Coding CLI 默认配置](docs/CODING_DEFAULTS.md)
 - [默认配置验收记录](docs/CODING_DEFAULTS_ACCEPTANCE.md)
 - [固定提交示例输入](docs/example-brief.json)
 - [可移植 Assistant suite](profiles/release-video.json)
 - [云电脑制作技能](skills/release-video/SKILL.md)
 
-第一版支持一个公开 GitHub 仓库、完整提交 SHA、10–180 秒 H.264 MP4。默认中文字幕、1920×1080、30 fps、45 秒；配音需要另行提供已授权音频能力。创建和配置 Project 后，业务入口会启动整条流水线，不需要逐阶段人工发指令。
+支持一个公开 GitHub 仓库、完整提交 SHA、10–180 秒 H.264 MP4。主题、受众、视频规格和特殊要求维护在需求文档中；模板提供 60 秒、1920×1080、30 fps、无音频的建议规格，缺失选择由入口 Assistant 通过“向用户提问”收集。配音需要已授权音频能力。启动后固定文档和素材；当前采用自动完成流程，不含分镜/样片人工暂停节点。最终卡片提供视频、源码、固定需求和验收文件。
 
 Computer 产物导出要求每个文件不超过 10 MiB（10485760 字节），MP4 与源码归档分别受此限制。`stage-result.json` 的 `files` 仅列其他交付物，不包含清单自身；清单通过 `delivery.paths` 单独导出，其哈希由交付 Artifact 记录。
 

@@ -2,33 +2,14 @@ import { readFile, readdir } from 'node:fs/promises'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import {
   ProjectFilesRuntimeCapability,
-  type ProjectFilesApi,
-  type ProjectPipelineContext,
   type ProjectPipelineAssistantContext
 } from '@xpert-ai/plugin-sdk'
 import { VideoEvidence } from './evidence.js'
 import { bytesDigest, canonical, digest, stageRoot, stages } from './constants.js'
 import { stageResultSchema, type Stage } from './schemas.js'
 import { conflict } from './store.js'
-export async function pinnedWrite(files: ProjectFilesApi, c: ProjectPipelineContext, path: string, buffer: Buffer) {
-  const sha256 = bytesDigest(buffer)
-  await files.mkdir({ ...c, path: path.split('/').slice(0, -1).join('/') })
-  try {
-    await files.write({ ...c, path, buffer, expectedHash: null })
-  } catch (error) {
-    if (
-      typeof error !== 'object' ||
-      error === null ||
-      !('getStatus' in error) ||
-      typeof error.getStatus !== 'function' ||
-      error.getStatus() !== 409
-    )
-      throw error
-    const existing = await files.read({ ...c, path })
-    if (existing.sha256 !== sha256) throw conflict(`VIDEO_PINNED_FILE_CHANGED:${path}`)
-  }
-  return { path, sha256 }
-}
+import { pinnedWrite } from './pinned-files.js'
+export { pinnedWrite } from './pinned-files.js'
 export async function prepareFiles(evidence: VideoEvidence, c: ProjectPipelineAssistantContext, stage: Stage) {
   const brief = await evidence.store.current(c, c.subjects[0])
   const previous = stage === 'research' ? undefined : await evidence.input(c)
@@ -37,6 +18,20 @@ export async function prepareFiles(evidence: VideoEvidence, c: ProjectPipelineAs
     throw conflict('VIDEO_UPSTREAM_CHAIN_INVALID')
   const files = evidence.store.capabilities.require(ProjectFilesRuntimeCapability)
   const root = stageRoot(c.work.operationId)
+  let requirements
+  if (brief.brief.requirements) {
+    const fixed = brief.brief.requirements
+    const document = await files.read({ ...c, path: fixed.path })
+    if (bytesDigest(document.buffer) !== fixed.sha256) throw conflict('VIDEO_REQUIREMENTS_SNAPSHOT_CHANGED')
+    const materials = []
+    for (const [index, material] of fixed.materials.entries()) {
+      const content = await files.read({ ...c, path: material.path })
+      if (bytesDigest(content.buffer) !== material.sha256 || content.buffer.length !== material.size)
+        throw conflict('VIDEO_REQUIREMENTS_MATERIAL_CHANGED')
+      materials.push({ ...material, ...(await pinnedWrite(files, c, `${root}/inputs/materials/${index}/${material.path.split('/').at(-1)}`, content.buffer)) })
+    }
+    requirements = { ...fixed, ...(await pinnedWrite(files, c, `${root}/inputs/requirements.md`, document.buffer)), materials }
+  }
   const upstream = []
   for (const ancestor of ancestors) {
     const materials = []
@@ -55,13 +50,14 @@ export async function prepareFiles(evidence: VideoEvidence, c: ProjectPipelineAs
     stage,
     work: c.work,
     brief: brief.brief,
+    ...(requirements ? { requirements } : {}),
     previous: previous ?? null,
     previousDigest: previous ? digest(previous) : null,
     upstream,
     outputDirectory: `${root}/output`
   }
   await pinnedWrite(files, c, `${root}/context.json`, Buffer.from(canonical(context) + '\n'))
-  const schema = stageResultSchema(stage, context.previousDigest)
+  const schema = stageResultSchema(stage, context.previousDigest, !!requirements, c.work.operationId)
   await pinnedWrite(
     files,
     c,

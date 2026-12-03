@@ -23,3 +23,11 @@ Follow the injected stage schema and exact work identity. Set `payload.candidate
 `payload.findings` contains unresolved defects, not every observation in the report. The host enforces a business invariant in addition to JSON Schema: `verdict: "pass"` requires `findings: []`. Any unresolved defect requires `verdict: "fail"` with reproducible findings. Keep informational observations, explained storyboard behavior, accepted limitations and resolved findings in the Markdown report with their evidence and disposition; do not hide real defects merely to empty the array. Check this invariant explicitly before exporting. For a report-only correction, preserve the fixed video and valid media/visual evidence, update the changed report and manifest hashes, and have the corrected result independently reviewed.
 
 Include your independent media-check receipt and visual evidence in delivery. The coordinator owns the acceptance decision and any rework dispatch. If the producer changes the composition, the new candidate needs its own digest and review.
+
+## Document-based requirements
+
+When `context.requirements` exists, read its exact Markdown and fixed materials. Inspect every item in `checks`, including prohibited content; preserve original wording and give specific time/frame or file evidence. Preferences in the prose still guide the review but are not invented mandatory gates. Do not use a later editable draft.
+
+Copy the exact requirements bytes to the operation output's `requirements.md`. Write `requirements-check.json` as `{ "requirementsSha256": "<context.requirements.sha256>", "checks": [{ "id": "<supplied check ID>", "verdict": "pass", "evidence": "<observed frame/time or file evidence>" }] }`. Cover every supplied check ID exactly once; an unmet item uses `fail` and requires the overall review to fail. A successful media probe alone does not prove content or narration requirements.
+
+Set `payload.requirementsPath` and `payload.requirementsCheckPath` to these two output paths, include both files in the manifest and delivery.paths, and preserve the source SHA. The accepted delivery card exposes the requirement copy and checklist alongside the video, editable source and review report.

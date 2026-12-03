@@ -72,6 +72,13 @@ export function validateManifest(result: StageResult, brief: Brief, previous?: E
       invalid('review candidate changed: copy context.previousDigest (sealed produce evidence), not the MP4 SHA-256')
     requireFile(result.payload.reportPath)
     requireFile(result.payload.mediaCheckPath)
+    if (brief.requirements) {
+      if (!result.payload.requirementsPath || !result.payload.requirementsCheckPath) invalid('requirements copy and checklist required')
+      requireFile(result.payload.requirementsPath!)
+      requireFile(result.payload.requirementsCheckPath!)
+      const requirements = result.files.find((file) => file.path === result.payload.requirementsPath)
+      if (requirements?.sha256 !== brief.requirements.sha256) invalid('review changed the requirements document')
+    }
     if (result.payload.verdict === 'pass' && result.payload.findings.length)
       invalid('passing review has unresolved findings')
   }
@@ -91,6 +98,20 @@ export function validateMediaReceipt(content: Buffer, brief: Brief, video: { sha
   )
     invalid('media does not match brief')
   if (expected.requireAudio && !receipt.audio.present) invalid('required audio is absent')
+  if (brief.requirements && !expected.requireAudio && receipt.audio.present) invalid('requirements prohibit audio')
+  return receipt
+}
+export function validateRequirementsReceipt(content: Buffer, brief: Brief, verdict: 'pass' | 'fail') {
+  if (!brief.requirements || content.length > 64 * 1024) invalid('requirements receipt missing or oversized')
+  const receipt = z.object({
+    requirementsSha256: z.string(),
+    checks: z.array(z.object({ id: z.string(), verdict: z.enum(['pass', 'fail']), evidence: z.string().trim().min(1).max(4000) }).strict()).max(30)
+  }).strict().parse(JSON.parse(content.toString('utf8')))
+  if (receipt.requirementsSha256 !== brief.requirements!.sha256) invalid('requirements receipt checks another document')
+  const expected = new Set(brief.requirements!.checks.map((check) => check.id))
+  if (receipt.checks.length !== expected.size || new Set(receipt.checks.map((check) => check.id)).size !== expected.size ||
+    receipt.checks.some((check) => !expected.has(check.id))) invalid('requirements checklist must cover every required item exactly once')
+  if (verdict === 'pass' && receipt.checks.some((check) => check.verdict !== 'pass')) invalid('passing review has unmet requirements')
   return receipt
 }
 export function reviewOutcome(result: StageResult) {

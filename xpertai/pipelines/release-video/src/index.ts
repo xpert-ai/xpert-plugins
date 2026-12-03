@@ -10,6 +10,10 @@ import { VideoService } from './lib/service.js'
 import { VideoMiddleware } from './lib/middleware.js'
 import { VideoDelivery } from './lib/delivery.js'
 import { VideoDeliveryView } from './lib/delivery-view.js'
+import { VideoRequirements } from './lib/requirements.js'
+import { VideoRequirementsMiddleware } from './lib/requirements-middleware.js'
+import { VideoRequirementsController } from './lib/requirements-controller.js'
+import { VideoRequirementsView } from './lib/requirements-view.js'
 import { VideoController } from './lib/controller.js'
 import { VideoPipelineContribution } from './lib/pipeline.js'
 import { adapters } from './lib/adapters.js'
@@ -27,11 +31,14 @@ const entities = [VideoBrief, VideoWork]
 @XpertServerPlugin({
   imports: [TypeOrmModule.forFeature(entities)],
   entities,
-  controllers: [VideoController],
+  controllers: [VideoController, VideoRequirementsController],
   providers: [
     VideoStore,
     VideoEvidence,
     VideoService,
+    VideoRequirements,
+    VideoRequirementsMiddleware,
+    VideoRequirementsView,
     VideoDelivery,
     VideoDeliveryView,
     VideoMiddleware,

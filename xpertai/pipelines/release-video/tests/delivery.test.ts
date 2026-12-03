@@ -98,6 +98,22 @@ test('card uses validated file references pinned to the accepted version, withou
     true
   )
 })
+test('delivery includes only the accepted source, requirements and review documents', async () => {
+  const f = fixture()
+  const document = (path: string) => ({ ...f.video, path, fileName: path, mimeType: 'text/markdown', versionId: path })
+  Object.assign(f.production.manifest.payload, { sourcePath: 'source.tar.gz' })
+  f.production.artifacts.push(document('source.tar.gz'), document('unlisted.md'))
+  f.row.context.inputs.previous.value = evidenceRef(f.production as any)
+  Object.assign(f.review.manifest.payload, { candidateDigest: digest(f.production), reportPath: 'review.md',
+    requirementsPath: 'requirements.md', requirementsCheckPath: 'requirements-check.json' })
+  Object.assign(f.review, { artifacts: ['review.md', 'requirements.md', 'requirements-check.json', 'internal.md'].map(document) })
+  const result = await f.service.read(c, 'review')
+  assert.deepEqual(result.documents.map((item) => item.path), ['source.tar.gz', 'review.md', 'requirements.md', 'requirements-check.json'])
+  const card = await f.service.card(c, 'review')
+  assert.equal(card.content?.[1].kind, 'file-list')
+  assert.equal((card.content?.[1] as any).files.length, 5)
+  await assert.rejects(f.service.file(c, 'review', 'internal.md', 'download'), /FILE_NOT_FOUND/)
+})
 test('preview/download resolve the immutable artifact with the matching access purpose and digest', async () => {
   const f = fixture()
   for (const purpose of ['preview', 'download'] as const) {

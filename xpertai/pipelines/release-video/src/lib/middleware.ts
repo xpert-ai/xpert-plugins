@@ -11,7 +11,7 @@ import {
   type ProjectPipelineContext
 } from '@xpert-ai/plugin-sdk'
 import type { TAgentMiddlewareMeta } from '@xpert-ai/contracts'
-import { VideoService, startSchema } from './service.js'
+import { VideoService, documentStartSchema } from './service.js'
 import { VideoEvidence } from './evidence.js'
 import { VideoDelivery } from './delivery.js'
 import { conflict } from './store.js'
@@ -63,10 +63,10 @@ export class VideoMiddleware implements IAgentMiddlewareStrategy<VideoRuntimeOpt
       tools: [
         tool(async (input) => JSON.stringify(await this.service.start(scope(), input)), {
           name: 'release_video_start',
-          schema: startSchema,
+          schema: documentStartSchema,
           verboseParsingErrors: true,
           description:
-            'Start a native Release Video Pipeline using an existing Project pipeline binding and exact repository SHAs. Returns finish_coordination_turn: report identifiers and finish; the separate stage conversation owns tasks. Produces Project artifacts without external publication.',
+            'Start a native Release Video Pipeline from an inspected requirements document (source and SHA-256) and an existing Project pipeline binding. The server reads specifications from the document and pins it with declared materials; never transcribe a second brief. Reuse requestId with the same reference for recovery, even if the editable file later changes. Returns finish_coordination_turn: report identifiers and finish; the separate stage conversation owns tasks. Produces Project artifacts without external publication.',
           metadata: { toolName: label('Start video pipeline', '启动视频流水线') }
         }),
         tool(
