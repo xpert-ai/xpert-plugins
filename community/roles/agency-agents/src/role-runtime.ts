@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 // Mirrors the connected middleware configuration in the host's xpert-my-claw-xpert.yaml.
 // Keep the role prompt separate; the host comparison test detects changes to this runtime preset.
 const providers = [
-  'ModelRetryMiddleware', 'scheduler', 'FileMemorySystemMiddleware', 'ContextCompressionMiddleware',
+  'ModelRetryMiddleware', 'scheduler', 'XpertFileMemoryMiddleware', 'ContextCompressionMiddleware',
   'SandboxShell', 'SandboxFile', 'WebTools', 'todoListMiddleware', 'LoopGuardMiddleware',
   'ViewImageMiddleware', 'DanglingToolCallMiddleware', 'skillsMiddleware'
 ] as const
