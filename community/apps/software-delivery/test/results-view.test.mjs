@@ -54,4 +54,16 @@ test('same-title requests retain distinct case identities and immutable review h
   assert.deepEqual(history[1].actions, ['return-empty-pr'])
   assert.equal(history[1].id, workId)
   assert.ok(data.items.every(row => row.pluginVersion === data.meta.runningPluginVersion))
+  assert.equal(history[0].stage, 'Independent review · Round 1 · Returned')
+  assert.equal(history[1].stage, 'Independent review · Round 2 · Passed')
+  assert.equal(data.items.find(row => row.caseKey === secondId).summary, 'Waiting for platform scheduling')
+  const translated = await view.getViewData({ ...c, locale: 'zh-Hans' }, 'results')
+  assert.deepEqual(translated.items.map(row => row.stage), [
+    '独立审查 · 第 1 轮 · 退回', '独立审查 · 第 2 轮 · 通过', '已发起',
+  ])
+  assert.equal(translated.items.at(-1).summary, '等待平台调度')
+  // Original requirement, commit identities and reviewer-authored opinions remain verbatim.
+  assert.deepEqual(translated.items.slice(0, 2).map(({ stage, ...row }) => row),
+    data.items.slice(0, 2).map(({ stage, ...row }) => row))
+  assert.deepEqual(await view.getViewData({ ...c, locale: 'fr-FR' }, 'results'), data)
 })

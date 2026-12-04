@@ -15,6 +15,20 @@
 - Never guess types, categories, or payload meaning from names, display text, localized copy, sample data, or incidental field combinations. Logic that depends on machine-readable distinctions must use explicit typed fields defined in shared contracts, such as discriminated unions or a stable `type`.
 - If the required discriminator or type is missing, do not invent one locally and do not hard-code heuristic detection. Add the type to the shared contract first, or pause and confirm the new type before implementing downstream filtering, routing, rendering, or business logic.
 
+## Internationalization
+
+- Centralize plugin-owned localized display text in per-plugin locale catalogs and reference semantic keys through a typed i18n adapter. Do not scatter bilingual literals, language conditionals, or duplicate locale maps across business code, decorators or UI components. Reuse an existing catalog for the same surface; keep user-authored content and external source text unchanged.
+- Keep server-side tool/provider metadata translations in `src/locales/<locale>.json` and Remote View copy in the existing `remote/locales/<locale>.json` catalogs. Server code must not depend on a browser or React i18n runtime. Derive localized metadata and scalar fallback text from the same catalog entry.
+- Keep supported locale keys aligned, catch missing keys through types or validation, and verify locale resources are included in the built package. When adding or changing localized text, update its catalog instead of introducing inline translations.
+- Use i18n wherever the display contract or trusted locale context supports it. Default to English when the locale is absent or unsupported, and for fixed strings on surfaces without localization support, including Agent prompts, CLI instructions and persisted receipt summaries. Never infer locale from user content or add language-specific business branches.
+
+## Agent Tool Titles and Change Summaries
+
+- Give every user-visible tool a concise localized action title, including at least `en_US` and `zh_Hans`. Keep its machine `name` stable and language-neutral. Use the supported display contract for the tool surface: native Agent Middleware tools currently use `metadata.toolName`; an `@XpertTool` scalar `title` alone does not reach the middleware chat display. Keep the scalar fallback and localized titles consistent.
+- Add `changeSummary` only when a call needs a business-specific description beyond its fixed action title. Do not add it mechanically to reads, deterministic utility calls, or tools with an adequate existing `summary`/`testSummary` field. When needed, make it optional, trimmed and length-bounded, and describe it as an action or intent rather than an unverified success claim.
+- Treat a change summary as display context, never as authorization, a business discriminator, a review verdict, test evidence or a release receipt. Keep it out of business persistence and expandable structured input details; use the host's supported presentation/redaction contract. Do not bypass a tool's public-input projection to obtain a title.
+- Verify the actual adapter and host precedence for localized titles, dynamic summaries and fallback names. If the current host overrides or strips a proposed summary, do not add an ineffective parameter or a tool-specific host rendering branch; use existing supported fields and document the limitation. Verify supported locales, missing-summary fallback and failed calls without claiming business completion. Historical stored tool events need not change when plugin metadata changes.
+
 ## Calling Platform Capabilities from Plugins
 
 - Decide whether to expose a Runtime Capability by its consumers: APIs consumed by external plugins use Capabilities; platform-only services and factories use NestJS constructor injection and explicit module `imports`/`exports`. Internal reuse or decoupling alone does not justify registering a Capability or exporting host-only helpers from the plugin SDK.

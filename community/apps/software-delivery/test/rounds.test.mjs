@@ -198,7 +198,7 @@ test('a technical reviewer retry reuses the opinion on the same PR snapshot', as
       recovered++
     },
   })
-  assert.match((await run.prepare(ctx, 'review')).prompt, /恢复/)
+  assert.match((await run.prepare(ctx, 'review')).prompt, /has been recovered/)
   assert.equal(recovered, 1)
 })
 
@@ -245,7 +245,7 @@ test('repair instructions pin the rejected PR, its branch and the reviewer feedb
     'Require at least one reviewer',
   ])
     assert.ok(prompt.includes(value))
-  assert.ok(!prompt.includes('首次开发。'))
+  assert.ok(!prompt.includes('For initial development,'))
 })
 
 test('manual intake only exposes delivery_start, even when the suite installs worker collaborators', async () => {

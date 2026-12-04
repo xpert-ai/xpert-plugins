@@ -1,3 +1,4 @@
+import { localizedText } from './i18n.js'
 import { DeliveryConfiguration } from './project-configuration.js'
 import 'reflect-metadata'
 import { TypeOrmModule } from '@nestjs/typeorm'
@@ -9,7 +10,6 @@ import {
   CONFIG,
   roles,
   agent,
-  label,
   type Role,
 } from './domain.js'
 import { templates, app } from './catalog.js'
@@ -68,8 +68,8 @@ const plugin: XpertPlugin<z.input<typeof config>> = {
     ...pkg.xpert.plugin,
     category: 'middleware',
     author: 'Community',
-    displayName: label('Software delivery', '软件交付流水线'),
-    description: pkg.name,
+    displayName: localizedText('app.name'),
+    description: localizedText('app.description'),
     targetApps: ['xpert'],
     targetAppMeta: {
       xpert: {

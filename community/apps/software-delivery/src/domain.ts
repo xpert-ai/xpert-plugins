@@ -1,3 +1,4 @@
+import { localizedText, text } from './i18n.js'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { z } from 'zod/v3'
@@ -14,14 +15,13 @@ export const type = {
 }
 export const ref = (key: string) => ns + '.' + key + '@1'
 export const roles = {
-  coordinator: '交付协调员',
-  developer: 'Computer 开发工程师',
-  reviewer: '独立审查员',
+  coordinator: text('roles.coordinator'),
+  developer: text('roles.developer'),
+  reviewer: text('roles.reviewer'),
 }
 export type Role = keyof typeof roles
 export const agent = (r: Role) => 'delivery_' + r
 export const template = (r: Role) => 'software-delivery-' + r
-export const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 export function digest(value: unknown): string {
   const canonical = (v: unknown): string =>
     Array.isArray(v)
@@ -208,7 +208,7 @@ export const candidateStep = (s: Step): Step =>
 export const previousReview = (s: Step) =>
   s === 'develop2' ? 'review1' : s === 'develop3' ? 'review2' : null
 export const limitChoices = {
-  rescope: label('Return for rescoping', '退回重拟需求'),
-  stop: label('End delivery', '结束本次交付'),
+  rescope: localizedText('decisions.rescope'),
+  stop: localizedText('decisions.end'),
 }
 export const decisionKind = 'software_delivery.decision'

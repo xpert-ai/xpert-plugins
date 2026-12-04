@@ -20,7 +20,7 @@ export function pipelineEntryCard(
 ): ConversationResourceCard {
   return {
     resource,
-    title: '查看本次交付流水线',
+    title: 'View this delivery pipeline',
     description: brief.slice(0, 240),
     open: {
       target: 'assistant.project',

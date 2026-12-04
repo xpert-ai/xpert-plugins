@@ -32,7 +32,7 @@ import { GitBranch, RefreshCw, Plus } from 'lucide-react'
 import en from './locales/en.json'
 import zh from './locales/zh-Hans.json'
 import './styles.css'
-const i18n = createRemoteI18n({ en, 'zh-Hans': zh }, 'zh-Hans'),
+const i18n = createRemoteI18n({ en, 'zh-Hans': zh }, 'en'),
   t = i18n.t
 const grantSchema = z.object({
   id: z.string().uuid().optional(),

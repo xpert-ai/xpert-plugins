@@ -1,3 +1,4 @@
+import { localizedText } from './i18n.js'
 import { ForbiddenException, Injectable } from '@nestjs/common'
 import { readFile } from 'node:fs/promises'
 import {
@@ -11,7 +12,7 @@ import {
 } from '@xpert-ai/plugin-sdk'
 import { Destinations, grantInput } from './destinations.js'
 import { uuid } from './store.js'
-import { label, pkg } from './domain.js'
+import { pkg } from './domain.js'
 
 const provider = 'software_delivery.configuration'
 const repositoryIcon = {
@@ -58,7 +59,7 @@ export class ConfigurationViews implements IXpertViewExtensionProvider {
       hostType: c.hostType,
       order: 2 + index,
       refreshable: true,
-      title: label('Gitea repository grants', 'Gitea 仓库授权'),
+      title: localizedText('configuration.grants'),
       icon: repositoryIcon,
       source: { provider, plugin: pkg.name },
       activation: { requiredFeatures: ['software_delivery.coordinator'] },
@@ -78,7 +79,7 @@ export class ConfigurationViews implements IXpertViewExtensionProvider {
         dataSource: { mode: 'platform' },
       },
       dataSource: { mode: 'platform', cache: { enabled: false } },
-      actions: [{ key: 'save', label: label('Save', '保存'), actionType: 'invoke' }],
+      actions: [{ key: 'save', label: localizedText('common.save'), actionType: 'invoke' }],
     }))
   }
   async getViewData(c: View, key: string) {

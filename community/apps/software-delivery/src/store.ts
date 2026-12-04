@@ -124,7 +124,7 @@ export class Store {
         (hints.base && hints.base !== target.base))
     )
       throw conflict(
-        '需求指定的仓库或分支与当前绑定不一致，请先核对项目交付目标。',
+        'The requested repository or branch does not match the current binding. Check the project delivery target first.',
       )
     if (pending?.state === 'pending' || !target) {
       const draft =
