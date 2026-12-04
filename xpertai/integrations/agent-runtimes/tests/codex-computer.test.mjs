@@ -68,9 +68,9 @@ function fixture(version = '0.159.2') {
   return { strategy, context, request, runner, calls, snapshots, setOutput: (value) => (output = value) }
 }
 
-test('Computer Codex declares bounded compatibility and retains the concrete upgraded tool receipt', async () => {
+test('Computer Codex declares minimum compatibility and retains the concrete upgraded tool receipt', async () => {
   const f = fixture('0.174.0')
-  assert.deepEqual(f.strategy.capabilities.executionTools[0].versions, ['0.159.2', '0.174.0', '>=0.174.0 <0.175.0'])
+  assert.deepEqual(f.strategy.capabilities.executionTools[0].versions, ['>=0.159.2'])
   const { handle } = await f.strategy.start(f.request, f.context)
   assert.equal(handle.runner.tool.version, '0.174.0')
   const result = await f.strategy.inspect(handle, f.context)
