@@ -216,6 +216,8 @@ and limits. That Qwen-only result does not qualify the later Kimi/CodeBuddy adap
 
 Computer Qwen Code, Codex, CodeBuddy, Kimi Code, Claude Code and OpenCode declare activity version 1 (`presentation: coding`). With a matching host, adapters map allowlisted public text/tool/command/file events into `context.activity`, persist a source checkpoint and flush final activity before recording the result and stopping the runner. No extra Activity Provider registry is required. Hosts without the optional recorder keep the normal execution/result flow.
 
+Codex `error`, `turn.failed` and error items are projected as bounded, redacted diagnostics. While the process remains active, its progress exposes `cli_error` with the original diagnostic summary; later activity clears that current summary. These observations do not automatically cancel the process or imply terminal failure. The coordinating Assistant can read them through Project Task observations and decide whether to wait, investigate or use the host's execution-control tool. A new invocation uses the current model gateway policy; changing that policy does not rewrite a running CLI's launch configuration.
+
 Qwen/Codex consume the paged Computer JSONL bridge; a source generation change or lost buffer is reported as a gap. Qwen's own long-output preview marker remains explicitly truncated. OpenCode reconciles cumulative parts for the current parent message; a bounded latest-message fallback records a source gap rather than claiming full coverage. Only explicit protocol fields become command/file details. Hidden reasoning is excluded; an unrecognized tool remains a generic tool.
 
 Direct background calls emit one host-owned execution Resource Card. Project dispatch already supplies its execution card, so it does not emit a duplicate. Final non-file summaries live in the independent execution view; delivered file artifacts keep their existing cards.
@@ -306,6 +308,9 @@ NX_DAEMON=false corepack pnpm exec nx run agent-runtimes:verify-source
 ```
 
 The optional guest image runs the process protocol fixtures and installed Claude SDK transport in a disposable network-isolated Linux container. It does not invoke real model services or establish full provider CLI acceptance. The normal verifier also loads and unloads the built plugin through `plugin-dev-harness`. No publishing, installation into a running platform, or deployment is performed.
+
+
+Codex Computer diagnostics also expose a typed `progress.attention` episode. Consecutive observed errors reuse its persisted identity across polling, truncated previews and restart; observed productive activity clears it, and a later episode receives a new identity. The host can durably wake the originating Assistant to inspect current evidence and decide whether to wait or stop. No error text or retry count automatically cancels or relaunches the CLI. Requires a host with Runtime attention delivery support; verify the loaded host and plugin together when deploying locally.
 
 ## Codex CLI compatibility
 
