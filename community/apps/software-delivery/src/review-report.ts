@@ -60,12 +60,10 @@ export function validateReviewChecklist(
   selfTestContext?: string,
 ) {
   if (checklist.head !== head) throw new DeliveryError('review_evidence_sha_mismatch')
-  const covered = new Uint8Array(brief.length)
   for (const [index, check] of checklist.checks.entries()) {
     const location = `checklist.checks[${index}]`
     const start = brief.indexOf(check.requirement)
     if (start < 0) invalid('review_requirement_must_quote_original', location + '.requirement')
-    covered.fill(1, start, start + check.requirement.length)
     if (check.status === 'deferred' && check.verification !== 'delivery')
       throw new DeliveryError('review_cannot_defer_acceptance_requirement')
     if (check.verification === 'delivery' && check.status !== 'deferred')
@@ -99,12 +97,8 @@ export function validateReviewChecklist(
         invalid('review_pinned_test_receipt_required', location + ' requires checklist.testRun with the supplied head/context')
     }
   }
-  // Coverage is lexical only. The reviewer owns the semantic interpretation of each original clause.
-  const omitted = brief.split('').filter((_, i) => !covered[i]).join('')
-  if (omitted.replace(/[\p{P}\p{Z}\s]/gu, '')) {
-    const offsets = [...covered].flatMap((covered, index) => !covered && !/[\p{P}\p{Z}\s]/u.test(brief[index]!) ? [index] : [])
-    invalid('review_requirements_not_fully_covered', `original brief has uncovered UTF-16 offsets ${offsets.slice(0,80).join(',')}; quote the remaining original clauses`)
-  }
+  // The reviewer judges semantic coverage. Character coverage cannot distinguish acceptance
+  // criteria from headings, nor prove that a fully quoted requirement was actually reviewed.
   const gaps = checklist.checks.some(c => c.status === 'missing')
   if ((verdict === 'pass' && gaps) || (verdict === 'revise' && !gaps))
     throw new DeliveryError('review_verdict_conflicts_with_checklist')

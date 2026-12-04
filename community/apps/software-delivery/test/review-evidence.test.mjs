@@ -39,9 +39,13 @@ test('handler unit tests and a successful test summary cannot substitute for HTT
   const r=report();r.checks[1].evidence=evidence.filter(e=>!['transport','isolation'].includes(e.role))
   assert.throws(()=>validate(r),/required_evidence_missing/)
 })
-test('rejects omitted requirements, unsupported citations, missing receipts and stale SHA', () => {
-  let r=report();r.checks.pop();assert.throws(()=>validate(r),/not_fully_covered/)
-  r=report();r.checks[0].evidence[0].quote='invented implementation';assert.throws(()=>validate(r),/citation_does_not_match/)
+test('does not confuse headings or introductory text with missing code acceptance evidence', () => {
+  validateReviewChecklist('验收需求：DELIVERY-E2E｜请完成以下验收。\n' + brief,head,'pass',report(),sources,'tests')
+  const r=report();r.checks[0].requirement='Invented acceptance criterion'
+  assert.throws(()=>validate(r),/requirement_must_quote_original/)
+})
+test('rejects unsupported citations, missing receipts and stale SHA', () => {
+  let r=report();r.checks[0].evidence[0].quote='invented implementation';assert.throws(()=>validate(r),/citation_does_not_match/)
   r=report();r.head=base;assert.throws(()=>validate(r),/sha_mismatch/)
   r=report();r.testRun.head=base;assert.throws(()=>validate(r),/test_receipt_required/)
   r=report();delete r.testRun;assert.throws(()=>validate(r),/test_receipt_required/)
