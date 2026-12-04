@@ -7,7 +7,7 @@ import { CodexComputerRuntimeStrategy } from '../dist/lib/codex-computer.strateg
 import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
-function fixture() {
+function fixture(version = '0.159.2') {
   const profiles = new RuntimeProfiles()
   const strategy = new CodexComputerRuntimeStrategy(profiles)
   const receipt = supervisedReceipt({
@@ -18,7 +18,7 @@ function fixture() {
     grantId: 'grant',
     executionDirectory: '/workspace/isolated',
     workingDirectory: '/workspace/isolated',
-    tool: { id: 'codex', version: '0.159.2' }
+    tool: { id: 'codex', version }
   })
   const calls = [],
     snapshots = []
@@ -67,6 +67,17 @@ function fixture() {
   }
   return { strategy, context, request, runner, calls, snapshots, setOutput: (value) => (output = value) }
 }
+
+test('Computer Codex declares bounded compatibility and retains the concrete upgraded tool receipt', async () => {
+  const f = fixture('0.174.0')
+  assert.deepEqual(f.strategy.capabilities.executionTools[0].versions, ['0.159.2', '0.174.0', '>=0.174.0 <0.175.0'])
+  const { handle } = await f.strategy.start(f.request, f.context)
+  assert.equal(handle.runner.tool.version, '0.174.0')
+  const result = await f.strategy.inspect(handle, f.context)
+  assert.equal(result.status, 'succeeded')
+  assert.equal(result.result.text, 'done')
+  assert.equal(f.calls.filter((x) => x === 'POST').length, 1)
+})
 
 test('Computer Codex checkpoints before dispatch and exports before cleanup; replay only inspects', async () => {
   const f = fixture()

@@ -306,3 +306,9 @@ NX_DAEMON=false corepack pnpm exec nx run agent-runtimes:verify-source
 ```
 
 The optional guest image runs the process protocol fixtures and installed Claude SDK transport in a disposable network-isolated Linux container. It does not invoke real model services or establish full provider CLI acceptance. The normal verifier also loads and unloads the built plugin through `plugin-dev-harness`. No publishing, installation into a running platform, or deployment is performed.
+
+## Codex CLI compatibility
+
+Computer Codex declares exact `0.159.2` and the bounded `>=0.174.0 <0.175.0` patch line in `executionTools.versions`. An additional exact `0.174.0` entry preserves discovery of the tested pin on older hosts with exact-only matching. A host with Runtime SemVer range support uses this declaration consistently for discovery, tool status and launch. The host still selects the concrete CLI version and executable through its policy and probes the installed binary; this range neither installs a CLI nor changes authentication or permissions. Exact declarations from other adapters remain exact. Prereleases require explicit admission. Protocol tests cover 0.159.2 and 0.174.0; the bounded range does not establish that every future patch has been tested.
+
+Upgrade the host matcher and this plugin together. Older hosts that compare version strings literally retain only the explicitly listed 0.159.2 and 0.174.0 pins; future patches require the shared bounded matcher. A rejected version should report the configured version and supported range before any task starts.
