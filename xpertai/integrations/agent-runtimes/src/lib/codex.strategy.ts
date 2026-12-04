@@ -98,7 +98,7 @@ export class CodexRuntimeStrategy implements IAgentRuntimeStrategy {
       await context.checkpoint(run.observation)
       return run.observation
     } catch (error) {
-      await this.processes.failedLaunch(run)
+      await this.processes.failedLaunch(run, error)
       throw error
     }
   }
