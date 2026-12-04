@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import * as React from 'react'
 import { Button, Input, Tabs, TabsList, TabsTrigger, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Search, Upload, RefreshCw } from '@xpert-ai/plugin-shadcn-ui'
 import { kindSchema, type ResourceDocumentV2 } from '../lib/library/resource-contract'
@@ -34,7 +35,7 @@ export function ResourceLibrary({ t, data, initialKind, initialAudience, initial
   async function use(item: DirectoryItem) {
     if (!item.releaseId || pending.current || inserted.has(item.releaseId)) return
     pending.current = true; setBusy(true); setError('')
-    const id = ids.current.get(item.releaseId) ?? crypto.randomUUID(); ids.current.set(item.releaseId, id)
+    const id = ids.current.get(item.releaseId) ?? createSecureUuid(); ids.current.set(item.releaseId, id)
     try { await useResourceTask(item.releaseId, id); if (alive.current) setInserted(previous => new Set([...previous, item.releaseId!])) }
     catch (error) { if (alive.current) setError(error instanceof Error ? error.message : t.error) }
     finally { pending.current = false; if (alive.current) setBusy(false) }

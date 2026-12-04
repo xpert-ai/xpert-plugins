@@ -3,6 +3,7 @@ import { z } from "zod/v3";
 import type { ProjectHumanAccess } from "@xpert-ai/plugin-sdk";
 import { PROJECT_TYPE, ROLES } from "./definition.js";
 import { configSchema } from "./model.js";
+import { defaultMarginApprovals, marginApprovalsSchema } from "./approval.js";
 
 const scopedAccess = z.object({
   applicationKey: z.literal(PROJECT_TYPE.applicationKey),
@@ -11,6 +12,7 @@ const scopedAccess = z.object({
     coordinatorId: z.string().uuid(),
     roles: z.record(z.string().uuid()),
     settings: z.object({
+      approvals: marginApprovalsSchema.optional(),
       queries: z.object({
         analysisBinding: z.unknown(),
         factsBinding: z.unknown(),
@@ -30,7 +32,11 @@ export function organizationConfig(access: ProjectHumanAccess) {
       roles[r.key],
     ]),
   );
-  const validated = configSchema.safeParse({ assistants, ...settings.queries });
+  const validated = configSchema.safeParse({
+    assistants,
+    ...settings.queries,
+    approvalRules: settings.approvals ?? defaultMarginApprovals,
+  });
   if (!validated.success)
     throw new ConflictException("organization_application_setup_required");
   const config = validated.data;

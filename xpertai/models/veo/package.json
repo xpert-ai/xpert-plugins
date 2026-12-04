@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-veo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": {
     "name": "XpertAI",
     "url": "https://xpertai.cn"
@@ -43,6 +43,7 @@
   "peerDependencies": {
     "@langchain/core": "0.3.72",
     "@nestjs/common": "^11.1.6",
+    "@xpert-ai/contracts": "^3.17.0",
     "@xpert-ai/plugin-sdk": "^3.17.0",
     "zod": "3.25.67"
   }

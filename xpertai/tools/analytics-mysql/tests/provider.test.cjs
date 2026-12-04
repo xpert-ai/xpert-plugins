@@ -21,6 +21,43 @@ function fixture(engine, overrides = {}) {
 }
 
 for (const engine of ['mysql', 'doris']) {
+  test(`${engine}: token disclosure rechecks trusted source management and configuration without opening SQL`, async () => {
+    const Provider = engine === 'doris' ? DorisAnalyticsProvider : MysqlAnalyticsProvider
+    const calls = [], scope = context()
+    let revision = 'connection-v1', allowed = true
+    const provider = new Provider({ require: capability => {
+      assert.equal(capability.id, 'platform.datasource.workbench')
+      return {
+        open: async () => assert.fail('Authorization must not open a database connection'),
+        assertManage: async input => {
+          calls.push(input)
+          if (!allowed) throw new Error('management revoked')
+          return { revision }
+        }
+      }
+    } })
+    const target = { ...binding, source: { kind: 'data-source', dataSourceId: 'untrusted-input-source' } }
+    assert.deepEqual(await provider.authorizeTokenSharing(target, scope), { sourceVersion: 'connection-v1' })
+    revision = 'connection-v2'
+    assert.deepEqual(await provider.authorizeTokenSharing(target, scope), { sourceVersion: 'connection-v2' })
+    allowed = false
+    await assert.rejects(provider.authorizeTokenSharing(target, scope), /management revoked/)
+    assert.deepEqual(calls, Array.from({ length: 3 }, () => ({ actor: scope.actor, dataSourceId: 'source' })))
+  })
+  test(`${engine}: SQL read capability alone never authorizes token disclosure`, async () => {
+    const { provider, state } = fixture(engine)
+    await assert.rejects(provider.authorizeTokenSharing(binding, context()), /ANALYTICS_TOKEN_SHARING_UNAVAILABLE/)
+    assert.deepEqual(state, { open: [], query: [], closed: 0 })
+  })
+  test(`${engine}: token authorization rejects payload overrides and non-database sources before management access`, async () => {
+    const Provider = engine === 'doris' ? DorisAnalyticsProvider : MysqlAnalyticsProvider
+    let managementCalls = 0
+    const provider = new Provider({ require: () => ({ assertManage: async () => { managementCalls++; return { revision: 'v1' } } }) })
+    for (const payload of [{ ...binding.payload, userId: 'other' }, { ...binding.payload, location: { engineCatalog: 'external' } }, { ...binding.payload, sql: ' ' }])
+      await assert.rejects(provider.authorizeTokenSharing({ ...binding, payload }, context()))
+    await assert.rejects(provider.authorizeTokenSharing(binding, { ...context(), source: { kind: 'definition', definitionId: 'other' } }), /SOURCE_UNAVAILABLE/)
+    assert.equal(managementCalls, 0)
+  })
   test(`${engine}: typed Binding delegates viewer identity, repeated positional filters and bounded read query`, async () => {
     const { provider, state } = fixture(engine), scope = context()
     const value = "east' OR 1=1 --"

@@ -5,6 +5,28 @@ const { randomUUID, createHash } = require('node:crypto')
 const { ForbiddenException } = require('@nestjs/common')
 const { analysisEvidenceDigestInput } = require('@xpert-ai/plugin-sdk/analytics')
 const { AnalysisEvidenceService, evidenceDataDigest } = require('../dist/lib/evidence/evidence.service')
+const { AnalysisEvidenceEditor, AnalysisEvidenceView } = require('../dist/lib/evidence/evidence-view.provider')
+
+test('evidence opens from its resource editor while hidden from the workbench menu', async () => {
+  const context = { hostType: 'agent' }
+  const id = randomUUID()
+  const provider = new AnalysisEvidenceView({
+    canCapture: async () => false,
+    read: async (actor, selectionId) => {
+      assert.equal(actor, context)
+      assert.equal(selectionId, id)
+      return { id }
+    }
+  })
+  const target = new AnalysisEvidenceEditor().descriptor.view
+  const [manifest] = provider.getViewManifests(context, 'agent.workbench')
+  assert.equal(manifest.key, target.viewKey)
+  assert.equal(manifest.workbench.openMode, 'on-demand')
+  assert.equal(manifest.workbench.menu.enabled, false)
+  const data = await provider.getViewData(context, target.viewKey, { selectionId: id })
+  assert.equal(data.meta.snapshot.id, id)
+})
+
 const dataset = () => ({ schema: 'xpert.analytics.dataset', datasetId: 'sales',
   fields: [{ id: 'amount', sourceField: 'amount', label: 'Revenue', logicalType: 'float64', nullable: false, role: 'measure', unit: 'CNY' }],
   rows: [{ amount: 3500 }], grain: [], completeness: { returnedRows: 1, totalRows: 1, totalAccuracy: 'exact', scope: 'full_query_result', truncated: false },

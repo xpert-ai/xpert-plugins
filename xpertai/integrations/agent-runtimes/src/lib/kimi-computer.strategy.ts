@@ -28,8 +28,18 @@ const adapter: ComputerJsonlAdapter = {
 @Injectable()
 @AgentRuntimeStrategy('kimi-computer')
 export class KimiComputerRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly profiles = new RuntimeProfiles('kimi-computer', [
+    {
+      reference: 'managed-kimi-computer',
+      version: '1',
+      title: 'Kimi Code',
+      toolName: 'delegate_kimi',
+      environment: 'computer',
+      description: 'Delegate a coding task to Kimi Code using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.profiles.managedProfiles('kimi-computer')
+    return this.profiles.managedProfiles
   }
   readonly capabilities = {
     completionEvidence: 2 as const,
@@ -41,10 +51,9 @@ export class KimiComputerRuntimeStrategy implements IAgentRuntimeStrategy {
     cancellation: true,
     background: true
   }
-  constructor(private readonly profiles: RuntimeProfiles) {}
   start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    return startComputerJsonl(request, context, this.profiles.profile(request, context, 'kimi-computer'))
+    return startComputerJsonl(request, context, this.profiles.profile(request, context))
   }
   inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
     return inspectComputerJsonl(handle, context, this.profiles, adapter)

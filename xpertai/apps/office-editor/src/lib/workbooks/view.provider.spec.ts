@@ -8,7 +8,7 @@ it('binds trusted actor/project/Assistant scope and rejects caller-supplied auth
   const service = { read: jest.fn().mockResolvedValue({}), save: jest.fn().mockResolvedValue({}) }
   const view = new OfficeWorkbookView(service as never)
   const context = { hostType: 'agent' as const, hostId: randomUUID(), tenantId: randomUUID(), organizationId: randomUUID(), userId: randomUUID(), runtimeScope: { projectId: randomUUID() } }
-  expect(view.getViewManifests(context, 'agent.workbench')[0]).toMatchObject({ activation: { projectResource: true }, workbench: { openMode: 'on-demand' } })
+  expect(view.getViewManifests(context, 'agent.workbench')[0]).toMatchObject({ activation: { projectResource: true }, workbench: { openMode: 'on-demand', menu: { enabled: false } } })
   const documentId = randomUUID()
   await view.executeViewAction(context, WORKBOOK_VIEW, 'workbook.read', { input: { documentId } })
   expect(service.read).toHaveBeenCalledWith({ actor: { tenantId: context.tenantId, organizationId: context.organizationId, userId: context.userId }, projectId: context.runtimeScope.projectId, assistantId: context.hostId }, documentId)

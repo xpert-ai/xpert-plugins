@@ -80,50 +80,74 @@
               "organizationSetup": [
                 {
                   "key": "contract",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "contract approvers",
-                    "zh_Hans": "合同审批人"
+                    "en_US": "contract approval",
+                    "zh_Hans": "销售 / 工程确认要求"
                   }
                 },
                 {
                   "key": "engineering",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "engineering approvers",
-                    "zh_Hans": "工程审批人"
+                    "en_US": "engineering approval",
+                    "zh_Hans": "工程负责人批准变更"
                   }
                 },
                 {
                   "key": "procurement",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "procurement approvers",
-                    "zh_Hans": "采购审批人"
+                    "en_US": "procurement approval",
+                    "zh_Hans": "采购负责人确认供应"
                   }
                 },
                 {
                   "key": "production",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "production approvers",
-                    "zh_Hans": "计划审批人"
+                    "en_US": "production approval",
+                    "zh_Hans": "计划负责人批准调整"
                   }
                 },
                 {
                   "key": "quality",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "quality approvers",
-                    "zh_Hans": "质量审批人"
+                    "en_US": "quality approval",
+                    "zh_Hans": "质量 / 授权人确认交付"
                   }
                 },
                 {
                   "key": "aftercare",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "aftercare approvers",
-                    "zh_Hans": "售后审批人"
+                    "en_US": "aftercare approval",
+                    "zh_Hans": "质量 / 工程确认改进"
                   }
                 },
                 {
@@ -312,8 +336,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限。当前演示使用合成业务快照与本地决定记录，不调用 SAP 或 Data Xpert，不产生生产交易。"
                 },
                 "initializationSummary": {
-                  "en_US": "Initialization binds the published Assistants for this organization. Select a human approver for each stage. Existing installations can complete these selections in place.",
-                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个阶段分别选择审批人。已有实例可在应用详情补全配置。"
+                  "en_US": "Initialization binds the published Assistants for this organization. For each gate, select organization users, groups or project roles. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个审批节点分别选择组织成员、用户组或项目角色。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {
@@ -414,50 +438,74 @@
               "organizationSetup": [
                 {
                   "key": "contract",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "contract approvers",
-                    "zh_Hans": "合同审批人"
+                    "en_US": "contract approval",
+                    "zh_Hans": "销售 / 工程确认要求"
                   }
                 },
                 {
                   "key": "engineering",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "engineering approvers",
-                    "zh_Hans": "工程审批人"
+                    "en_US": "engineering approval",
+                    "zh_Hans": "工程负责人批准变更"
                   }
                 },
                 {
                   "key": "procurement",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "procurement approvers",
-                    "zh_Hans": "采购审批人"
+                    "en_US": "procurement approval",
+                    "zh_Hans": "采购负责人确认供应"
                   }
                 },
                 {
                   "key": "production",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "production approvers",
-                    "zh_Hans": "计划审批人"
+                    "en_US": "production approval",
+                    "zh_Hans": "计划负责人批准调整"
                   }
                 },
                 {
                   "key": "quality",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "quality approvers",
-                    "zh_Hans": "质量审批人"
+                    "en_US": "quality approval",
+                    "zh_Hans": "质量 / 授权人确认交付"
                   }
                 },
                 {
                   "key": "aftercare",
-                  "kind": "members",
+                  "kind": "approvers",
+                  "projectRoles": [
+                    "owner",
+                    "manager"
+                  ],
                   "label": {
-                    "en_US": "aftercare approvers",
-                    "zh_Hans": "售后审批人"
+                    "en_US": "aftercare approval",
+                    "zh_Hans": "质量 / 工程确认改进"
                   }
                 },
                 {
@@ -646,8 +694,8 @@
                   "zh_Hans": "访问遵循组织、工作空间及项目权限。当前演示使用合成业务快照与本地决定记录，不调用 SAP 或 Data Xpert，不产生生产交易。"
                 },
                 "initializationSummary": {
-                  "en_US": "Initialization binds the published Assistants for this organization. Select a human approver for each stage. Existing installations can complete these selections in place.",
-                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个阶段分别选择审批人。已有实例可在应用详情补全配置。"
+                  "en_US": "Initialization binds the published Assistants for this organization. For each gate, select organization users, groups or project roles. Existing installations can complete these selections in place.",
+                  "zh_Hans": "初始化时自动绑定本组织已发布的角色，请为六个审批节点分别选择组织成员、用户组或项目角色。已有实例可在应用详情补全配置。"
                 },
                 "initializationSteps": [
                   {

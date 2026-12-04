@@ -114,7 +114,6 @@ async function setup(t) {
         if (id === './library-app') return { LibraryApp: () => null }
         if (id === './library-gateway') return load('library-gateway.ts')
         if (id === './share-dialog') return { ShareDialog: () => null }
-        if (id === './viewer-controls') return { ViewerControls: ({ children }) => children }
         if (id === './i18n') return load('i18n.ts')
         if (id === './toolbar-menu') return load('toolbar-menu.tsx')
         if (id === './discovered-dashboard-column') return load('discovered-dashboard-column.tsx')
@@ -292,9 +291,23 @@ test('dashboard deletion UI', async t => {
     assert.deepEqual(JSON.parse(JSON.stringify(harness.selections.at(-1))), { artifactId: harness.items[0].artifactId, draftRevision: harness.items[0].draftRevision })
   })
   await t.test('authenticated share opens the host-resolved target without editor context or navigation', async () => {
-    await harness.reset(true)
+    await harness.reset(true, 'published')
     assert.equal(document.querySelector('h1').textContent, harness.items[0].title)
     assert.equal(harness.picker(), null)
+    assert.deepEqual(harness.selections, [])
+    assert.deepEqual(harness.navigation, [])
+    assert.equal(harness.button('Refresh'), undefined, 'read-only refresh belongs to the dashboard menu')
+    assert.ok(document.querySelector('header [aria-label="Dashboard menu"]'))
+    await harness.click(harness.button('Dashboard menu'))
+    assert.ok(document.querySelector('[role="menu"]'))
+    for (const label of ['Edit working draft', 'Import dashboard file', 'Team sharing', 'Delete dashboard']) {
+      assert.equal(harness.button(label), undefined)
+    }
+    const before = harness.viewRequests.length
+    await harness.click(harness.button('Refresh'))
+    assert.equal(harness.viewRequests.length, before + 1)
+    assert.equal(harness.viewRequests.at(-1).parameters.versionId, harness.versionId)
+    assert.equal(document.querySelector('[role="menu"]'), null)
     assert.deepEqual(harness.selections, [])
     assert.deepEqual(harness.navigation, [])
   })

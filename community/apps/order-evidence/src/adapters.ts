@@ -6,12 +6,13 @@ import {
   type ProjectPipelineAssistantContext,
 } from "@xpert-ai/plugin-sdk";
 import type {
+  ApprovalRule,
   ProjectPipelineEvidenceRef,
   ProjectPipelineSubjectVersion,
 } from "@xpert-ai/contracts";
 import { OrderService } from "./service.js";
 import { checkRef } from "./routing.js";
-import { refs, operationRef } from "./definition.js";
+import { refs, operationRef, STEPS } from "./definition.js";
 import { resultSchema } from "./model.js";
 @Injectable()
 @Adapter("schema", refs.result)
@@ -67,11 +68,25 @@ export class OrderApproval {
   async evaluate() {
     return { status: "blocked" as const, code: "human_decision_required" };
   }
+  decisionRecipientRoles(selection: string, approval?: ApprovalRule) {
+    return approval && STEPS.some((step) => selection === `approve-${step.key}`)
+      ? (["owner", "manager"] as const)
+      : [];
+  }
   authorizeDecision(
     c: ProjectPipelineOperationContext,
-    i: { candidateSelectionKey: string; outcome: string },
+    i: {
+      candidateSelectionKey: string;
+      outcome: string;
+      approval?: ApprovalRule;
+    },
   ) {
-    return this.service.authorize(c, i.candidateSelectionKey, i.outcome);
+    return this.service.authorize(
+      c,
+      i.candidateSelectionKey,
+      i.outcome,
+      i.approval,
+    );
   }
 }
 @Injectable()

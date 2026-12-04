@@ -1,0 +1,76 @@
+{
+  "name": "@xpert-ai/pipeline-release-video",
+  "version": "0.0.16",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@xpert-plugins-starter/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "profiles",
+    "skills",
+    "scripts",
+    "README.md",
+    "!**/*.tsbuildinfo",
+    ".xpertai-plugin",
+    "!scripts/*.test.mjs"
+  ],
+  "nx": {
+    "name": "release-video"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0",
+    "@langchain/core": "0.3.72",
+    "@nestjs/common": "11.1.6",
+    "zod": "3.25.67",
+    "zod-to-json-schema": "3.25.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "description": "Native Project Pipeline for repository research, copy, cloud Codex/Remotion video production and independent acceptance",
+  "xpert": {
+    "plugin": {
+      "level": "system",
+      "artifactNamespace": "release_video"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.lib.json && node scripts/verify-dist.mjs --record",
+    "typecheck": "tsc -p tsconfig.lib.json --noEmit",
+    "test": "tsx --tsconfig tsconfig.lib.json --test tests/*.test.ts && node --test scripts/*.test.mjs",
+    "verify:dist": "node scripts/verify-dist.mjs"
+  },
+  "peerDependencies": {
+    "@nestjs/typeorm": "^11.0.0",
+    "@xpert-ai/contracts": "^3.40.0",
+    "@xpert-ai/plugin-sdk": "^3.40.0",
+    "typeorm": "^0.3.24"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "5.9.3",
+    "tsx": "4.20.6",
+    "@xpert-ai/plugin-sdk": "3.40.0",
+    "@xpert-ai/contracts": "3.40.0",
+    "@nestjs/core": "11.1.6"
+  },
+  "license": "AGPL-3.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xpert-ai/xpert-plugins.git",
+    "directory": "xpertai/pipelines/release-video"
+  }
+}

@@ -28,8 +28,18 @@ const adapter: ComputerJsonlAdapter = {
 @Injectable()
 @AgentRuntimeStrategy('qwen-computer')
 export class QwenComputerRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly profiles = new RuntimeProfiles('qwen-computer', [
+    {
+      reference: 'managed-qwen-computer',
+      version: '1',
+      title: 'Qwen Code',
+      toolName: 'delegate_qwen',
+      environment: 'computer',
+      description: 'Delegate a coding task to Qwen Code using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.profiles.managedProfiles('qwen-computer')
+    return this.profiles.managedProfiles
   }
   readonly capabilities = {
     completionEvidence: 2 as const,
@@ -41,10 +51,9 @@ export class QwenComputerRuntimeStrategy implements IAgentRuntimeStrategy {
     cancellation: true,
     background: true
   }
-  constructor(private readonly profiles: RuntimeProfiles) {}
   start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    return startComputerJsonl(request, context, this.profiles.profile(request, context, 'qwen-computer'))
+    return startComputerJsonl(request, context, this.profiles.profile(request, context))
   }
   inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
     return inspectComputerJsonl(handle, context, this.profiles, adapter)

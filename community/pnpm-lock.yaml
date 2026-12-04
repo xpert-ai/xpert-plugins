@@ -546,11 +546,11 @@ importers:
         specifier: ^22.17.0
         version: 22.18.6
       '@xpert-ai/contracts':
-        specifier: 3.37.2
-        version: 3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
       '@xpert-ai/plugin-sdk':
-        specifier: 3.37.2
-        version: 3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -671,11 +671,11 @@ importers:
         specifier: ^22.17.0
         version: 22.18.6
       '@xpert-ai/contracts':
-        specifier: 3.37.2
-        version: 3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
       '@xpert-ai/plugin-sdk':
-        specifier: 3.37.2
-        version: 3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -847,6 +847,66 @@ importers:
       typescript:
         specifier: ^5.9.2
         version: 5.9.2
+      zod:
+        specifier: 3.25.67
+        version: 3.25.67
+
+  apps/software-delivery:
+    devDependencies:
+      '@langchain/core':
+        specifier: 0.3.72
+        version: 0.3.72
+      '@nestjs/common':
+        specifier: 11.1.13
+        version: 11.1.13(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 11.1.13
+        version: 11.1.13(@nestjs/common@11.1.13)(@nestjs/websockets@11.2.5)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/typeorm':
+        specifier: 11.0.0
+        version: 11.0.0(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.31)
+      '@types/node':
+        specifier: ^22.17.0
+        version: 22.18.6
+      '@types/react':
+        specifier: ^18.3.0
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: ^18.3.0
+        version: 18.3.7(@types/react@18.3.31)
+      '@xpert-ai/contracts':
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
+      '@xpert-ai/plugin-sdk':
+        specifier: 3.40.0
+        version: 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
+      '@xpert-ai/plugin-shadcn-ui':
+        specifier: workspace:*
+        version: link:../../../packages/shadcn-ui
+      esbuild:
+        specifier: ^0.27.0
+        version: 0.27.7
+      lucide-react:
+        specifier: 1.24.0
+        version: 1.24.0(react@18.3.1)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      typeorm:
+        specifier: ^0.3.28
+        version: 0.3.31(ts-node@10.9.1)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.2
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.18.6)(yaml@2.9.0)
       zod:
         specifier: 3.25.67
         version: 3.25.67
@@ -6194,8 +6254,8 @@ packages:
       '@langchain/core': 0.3.72
     dev: true
 
-  /@xpert-ai/chatkit-types@0.23.1(@a2ui/lit@0.8.3)(@langchain/core@0.3.72):
-    resolution: {integrity: sha512-RHhi7ZiMnL4oNmnbmcNo2fRfSXJJuNB7EPlnfzRATY1dmRp2NrEWzQQZSxDm8TvZaJNyi7NtBxrnBLYVBjVzQw==}
+  /@xpert-ai/chatkit-types@0.24.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72):
+    resolution: {integrity: sha512-Anv3pQQXRc3Rg2HPnJ3ub47PL7MtdNhpSlej9p4zXziZWkiADZSmiqCxkm7WGsD6a1c2Y0kxo4KWgaF51iIZyg==}
     peerDependencies:
       '@a2ui/lit': ^0.8.1
       '@langchain/core': ^1.0.2
@@ -6204,8 +6264,8 @@ packages:
       '@langchain/core': 0.3.72
     dev: true
 
-  /@xpert-ai/chatkit-types@0.24.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72):
-    resolution: {integrity: sha512-Anv3pQQXRc3Rg2HPnJ3ub47PL7MtdNhpSlej9p4zXziZWkiADZSmiqCxkm7WGsD6a1c2Y0kxo4KWgaF51iIZyg==}
+  /@xpert-ai/chatkit-types@0.30.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72):
+    resolution: {integrity: sha512-yvpkzpOQ6+3sTdkB5wsvmO9rx/7EamZwl+VZmwOBAtGZSMw8M6u6ROBj8bYVXZ85Em17BZmiS5+jZHHIoMDtvw==}
     peerDependencies:
       '@a2ui/lit': ^0.8.1
       '@langchain/core': ^1.0.2
@@ -6305,21 +6365,6 @@ packages:
       - '@langchain/core'
     dev: true
 
-  /@xpert-ai/contracts@3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67):
-    resolution: {integrity: sha512-j4exSi7Wu/L6vS+KF1uxIBbvW31T6OljA3HKTin4TK2ayimvpXsCKl8ShOd3D9pvmx2LS1cGHGRx3aXIIjqBgg==}
-    peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
-    dependencies:
-      '@octokit/types': 13.10.0
-      '@types/json-schema': 7.0.15
-      '@xpert-ai/chatkit-types': 0.23.1(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)
-      zod: 3.25.67
-      zod-to-json-schema: 3.25.2(zod@3.25.67)
-    transitivePeerDependencies:
-      - '@a2ui/lit'
-      - '@langchain/core'
-    dev: true
-
   /@xpert-ai/contracts@3.38.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67):
     resolution: {integrity: sha512-6pPGjNHseZEniUu4EXjwffbx5VA1eB7/TBqm/kW+h/N2xodnmHX4D+s0Efsv1qcVdPnWUNyCB7p5kWQjdDnXbQ==}
     peerDependencies:
@@ -6328,6 +6373,21 @@ packages:
       '@octokit/types': 13.10.0
       '@types/json-schema': 7.0.15
       '@xpert-ai/chatkit-types': 0.24.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)
+      zod: 3.25.67
+      zod-to-json-schema: 3.25.2(zod@3.25.67)
+    transitivePeerDependencies:
+      - '@a2ui/lit'
+      - '@langchain/core'
+    dev: true
+
+  /@xpert-ai/contracts@3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67):
+    resolution: {integrity: sha512-5r9RroVOO1cDqbR8BA8DeDzO9rqBkZiUR5zhbrUQ34en7SzMjjcX+VKnGLmxXeehwX6BOMcUs1YCywfZhSyjSw==}
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+    dependencies:
+      '@octokit/types': 13.10.0
+      '@types/json-schema': 7.0.15
+      '@xpert-ai/chatkit-types': 0.30.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)
       zod: 3.25.67
       zod-to-json-schema: 3.25.2(zod@3.25.67)
     transitivePeerDependencies:
@@ -6544,48 +6604,6 @@ packages:
       - ws
     dev: true
 
-  /@xpert-ai/plugin-sdk@3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67):
-    resolution: {integrity: sha512-GV+grSjL7f3XDOMvwZjuFSz7GSebNrRJk2vApnjLTlBzE6myRBmocq73j6TuPQlpJ92dcb7uLZtFTEash1Fb1A==}
-    peerDependencies:
-      '@langchain/core': '*'
-      '@nestjs/common': '*'
-      '@nestjs/core': '*'
-      '@nestjs/cqrs': '*'
-      ajv: '*'
-      i18next: '*'
-      i18next-fs-backend: '*'
-      json-schema: '*'
-      jsonwebtoken: '*'
-      lodash-es: '*'
-      passport-jwt: '*'
-      rxjs: '*'
-      yaml: '*'
-      zod: ^3.25.0 || ^4.0.0
-    dependencies:
-      '@langchain/core': 0.3.72
-      '@langchain/openai': 0.6.9(@langchain/core@0.3.72)
-      '@nestjs/common': 11.1.13(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 11.1.13(@nestjs/common@11.1.13)(@nestjs/websockets@11.2.5)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/cqrs': 11.0.3(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@xpert-ai/contracts': 3.37.2(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
-      ajv: 8.20.0
-      express: 4.22.3
-      i18next: 25.6.0(typescript@5.9.2)
-      i18next-fs-backend: 2.6.8
-      js-tiktoken: 1.0.21
-      json-schema: 0.4.0
-      jsonwebtoken: 9.0.3
-      lodash-es: 4.18.1
-      passport-jwt: 4.0.1
-      rxjs: 7.8.2
-      yaml: 2.9.0
-      zod: 3.25.67
-    transitivePeerDependencies:
-      - '@a2ui/lit'
-      - supports-color
-      - ws
-    dev: true
-
   /@xpert-ai/plugin-sdk@3.38.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67):
     resolution: {integrity: sha512-TKWB/j7FlxcYZM3APoiDkDFhx51T0SNriFg3FLPQgdqTvxV7N8jE7QeX6QTNcYg3N2yOM/a0q900SwVNzHi1ag==}
     peerDependencies:
@@ -6610,6 +6628,48 @@ packages:
       '@nestjs/core': 11.1.13(@nestjs/common@11.1.13)(@nestjs/websockets@11.2.5)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/cqrs': 11.0.3(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@xpert-ai/contracts': 3.38.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
+      ajv: 8.20.0
+      express: 4.22.3
+      i18next: 25.6.0(typescript@5.9.2)
+      i18next-fs-backend: 2.6.8
+      js-tiktoken: 1.0.21
+      json-schema: 0.4.0
+      jsonwebtoken: 9.0.3
+      lodash-es: 4.18.1
+      passport-jwt: 4.0.1
+      rxjs: 7.8.2
+      yaml: 2.9.0
+      zod: 3.25.67
+    transitivePeerDependencies:
+      - '@a2ui/lit'
+      - supports-color
+      - ws
+    dev: true
+
+  /@xpert-ai/plugin-sdk@3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67):
+    resolution: {integrity: sha512-Ik4rkKPDoJtXW7znPYHISahoeTmwEj3tni9Ad4WNqll4yQRHlwRCBOQP6fFr7NewqaWnP5IIWEN/jLvKu+WPRw==}
+    peerDependencies:
+      '@langchain/core': '*'
+      '@nestjs/common': '*'
+      '@nestjs/core': '*'
+      '@nestjs/cqrs': '*'
+      ajv: '*'
+      i18next: '*'
+      i18next-fs-backend: '*'
+      json-schema: '*'
+      jsonwebtoken: '*'
+      lodash-es: '*'
+      passport-jwt: '*'
+      rxjs: '*'
+      yaml: '*'
+      zod: ^3.25.0 || ^4.0.0
+    dependencies:
+      '@langchain/core': 0.3.72
+      '@langchain/openai': 0.6.9(@langchain/core@0.3.72)
+      '@nestjs/common': 11.1.13(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 11.1.13(@nestjs/common@11.1.13)(@nestjs/websockets@11.2.5)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/cqrs': 11.0.3(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@xpert-ai/contracts': 3.40.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(zod@3.25.67)
       ajv: 8.20.0
       express: 4.22.3
       i18next: 25.6.0(typescript@5.9.2)
@@ -9736,7 +9796,6 @@ packages:
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
     dependencies:
       react: 18.3.1
-    dev: false
 
   /lucide-react@1.47.0(react@18.3.1):
     resolution: {integrity: sha512-o8C23aXpNQypRY73W7fW02EyvWJinEMXgKeGjFoKym0zj3Q73hD97A1IQps1g8C14HTGsOpZL0Am+xjfgFZAbg==}

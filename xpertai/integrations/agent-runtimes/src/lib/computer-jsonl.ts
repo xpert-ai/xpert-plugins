@@ -231,11 +231,12 @@ export function requireComputerProfile(
   profiles: RuntimeProfiles,
   adapter: ComputerJsonlAdapter
 ) {
-  const profile = profiles.receiptProfile(handle, context, adapter.provider)
+  const profile = profiles.receiptProfile(handle, context)
   if (
     !handle.runner ||
     handle.runner.tool.id !== adapter.toolId ||
     !profile ||
+    profile.provider !== adapter.provider ||
     profile.executionEnvironment !== 'computer' ||
     profile.version !== handle.metadata?.profileVersion ||
     !context.scope.workspaceId

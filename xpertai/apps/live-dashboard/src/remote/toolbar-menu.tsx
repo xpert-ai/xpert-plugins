@@ -2,8 +2,10 @@ import * as React from 'react'
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, MoreHorizontal, FileJson, Send, Plus, Trash2, History, RefreshCw, Download } from '@xpert-ai/plugin-shadcn-ui'
 import type { messages } from './i18n'
 
-export function ToolbarMenu({ t, disabled, canEdit, canShare, canDelete, version, versions, onVersion, onRestore, onEdit, onImport, onExport, onShare, onDelete, refreshSeconds, onRefreshSeconds, cacheSeconds, onCacheSeconds, hasDashboard, updatedAt }: {
+export function ToolbarMenu({ t, label, onRefresh, disabled, canEdit, canShare, canDelete, version, versions, onVersion, onRestore, onEdit, onImport, onExport, onShare, onDelete, refreshSeconds, onRefreshSeconds, cacheSeconds, onCacheSeconds, hasDashboard, updatedAt }: {
   t: ReturnType<typeof messages>
+  label?: string
+  onRefresh?: () => void
   disabled: boolean
   canEdit: boolean
   canShare: boolean
@@ -25,8 +27,9 @@ export function ToolbarMenu({ t, disabled, canEdit, canShare, canDelete, version
   updatedAt: string
 }) {
   return <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={disabled} aria-label={t.more} title={t.more}><MoreHorizontal/></Button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={disabled} aria-label={label ?? t.more} title={label ?? t.more}><MoreHorizontal/></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-60">
+      {onRefresh && <DropdownMenuItem disabled={!hasDashboard} onSelect={onRefresh}><RefreshCw/>{t.refresh}</DropdownMenuItem>}
       {canEdit && hasDashboard && <DropdownMenuItem onSelect={onEdit}><FileJson/>{t.edit}</DropdownMenuItem>}
       {canEdit && onRestore && <DropdownMenuItem onSelect={onRestore}><History/>{t.restoreDraft}</DropdownMenuItem>}
       {canEdit && hasDashboard && <DropdownMenuItem onSelect={onExport}><Download/>{t.exportDashboard}</DropdownMenuItem>}

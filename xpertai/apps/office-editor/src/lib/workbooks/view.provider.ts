@@ -25,7 +25,7 @@ export class OfficeWorkbookView implements IXpertViewExtensionProvider {
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
     if (!this.supports(context) || slot !== AGENT_WORKBENCH_SLOT) return []
     return [{ key: WORKBOOK_VIEW, title: label('Workbook', '工作簿'), icon: WORKBOOK_VIEW_ICON, hostType: 'agent', slot, refreshable: false,
-      activation: { projectResource: true }, workbench: { fixed: true, openMode: 'on-demand' },
+      activation: { projectResource: true }, workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false } },
       source: { provider: WORKBOOK_VIEW_PROVIDER, plugin: '@xpert-ai/plugin-office-editor' },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
         component: { isolation: 'iframe', entry: WORKBOOK_ENTRY }, dataSource: { mode: 'platform' } },

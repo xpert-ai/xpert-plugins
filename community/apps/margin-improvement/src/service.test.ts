@@ -8,7 +8,7 @@ import type {
   RuntimeCapabilityRegistry,
 } from "@xpert-ai/plugin-sdk";
 import { MarginService, digest } from "./service.js";
-import { resultSchema } from "./model.js";
+import { resultSchema, MarginCase } from "./model.js";
 import { PROJECT_TYPE } from "./definition.js";
 import { configuration } from "./configuration.js";
 const c: ProjectPipelineOperationContext = {
@@ -63,6 +63,7 @@ describe("governed margin workflow", () => {
   });
   it("uses native route, two human gates and published assistant slots", () => {
     const f = configuration();
+    expect(f.binding.limits).not.toHaveProperty("runTimeoutMinutes");
     expect(f.template.executionAuthority).toBe("platform");
     expect(
       f.template.nodes.filter((n) => n.kind === "human_gate"),
@@ -140,6 +141,39 @@ describe("governed margin workflow", () => {
   });
   it("does not accept an agent-provided selector as human authority", async () => {
     expect(await service().authorize(c, "assistant", "approved")).toBe(false);
+  });
+  it("keeps approval and acceptance tied to the matching proposal and saved assignment", async () => {
+    const margin = service();
+    runtime.require.mockReturnValue({ assertManage: vi.fn() });
+    const approve = { groupIds: [randomUUID()] },
+      accept = { userIds: [randomUUID()] };
+    vi.spyOn(margin, "pinned").mockResolvedValue(
+      Object.assign(new MarginCase(), {
+        revision: 1,
+        bindingsJson: JSON.stringify({ approvalRules: { approve, accept } }),
+      }),
+    );
+    vi.spyOn(margin, "input").mockResolvedValue({
+      nodeKey: "review",
+      revision: 1,
+      caseId: randomUUID(),
+      roundId: c.work.roundId,
+      generation: 1,
+      inputDigest: c.work.inputDigest,
+      summary: "review",
+      needsAction: true,
+      evidenceIds: [],
+    });
+    expect(await margin.authorize(c, "accept", "approved", accept)).toBe(true);
+    expect(await margin.authorize(c, "approve", "approved", approve)).toBe(
+      false,
+    );
+    expect(await margin.authorize(c, "accept", "approved", approve)).toBe(
+      false,
+    );
+    expect(await margin.authorize(c, "project-managers", "approved")).toBe(
+      false,
+    );
   });
   it("canonical digest is key-order independent and content sensitive", () => {
     expect(digest({ a: 1, b: 2 })).toBe(digest({ b: 2, a: 1 }));

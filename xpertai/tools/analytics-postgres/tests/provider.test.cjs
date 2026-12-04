@@ -1,6 +1,19 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { PostgresAnalyticsProvider, normalizePostgresCell } = require('../dist/lib/provider.js')
+test('Token disclosure requires exact-source management and returns the connection revision without opening a query', async () => {
+  const calls = [], actor = { userId: 'manager', tenantId: 'tenant', organizationId: 'org' }
+  const provider = new PostgresAnalyticsProvider({ require: () => ({ assertManage: async input => { calls.push(input); return { revision: 'config-v1' } } }) })
+  const context = { actor, source: { kind: 'data-source', dataSourceId: 'source' } }
+  assert.deepEqual(await provider.authorizeTokenSharing({ payload: { sql: 'SELECT 1' } }, context), { sourceVersion: 'config-v1' })
+  assert.deepEqual(calls, [{ actor, dataSourceId: 'source' }])
+  await assert.rejects(provider.authorizeTokenSharing({ payload: { sql: 'SELECT 1', extra: true } }, context))
+  await assert.rejects(provider.authorizeTokenSharing({ payload: { sql: 'SELECT 1' } }, { ...context, source: { kind: 'other' } }))
+  const denied = new PostgresAnalyticsProvider({ require: () => ({ assertManage: async () => { throw Error('management revoked') } }) })
+  await assert.rejects(denied.authorizeTokenSharing({ payload: { sql: 'SELECT 1' } }, context), /management revoked/)
+  const readOnly = new PostgresAnalyticsProvider({ require: () => ({ open: async () => assert.fail('Authorization must not open SQL') }) })
+  await assert.rejects(readOnly.authorizeTokenSharing({ payload: { sql: 'SELECT 1' } }, context), /ANALYTICS_TOKEN_SHARING_UNAVAILABLE/)
+})
 test('PostgreSQL delegates positional parameters to the host read-only adapter and closes it', async () => {
   let query, signal, opened, closed = false
   const provider = new PostgresAnalyticsProvider({ require: () => ({ open: async scope => { opened = scope; return { engine: 'postgres',

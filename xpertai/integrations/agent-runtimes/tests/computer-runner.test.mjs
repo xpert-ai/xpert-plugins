@@ -5,7 +5,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { AgentExecutionRunnerCapability, DefaultRuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 import { OpenCodeRuntimeStrategy } from '../dist/lib/opencode.strategy.js'
 
 function setup() {
@@ -67,7 +66,7 @@ function setup() {
       return { state: stopped ? 'exited' : 'stopping', ...(stopped ? { completion: exitEvidence(receipt) } : {}) }
     }
   }
-  const strategy = new OpenCodeRuntimeStrategy(new RuntimeProfiles())
+  const strategy = new OpenCodeRuntimeStrategy()
   const context = {
     executionTarget: target,
     invocationId,
