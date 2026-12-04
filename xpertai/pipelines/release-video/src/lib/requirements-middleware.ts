@@ -37,7 +37,7 @@ export class VideoRequirementsMiddleware implements IAgentMiddlewareStrategy {
         return JSON.stringify({ ...result, delivery })
       }, {
         name: 'release_video_save_requirements', schema: saveRequirementsSchema,
-        description: 'Create or update a user-facing Markdown requirements file under video-briefs/. Use the bundled requirements template. expectedHash=null creates a new file; updates require the last read SHA-256 and reject concurrent edits. Saves incomplete drafts too, without starting work. Never overwrite files owned by a collaborative editor: edit those through its document tools. After saving, read and validate the file before starting production.',
+        description: 'Create or update a user-facing Markdown requirements file under video-briefs/. expectedHash=null creates; updates require the last source SHA-256 and reject concurrent edits. Returns validation of the exact saved bytes: ready, parsed specifications or actionable issues, source and sha256, plus resource-card delivery. ready means the document is structurally valid, not that the Computer toolchain is installed. Use this returned reference directly to start authorized production; no read-back or unchanged rewrite is needed. Save incomplete drafts without starting. Collaborative documents must use their own editor.',
         metadata: { toolName: label('Save video requirements', '保存视频需求') }
       })
     ] }

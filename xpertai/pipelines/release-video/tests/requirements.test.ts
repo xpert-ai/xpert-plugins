@@ -76,6 +76,19 @@ test('draft saves require current hash and preserve authentication scope; incomp
   assert.ok(f.calls.filter((call) => call.path).every((call) => call.actor === c.actor && call.projectId === c.projectId))
 })
 
+test('saving returns validation of the persisted bytes without a second file read', async () => {
+  const f = fixture()
+  const saved = await f.service.save(c, { path: 'video-briefs/new.md', markdown, expectedHash: null })
+  assert.equal(saved.ready, true)
+  assert.equal(saved.sha256, bytesDigest(f.storage.get(saved.source.path)!))
+  assert.deepEqual(saved.ready && saved.brief, parseRequirements(markdown).brief)
+  assert.equal(f.calls.filter((call) => call.path && !call.buffer).length, 0)
+  const draft = await f.service.save(c, { path: saved.source.path, markdown: template, expectedHash: saved.sha256 })
+  assert.equal(draft.saved, true)
+  assert.equal(draft.ready, false)
+  assert.ok(!draft.ready && draft.issues.length > 0)
+})
+
 test('freezes exact document bytes including BOM and materials; edits cannot alter fixed inputs', async () => {
   const f = fixture()
   const text = '\ufeff' + markdown.replace('- 无\n\n## 参考链接', '- assets/logo.png | 品牌标志\n\n## 参考链接')

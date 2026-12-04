@@ -44,12 +44,17 @@ export class VideoRequirements {
     const files = this.store.capabilities.require(ProjectFilesRuntimeCapability)
     await files.mkdir({ ...c, path: parsed.path.split('/').slice(0, -1).join('/') })
     await files.write({ ...c, path: parsed.path, buffer, expectedHash: parsed.expectedHash })
-    return { source: { kind: 'file' as const, path: parsed.path }, sha256: bytesDigest(buffer), saved: true }
+    const receipt = { source: { kind: 'file' as const, path: parsed.path }, sha256: bytesDigest(buffer), saved: true }
+    // Validate the exact persisted bytes in this call, avoiding a read/write loop in the Agent turn.
+    return { ...receipt, ...this.validate(parsed.markdown) }
   }
   async inspect(c: ProjectPipelineContext, source: RequirementsSource) {
     const document = await this.read(c, source)
-    try { return { ...document, ready: true as const, ...parseRequirements(document.markdown) } }
-    catch (error) { return { ...document, ready: false as const, issues: [error instanceof Error ? error.message : 'VIDEO_REQUIREMENTS_INVALID'] } }
+    return { ...document, ...this.validate(document.markdown) }
+  }
+  private validate(markdown: string) {
+    try { return { ready: true as const, ...parseRequirements(markdown) } }
+    catch (error) { return { ready: false as const, issues: [error instanceof Error ? error.message : 'VIDEO_REQUIREMENTS_INVALID'] } }
   }
   async freeze(c: ProjectPipelineContext, id: string, reference: RequirementsReference) {
     const input = requirementsReferenceSchema.parse(reference), document = await this.read(c, input.source)

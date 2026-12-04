@@ -2,6 +2,14 @@
 
 The current Codex CLI execution owns installation, implementation, preview, rendering and ordinary recovery inside the assigned cloud Computer. Do not call Xpert Motion or start another coding agent.
 
+## Own the complete production problem
+
+The platform supplies the requirements, authorized Computer and task/file contracts. You own documentation research, tools, dependencies, browser/render repair, audio and intermediate technical decisions. Do not ask the platform Assistant to run shell commands, debug the environment, choose SDKs or solve implementation errors for you. Keep ordinary recovery inside this execution; return concrete evidence only for a real authority or infrastructure blocker.
+
+For narration, inspect the Computer's available authorized services and credential mechanisms without printing secret values. Do not request or extract the platform's model-provider secrets. Select and validate a suitable TTS service yourself; if no authorized service is available, a licensed local speech model is also acceptable when it meets the requested language and quality. Install tools/model assets inside the allowed workspace, verify their license and record versions/source hashes. Never treat the Codex login as authorization for an unrelated paid TTS API. An unknown external synthesis outcome must be checked before repeating a potentially billable request.
+
+Generate real narration audio from the accepted text, inspect intelligibility and pronunciation, and align it with the scenes and captions. For required music, inspect supplied candidates or obtain permitted music yourself; record source, license, attribution and modifications. Keep narration and music stems plus mixing evidence so independent review can distinguish the two. Music must remain below speech, with intentional fades and no clipping. A tone is not a substitute for music or speech. Do not downgrade to silent video without a user decision.
+
 ## Prepare or reuse the toolchain
 
 Inspect the current Project instructions and environment first. Confirm Node/npm, Git and the selected package manager. Inspect the existing video directory before scaffolding; preserve its source and lockfile when resuming.
