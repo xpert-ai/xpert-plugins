@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import * as React from 'react'
 import { z } from 'zod/v3'
 import type { AnalyticsBinding, AnalyticsField } from '@xpert-ai/contracts'
@@ -21,7 +22,7 @@ export function DatasetEditor({ t, data, record, source, onClose, onSaved }: { t
   const [result, setResult] = React.useState<z.infer<typeof renderDatasetSchema>>()
   const [dashboards, setDashboards] = React.useState<z.infer<typeof dashboardSummarySchema>[]>([]), [dashboard, setDashboard] = React.useState<z.infer<typeof dashboardSchema>>()
   const [dashboardId, setDashboardId] = React.useState(''), [showReuse, setShowReuse] = React.useState(false)
-  const identity = React.useRef(record?.definition.id ?? crypto.randomUUID())
+  const identity = React.useRef(record?.definition.id ?? createSecureUuid())
   function change(next: AnalyticsBinding) { setBinding(next); setPayload(JSON.stringify(next.payload, null, 2)); setResult(undefined) }
   const selectedSource = data.sources.find(item => JSON.stringify(item.source) === JSON.stringify(binding.source))
   async function work(fn: () => Promise<void>) { setBusy(true); setError(''); try { await fn() } catch (e) { setError(e instanceof Error ? e.message : t.error) } finally { setBusy(false) } }

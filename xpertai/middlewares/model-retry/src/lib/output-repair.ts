@@ -84,6 +84,7 @@ export function buildOutputRepairFeedback(
     ...issues,
     'Regenerate the complete intended tool call with syntactically valid JSON arguments.',
     'Preserve the original business intent and values. Do not abbreviate or omit required content.',
+    'For tools that support independent batches, submit a smaller complete batch if needed and continue the remaining items after it succeeds. Never truncate an item or leave the JSON unclosed.',
     'Inside JSON string prose, escape ASCII double quotes as \\" or replace them with typographic quotation marks such as “…” or 「…」.',
     'Return the corrected tool call only. Do not claim the tool was executed.',
     '</tool_call_repair>',

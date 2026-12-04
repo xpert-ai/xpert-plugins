@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import * as React from 'react'
 import { z } from 'zod/v3'
 import { Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -31,7 +32,7 @@ export function ResourceDetail({ item, t, data, onClose, onChanged }: { item: Di
   const ready = template && template.content.inputSlots.every(slot => inputs[slot.key] && slot.fields.every(field => !field.required || inputs[slot.key].mapping[field.role]))
   async function use() {
     if (!item.releaseId) return
-    intent.current ??= crypto.randomUUID()
+    intent.current ??= createSecureUuid()
     if (detail?.document.kind === 'example-task') await useResourceTask(item.releaseId, intent.current)
     else if (template) {
       const request = instantiateSchema.parse({ releaseId: item.releaseId, requestId: intent.current, title, parameters,

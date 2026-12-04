@@ -56,7 +56,8 @@
     "databases/*",
     "middlewares/*",
     "connectors/*",
-    "skills/*"
+    "skills/*",
+    "pipelines/*"
   ],
   "dependencies": {
     "@langchain/core": "0.3.72",

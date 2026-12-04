@@ -32,8 +32,10 @@ export class DashboardPresentationProvider implements IArtifactPresentationProvi
     return { datasets, failures, ...(saved.manifest.presentation ? {} : { payload: toDataAnalyticsPayload(saved.manifest, datasets) }) }
   }
   private open(context: ArtifactPresentationContext) {
-    if (context.usage && (context.usage.kind !== 'group-reference' || context.usage.ownerProjectId !== context.artifact.projectId ||
+    if (context.usage?.kind === 'group-reference' && (context.usage.ownerProjectId !== context.artifact.projectId ||
       context.usage.runtimeProjectId === context.artifact.projectId)) throw new ForbiddenException('DASHBOARD_ACCESS_DENIED')
+    if (context.usage?.kind === 'token-share' && context.usage.approvedById !== context.actor.userId)
+      throw new ForbiddenException('DASHBOARD_ACCESS_DENIED')
     return readDashboardArtifact(context)
   }
 }

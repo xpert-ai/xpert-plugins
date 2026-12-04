@@ -1,3 +1,4 @@
+import { RuntimeProfiles } from './managed-profiles.js'
 import type { AgentRuntimeDeploymentSpec, AgentInvocationScope } from '@xpert-ai/plugin-sdk'
 import { agentPrompt } from './input.js'
 import { outputDelivery, taskResult, appendReportText } from './task-result.js'
@@ -26,8 +27,18 @@ const Message = z.object({
 @Injectable()
 @AgentRuntimeStrategy('pi')
 export class PiRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly runtimeProfiles = new RuntimeProfiles('pi', [
+    {
+      reference: 'managed-pi',
+      version: '1',
+      title: 'Pi',
+      toolName: 'delegate_pi',
+      environment: 'process',
+      description: 'Delegate a coding task to Pi using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.processes.managedProfiles('pi')
+    return this.runtimeProfiles.managedProfiles
   }
   async resolveManagedDeployment(
     reference: string,
@@ -55,7 +66,7 @@ export class PiRuntimeStrategy implements IAgentRuntimeStrategy {
 
   async start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    const profile = await this.processes.profile(request, context, 'pi')
+    const profile = await this.processes.profile(request, context, this.runtimeProfiles)
     const run = await this.processes.launch(profile, context, (run, message) => this.event(run, message))
     run.delivery = outputDelivery(request.input.delivery)
     try {
@@ -68,11 +79,11 @@ export class PiRuntimeStrategy implements IAgentRuntimeStrategy {
   }
 
   inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    return this.processes.inspect(handle, context)
+    return this.processes.inspect(handle, context, this.runtimeProfiles)
   }
 
   async cancel(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    const run = this.processes.find(handle, context)
+    const run = this.processes.find(handle, context, this.runtimeProfiles)
     if (!run || run.exited) return this.inspect(handle, context)
     if (run.cancellationRequested) return run.observation
     run.cancellationRequested = true

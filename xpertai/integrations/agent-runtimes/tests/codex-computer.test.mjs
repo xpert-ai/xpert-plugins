@@ -4,12 +4,10 @@ import 'reflect-metadata'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CodexComputerRuntimeStrategy } from '../dist/lib/codex-computer.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
 function fixture(version = '0.159.2') {
-  const profiles = new RuntimeProfiles()
-  const strategy = new CodexComputerRuntimeStrategy(profiles)
+  const strategy = new CodexComputerRuntimeStrategy()
   const receipt = supervisedReceipt({
     version: 2,
     invocationId: 'invocation',
@@ -297,16 +295,60 @@ test('Computer Codex recovers checkpointed results without replaying or reading 
   assert.equal(f.calls.filter(x => x === 'POST').length, 1)
 })
 
-test('Computer Codex cancellation preserves an already checkpointed outcome in completion evidence', async () => {
-  const f = fixture()
-  const { handle } = await f.strategy.start(f.request, f.context)
-  const result = await f.strategy.cancel(handle, {
-    ...f.context,
-    settlement: { status: 'succeeded', result: { text: 'verified result' } }
-  })
-  assert.equal(result.status, 'cancelled')
-  assert.equal(result.controlEvidence.outcome, 'succeeded')
-  assert.deepEqual(result.controlEvidence.target, f.context.executionTarget)
+test('Computer Codex cancellation settles the saved outcome with matching proof and durable output', async () => {
+  for (const status of ['succeeded', 'failed', 'cancelled']) {
+    const f = fixture()
+    const { handle } = await f.strategy.start(f.request, f.context)
+    const settlement = {
+      status,
+      result: { text: 'saved result', export: { mode: 'none', status: 'not_requested' } },
+      ...(status === 'failed' ? { error: 'saved failure' } : {})
+    }
+    f.runner.request = async () => { throw Error('service already exited') }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await f.strategy.cancel(handle, { ...f.context, settlement })
+      assert.equal(result.status, status)
+      assert.equal(result.controlEvidence.outcome, result.status)
+      assert.deepEqual(result.result, settlement.result)
+      assert.equal(result.error, settlement.error)
+      assert.deepEqual(result.handle, handle)
+      assert.equal(result.controlEvidence.subject.id, f.context.invocationId)
+      assert.deepEqual(result.controlEvidence.target, f.context.executionTarget)
+      assert.equal(result.controlEvidence.receiptKey, `runner:${handle.runner.processId}`)
+    }
+    assert.equal(f.calls.filter(call => call === 'POST').length, 1)
+  }
+})
+
+test('Computer Codex cancellation never releases a saved outcome before matching descendant cleanup', async () => {
+  for (const status of ['succeeded', 'failed', 'cancelled']) {
+    const f = fixture()
+    const { handle } = await f.strategy.start(f.request, f.context)
+    const exited = await f.runner.stop()
+    const settlement = { status, result: { text: 'saved result' }, error: 'saved diagnostic' }
+    for (const stopped of [
+      { state: 'stopping' },
+      { state: 'unknown' },
+      { state: 'exited' },
+      { state: 'exited', completion: { ...exited.completion, processId: 'other' } },
+      { state: 'exited', completion: { ...exited.completion,
+        environment: { ...exited.completion.environment, instanceId: 'replacement' } } }
+    ]) {
+      f.runner.stop = async () => stopped
+      const result = await f.strategy.cancel(handle, { ...f.context, settlement })
+      assert.equal(result.status, stopped.state === 'stopping' ? 'cancelling' : 'unknown')
+      assert.equal(result.controlEvidence, undefined)
+      assert.deepEqual(result.result, settlement.result)
+      assert.equal(result.error, settlement.error)
+    }
+    f.runner.stop = async () => { throw Error('cleanup unavailable') }
+    await assert.rejects(f.strategy.cancel(handle, { ...f.context, settlement }), /cleanup unavailable/)
+    f.runner.stop = async () => exited
+    const recovered = await f.strategy.cancel(handle, { ...f.context, settlement })
+    assert.equal(recovered.status, status)
+    assert.equal(recovered.controlEvidence.outcome, status)
+    assert.equal(f.calls.filter(call => call === 'POST').length, 1)
+  }
 })
 
 test('Computer Codex exports a report-only selection without restarting the task', async () => {

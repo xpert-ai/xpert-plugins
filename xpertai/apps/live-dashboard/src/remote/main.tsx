@@ -1,6 +1,5 @@
 import { EvidenceApp } from './evidence-app'
 import { openDashboardTab } from './open-dashboard-tab'
-import { isWorkbenchPresentation } from './bridge'
 import { LibraryApp } from './library-app'
 import { waitForDashboardSave } from './save-progress'
 import { createDashboardQuerySession } from '../lib/query-session'
@@ -26,7 +25,6 @@ import { ToolbarMenu } from './toolbar-menu'
 import { DashboardPicker } from './dashboard-picker'
 import { ImportDialog } from './import-dialog'
 import { ShareDialog } from './share-dialog'
-import { ViewerControls } from './viewer-controls'
 import { DashboardStarter } from './dashboard-starter'
 import { installArtifactDocumentFramePolicy } from '@xpert-ai/plugin-sdk/artifact-document'
 
@@ -43,7 +41,6 @@ type ControlValue = string | number | boolean | null
 
 function App() {
   const [t, setMessages] = React.useState(() => messages('en-US'))
-  const [workbenchPresentation, setWorkbenchPresentation] = React.useState(false)
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const pickerNavigation = React.useRef(false)
   const [list, setList] = React.useState<Summary[]>([])
@@ -294,7 +291,6 @@ function App() {
     if (explicitNew && !readOnly) await selectEditorTarget(null)
   }
   React.useEffect(() => startBridge((locale, query) => {
-    setWorkbenchPresentation(isWorkbenchPresentation())
     setMessages(messages(locale))
     const parsed = dashboardNavigationSchema.safeParse(query ?? {})
     if (!parsed.success) {
@@ -428,7 +424,18 @@ function App() {
       void requestHost('invokeClientCommand', { commandKey: 'workbench.navigation.open', payload: { ...navigationTarget.current, parameters: {} } }).catch(() => undefined)
     }
   }
-  const toolbar = <header className="dashboard-toolbar border-b">
+  const filters = saved && !saved.manifest.presentation && !!saved.manifest.controls.length && <section className="dashboard-filters flex flex-wrap items-end gap-3 px-4 pb-3" onKeyDown={event => {
+    // Artifact frames disallow native form submission; keep Enter local to text inputs.
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+      event.preventDefault()
+      if (!busy) void run(() => query(saved, controls))
+    }
+  }}>
+    {saved.manifest.controls.map((control) => <Filter key={control.controlId} control={control} value={controls[control.controlId] ?? null} disabled={busy} onChange={(value) => setControls((current) => ({ ...current, [control.controlId]: value }))}/>)}
+    <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => query(saved, controls))}>{t.apply}</Button>
+  </section>
+  const toolbar = <header className="dashboard-header border-b">
+    <div className="dashboard-toolbar">
       <div className="toolbar-heading">
       <h1 title={readOnly || singleDashboard ? saved?.title ?? t.title : undefined} className={readOnly || singleDashboard ? 'toolbar-title text-base font-semibold' : 'sr-only'}>{readOnly || singleDashboard ? saved?.title ?? t.title : t.title}</h1>
       {!readOnly && !singleDashboard && <DashboardPicker value={saved?.artifactId ?? ''} selectedTitle={saved?.title} project={currentProject ?? null} disabled={busy || deleting || editor !== null}
@@ -454,10 +461,11 @@ function App() {
           <Button ref={sourcesButton} variant={sourceSelection ? 'secondary' : 'ghost'} aria-label={t.sources} aria-expanded={!!sourceSelection} onClick={() => sourceSelection ? closeSources() : setSourceSelection({})}><Database/><span className="hidden lg:inline">{t.sources}</span><span className="hidden sm:inline">{saved.manifest.bindings.length}</span></Button>
         </>}
         {canManage && saved?.isDraft && <Button disabled={busy || editor !== null || !saved.manifest.bindings.length} onClick={() => setConfirmPublish(saved)} aria-label={t.publish} title={t.publish}><Save/><span>{t.publish}</span></Button>}
-        <Button variant="ghost" size="icon" disabled={busy || editor !== null} aria-label={t.refresh} title={t.refresh} onClick={() => void run(refreshSaved)}>
+        {!readOnly && <Button variant="ghost" size="icon" disabled={busy || editor !== null} aria-label={t.refresh} title={t.refresh} onClick={() => void run(refreshSaved)}>
           <RefreshCw className={busy ? 'motion-safe:animate-spin' : undefined}/>
-        </Button>
-        <ToolbarMenu t={t} disabled={busy || deleting || editor !== null} canEdit={canEdit} hasDashboard={!!saved} canShare={canManage && !!saved}
+        </Button>}
+        <ToolbarMenu t={t} label={readOnly ? t.dashboardMenu : undefined} onRefresh={readOnly ? () => void run(refreshSaved) : undefined}
+          disabled={busy || deleting || editor !== null} canEdit={canEdit} hasDashboard={!!saved} canShare={canManage && !!saved}
           canDelete={canManage && !!selectedDashboard?.canDelete && !!selectedDashboard.draftRevision} versions={versions} version={saved ? mode === 'draft' ? 'draft' : saved.versionId ?? undefined : undefined}
           onVersion={!readOnly && access.canReadDraft && saved ? id => void run(() => open(saved.artifactId, id === 'draft' ? undefined : id, true, id === 'draft' ? 'draft' : 'published')) : undefined}
           onRestore={canEdit && saved?.versionId && !saved.isDraft ? () => void run(prepareRestore) : undefined}
@@ -467,13 +475,16 @@ function App() {
           refreshSeconds={refreshSeconds} onRefreshSeconds={setRefreshSeconds} updatedAt={status}
           cacheSeconds={cacheSeconds} onCacheSeconds={saved?.manifest.presentation ? undefined : setCacheSeconds}/>
       </div>
+    </div>
+    {editor === null && filters}
     </header>
-  const filters = saved && !saved.manifest.presentation && !!saved.manifest.controls.length && <section className="flex flex-wrap items-end gap-3 border-b px-4 py-3">
-    {saved.manifest.controls.map((control) => <Filter key={control.controlId} control={control} value={controls[control.controlId] ?? null} disabled={false} onChange={(value) => setControls((current) => ({ ...current, [control.controlId]: value }))}/>)}
-    <Button type="button" variant="outline" onClick={() => void run(() => query(saved, controls))}>{t.apply}</Button>
-  </section>
+  const noQueryableData = !html && !saved?.manifest.presentation && unavailableDatasets.length > 0
+  const unavailableViews = unavailableDatasets.flatMap(id => {
+    const views = [...(saved?.manifest.charts ?? []), ...(saved?.manifest.tables ?? [])].filter(view => view.datasetId === id)
+    return views.length ? views.map(view => view.title) : [id]
+  })
   return <main className="dashboard-shell" data-read-only={readOnly || undefined}>
-    {readOnly && !workbenchPresentation ? <ViewerControls busy={busy} t={t}>{toolbar}{filters}</ViewerControls> : toolbar}
+    {toolbar}
     {canEdit && importing && <ImportDialog t={t} onClose={() => setImporting(false)} onImported={async id => { setImporting(false); await run(() => open(id, undefined, true, 'draft')) }}/ >}
     {download && <p className="border-b px-4 py-2 text-sm"><a className="underline underline-offset-4" href={download.url} download={download.fileName} rel="noopener">{t.exportReady}</a></p>}
     {canManage && sharing && saved && <ShareDialog artifactId={saved.artifactId} versionId={saved.versionId ?? undefined} versions={versions} t={t} onClose={() => setSharing(false)}/>}
@@ -509,12 +520,26 @@ function App() {
       <details className="text-xs"><summary>{t.sources}</summary><pre className="max-h-32 overflow-auto">{JSON.stringify(sources, null, 2)}</pre></details>
       <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEditor(null)} disabled={busy}>{t.cancel}</Button><Button onClick={() => void run(save)} disabled={busy || !editor.trim()}><Save/>{t.save}</Button></div>
     </section> : <>
-      {(!readOnly || workbenchPresentation) && filters}
-      {unavailableDatasets.length > 0 && <div role="alert" className="px-4 py-2 text-sm"><p>{t.bindingUnavailable}</p><ul>{unavailableDatasets.map(id => <li key={id}>{[...(saved?.manifest.charts ?? []), ...(saved?.manifest.tables ?? [])].filter(view => view.datasetId === id).map(view => view.title).join(' · ') || id}</li>)}</ul></div>}
+      {unavailableDatasets.length > 0 && !noQueryableData && <div role="alert" className="flex shrink-0 flex-wrap items-start gap-3 border-b px-4 py-3 pr-16 text-sm">
+        <div className="min-w-0 flex-1"><p>{t.bindingUnavailable}</p><ul className="mt-2 max-h-32 list-inside list-disc overflow-y-auto break-words text-muted-foreground">{unavailableViews.map((title, index) => <li key={index}>{title}</li>)}</ul></div>
+        <Button variant="outline" disabled={busy} onClick={() => void run(refreshSaved)}>{t.reloadData}</Button>
+      </div>}
       {partial && <p role="status" className="px-4 py-2 text-sm">{t.partial}</p>}
       {inspect && <p role="status" className="border-b px-4 py-2 text-sm text-muted-foreground">{t.inspectHint}</p>}
       <div className="dashboard-workspace">
       <section className="canvas-panel" aria-busy={busy}>
+        {busy && !html && !saved?.manifest.presentation && <div role="status" className="flex h-full items-center justify-center gap-2 p-6 text-muted-foreground"><RefreshCw aria-hidden="true" className="size-4 motion-safe:animate-spin"/>{t.loading}</div>}
+        {!busy && noQueryableData && <div className="flex h-full min-h-0 flex-col overflow-y-auto px-6 py-12">
+          <section role="alert" className="m-auto grid w-full max-w-xl gap-4">
+            <p className="break-words text-sm text-muted-foreground">{saved?.title}</p>
+            <h2 className="text-xl font-semibold">{t.dashboardDataUnavailable}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t.dashboardDataUnavailableHint}</p>
+            <div className="grid gap-2 text-sm"><p className="font-medium">{t.affectedViews}</p>
+              <ul className="max-h-40 list-inside list-disc overflow-y-auto break-words text-muted-foreground">{unavailableViews.map((title, index) => <li key={index}>{title}</li>)}</ul>
+            </div>
+            <div><Button disabled={busy} onClick={() => void run(refreshSaved)}><RefreshCw aria-hidden="true"/>{t.reloadData}</Button></div>
+          </section>
+        </div>}
         {!busy && !html && !saved?.manifest.presentation && !error && !unavailableDatasets.length && (!saved && canEdit
           ? <DashboardStarter t={t} onStart={text => run(async () => {
             await selectEditorTarget(null)

@@ -71,19 +71,19 @@ test('single-dataset discovery exposes an executable binding and distinct safe d
   assert.equal(result.rows.length, 2)
 })
 
-test('group disclosure requires project management, not merely readable file metadata', async () => {
+for (const method of ['authorizeGroupSharing', 'authorizeTokenSharing']) test(`${method} requires exact source project management, not merely readable file metadata`, async () => {
   const f = fixture()
-  await assert.rejects(f.provider.authorizeGroupSharing(f.binding, f.context), /SHARING_UNAVAILABLE/)
+  await assert.rejects(f.provider[method](f.binding, f.context), /SHARING_UNAVAILABLE/)
   f.definition.file = { catalog: 'projects', projectId: uuid(9), filePath: 'sales.csv' }
   f.binding.payload.contractHash = contractHash(f.definition)
   let manages = false, checks = 0
   const provider = new FileAnalyticsProvider({ require: capability => capability.id === 'platform.workspace.files' ? f.files : {
-    assertManage: async input => { checks++; assert.equal(input.actor, f.context.actor); if (!manages) throw new ForbiddenException('management required') },
+    assertManage: async input => { checks++; assert.equal(input.actor, f.context.actor); assert.equal(input.projectId, uuid(9)); if (!manages) throw new ForbiddenException('management required') },
     listReadable: async () => [{ projectId: uuid(9), archived: false }]
   } })
-  await assert.rejects(provider.authorizeGroupSharing(f.binding, f.context), /management required/)
+  await assert.rejects(provider[method](f.binding, f.context), /management required/)
   manages = true
-  await provider.authorizeGroupSharing(f.binding, f.context)
+  await provider[method](f.binding, f.context)
   assert.equal(checks, 2)
   assert.equal(f.state.reads, 0)
 })

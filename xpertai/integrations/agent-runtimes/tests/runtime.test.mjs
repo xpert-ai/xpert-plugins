@@ -12,7 +12,6 @@ import { CodexRuntimeStrategy } from '../dist/lib/codex.strategy.js'
 import { PiRuntimeStrategy } from '../dist/lib/pi.strategy.js'
 import { ClaudeCodeRuntimeStrategy } from '../dist/lib/claude.strategy.js'
 import { OpenCodeRuntimeStrategy } from '../dist/lib/opencode.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
 async function fixture(t, provider, extra = {}) {
@@ -29,8 +28,7 @@ async function fixture(t, provider, extra = {}) {
     args: [fileURLToPath(new URL('protocol-fixture.mjs', import.meta.url)), provider],
     ...extra
   }
-  const profiles = new RuntimeProfiles()
-  const processes = new ProcessRuntime(profiles)
+  const processes = new ProcessRuntime()
   const snapshots = []
   const context = {
     executionTarget: { version: 1, kind: 'host', hostId: randomUUID(), generation: randomUUID() },
@@ -76,7 +74,7 @@ async function fixture(t, provider, extra = {}) {
     processes.onModuleDestroy()
     await rm(root, { recursive: true, force: true })
   })
-  return { processes, profiles, context, request, snapshots, deployment: profile }
+  return { processes, context, request, snapshots, deployment: profile }
 }
 async function until(f) {
   const deadline = Date.now() + 4000
@@ -299,7 +297,7 @@ test('OpenCode persists before prompt and recovers by message identity without r
       return { type: 'service', serverUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 600000 }
     }
   }
-  const strategy = new InstalledOpenCodeStrategy(f.profiles)
+  const strategy = new InstalledOpenCodeStrategy()
   // Host capability wraps settings from the installed strategy, never a host env/provider list.
   f.context.capabilities.require = () => ({
     resolve: async () => ({
@@ -311,7 +309,7 @@ test('OpenCode persists before prompt and recovers by message identity without r
   })
   const first = await strategy.start(f.request, f.context)
   assert.equal(first.status, 'running')
-  const recovered = await new OpenCodeRuntimeStrategy(f.profiles).start(
+  const recovered = await new OpenCodeRuntimeStrategy().start(
     { ...f.request, previous: first.handle },
     f.context
   )
@@ -389,7 +387,18 @@ test('installed strategies own direct launch defaults without plugin or host env
     assert.equal(await strategy.resolveManagedDeployment('not-registered', f.context.scope), undefined)
   }
   assert.equal(
-    await new OpenCodeRuntimeStrategy(f.profiles).resolveManagedDeployment('managed-opencode-service', f.context.scope),
+    await new OpenCodeRuntimeStrategy().resolveManagedDeployment('managed-opencode-service', f.context.scope),
     undefined
   )
+})
+
+test('a process provider cannot inspect or cancel another provider receipt', async (t) => {
+  const f = await fixture(t, 'codex')
+  const codex = new CodexRuntimeStrategy(f.processes)
+  const pi = new PiRuntimeStrategy(f.processes)
+  const started = await codex.start(f.request, f.context)
+  await until(() => f.snapshots.find((s) => s.status === 'waiting'))
+  await assert.rejects(pi.inspect(started.handle, f.context), /Invalid managed process receipt/)
+  await assert.rejects(pi.cancel(started.handle, f.context), /Invalid managed process receipt/)
+  assert.equal(f.processes.runs.get(f.context.invocationId).cancellationRequested, false)
 })

@@ -3,7 +3,7 @@
 ## Automatic runtime selection
 
 Install the plugin and add `AgentInvocation` middleware with empty options (`{}`).
-There is no plugin configuration schema or binding form. All original backends are
+Optional `codexPresets` plugin configuration declares named native Codex recommendations; no binding form is needed. All original backends are
 retained: Codex App Server, Claude Agent SDK, Pi RPC, external OpenCode, and the six
 Computer adapters. Codex/Claude interactive approvals retain their host interaction
 flow; Computer transports keep their noninteractive behavior.
@@ -38,7 +38,7 @@ strategy does not guess an external URL: a service-owning installed strategy
 provides the `service` spec through `resolveManagedDeployment`; without that
 connection the remote preset is unavailable. The service must share the generated
 workspace volume at the same canonical path. Computer continues to use its existing
-host runner and platform model gateway; direct transports retain their own model
+host runner and selected account connection; native presets reject Model Gateway fallback; direct transports retain their own model
 and credential behavior.
 
 Resolution is read-only and follows actor authorization. Settings must remain stable
@@ -311,7 +311,6 @@ NX_DAEMON=false corepack pnpm exec nx run agent-runtimes:verify-source
 
 The optional guest image runs the process protocol fixtures and installed Claude SDK transport in a disposable network-isolated Linux container. It does not invoke real model services or establish full provider CLI acceptance. The normal verifier also loads and unloads the built plugin through `plugin-dev-harness`. No publishing, installation into a running platform, or deployment is performed.
 
-
 Codex Computer diagnostics also expose a typed `progress.attention` episode. Consecutive observed errors reuse its persisted identity across polling, truncated previews and restart; observed productive activity clears it, and a later episode receives a new identity. The host can durably wake the originating Assistant to inspect current evidence and decide whether to wait or stop. No error text or retry count automatically cancels or relaunches the CLI. Requires a host with Runtime attention delivery support; verify the loaded host and plugin together when deploying locally.
 
 ## Codex CLI compatibility
@@ -319,3 +318,15 @@ Codex Computer diagnostics also expose a typed `progress.attention` episode. Con
 Computer Codex declares `>=0.159.2` in `executionTools.versions`. A host with standard SemVer range support uses this declaration consistently for discovery, tool status and launch, without imposing an upper bound. The host still selects the concrete CLI version and executable through its policy and probes the installed binary; this range neither installs a CLI nor changes authentication or permissions. Exact declarations from other adapters remain exact. Prereleases require explicit admission. Protocol tests cover 0.159.2 and 0.174.0; a minimum range does not establish that every future release has been tested.
 
 Upgrade the host matcher and this plugin together. Hosts that compare version strings literally or require every range to have an upper bound cannot interpret this declaration correctly. A rejected version should report the configured version and supported range before any task starts.
+
+## Native Codex preset configuration
+
+Each runtime strategy owns its managed profile declarations. The shared `RuntimeProfiles` helper is instantiated with that provider's identity and declarations; it has no global preset catalog, provider whitelist, installation configuration, or Codex-specific option checks. It resolves references, checks workspace/environment/version consistency, and preserves accepted profile versions. Discovery returns copies so callers cannot mutate the provider's declarations.
+
+`codex-computer.profiles.ts` owns the Codex preset schema, built-in native preset, and startup option validation. Plugin registration composes the provider schema and injects only `codexPresets` into `CodexComputerRuntimeStrategy`. Other providers neither receive nor read that configuration. `ProcessRuntime` receives the calling strategy's profile resolver for launch and receipt checks; it rejects receipts belonging to a different provider. Adding another provider does not require editing these common helpers or adding a platform capability.
+
+`managed-codex-native` uses the existing native account with a `high` reasoning recommendation and no fixed model. `managed-codex-computer` retains its previous unconfigured behavior. Additional named presets are configured under `codexPresets` with `reference`, `version`, `title` and strict `options` (`type: codex`, wire `version: 1`, `authentication: native`, optional model/modelSize/modelSizeMap/reasoningEffort). Built-in `managed-` names are reserved; duplicate references are rejected. Commands, credentials, permissions and arbitrary argument lists are not options.
+
+Templates reference a provider and preset from their plugin middleware options. They do not extend Xpert.options. The host must support `ManagedAgentRuntimeProfile.configuration`, cloning it to `AgentTarget.configuration.providerOptions` and incorporating its canonical content into binding identity. The existing scoped runtime API supplies authorization; this is not an access grant. Preset edits create new targets, while accepted invocations retain their original options. Current preset lookup still controls availability, and disabling a preset fences all revisions. Direct process/SDK/service deployment revocation remains unchanged.
+
+The Codex provider validates options before asking the Computer to start. Pro Computer independently validates its launch boundary, reads the effective native model catalog, prioritizes saved account model/effort over preset recommendations, and stores its effective selection in its private receipt. It does not query Assistant settings, rewrite account configuration, change authentication, or use Model Gateway for a native preset. Missing provider options on a configured preset are an error, including on a host without snapshot support. The runner must explicitly advertise `providerConfigurationVersions.codex` containing wire version `1`; the provider checks this before any runner start. An old executor cannot silently ignore the native constraint.

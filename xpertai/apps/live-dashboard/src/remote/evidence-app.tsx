@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import * as React from 'react'
 import { z } from 'zod/v3'
 import { Button, Input, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@xpert-ai/plugin-shadcn-ui'
@@ -42,7 +43,7 @@ export function EvidenceApp() {
     setOrigin(source.success ? source.data : undefined); setTitle(source.success ? source.data.title ?? '' : '')
     void run(async () => { await load(query.data.selectionId) })
   }, () => {}, () => { generation.current++; sequence.current++; navigation.current = ''; requests.current.clear(); setData({}); setComparison(undefined); setOrigin(undefined); setTitle(''); setError(''); setBusy(true) }), [])
-  const requestId = (key: string) => { const id = requests.current.get(key) ?? crypto.randomUUID(); requests.current.set(key, id); return id }
+  const requestId = (key: string) => { const id = requests.current.get(key) ?? createSecureUuid(); requests.current.set(key, id); return id }
   async function capture() {
     const previous = data.snapshot, refreshId = previous?.id ?? data.refreshId
     if (!origin && !refreshId) return

@@ -12,6 +12,7 @@ const __dirname = dirname(__filename)
 const packageJson = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8')) as {
   name: string
   version: string
+  xpert: { plugin: { level: 'organization' } }
 }
 
 const ConfigSchema = z.object({})
@@ -20,6 +21,7 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: packageJson.name,
     version: packageJson.version,
+    level: packageJson.xpert.plugin.level,
     category: 'middleware',
     icon: {
       type: 'svg',

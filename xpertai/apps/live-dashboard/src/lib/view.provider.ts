@@ -9,7 +9,7 @@ import { ARTIFACT_PRESENTATION_OPEN_COMMAND, ASSISTANT_CHAT_SEND_MESSAGE_COMMAND
 import { ViewExtensionProvider, type IXpertViewExtensionProvider, type XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
 import { DashboardService, PLUGIN_NAME } from './dashboard.service'
 import { dashboardRemoteEntry } from './remote-entry'
-import { DashboardSharingService, shareInput } from './sharing.service'
+import { DashboardSharingService, shareInput, shareRecipientsInput } from './sharing.service'
 import { groupGrantAction } from './group-sharing'
 import { querySchema, queryBindingSchema, saveSchema } from './dashboard.schema'
 import { DASHBOARD_MUTATION_TOOLS } from './dashboard-receipt'
@@ -40,6 +40,7 @@ export class DashboardViewProvider implements IXpertViewExtensionProvider {
       dataSource: { mode: 'platform', querySchema: { supportsSelection: true, supportsParameters: true, supportsPagination: true, defaultPageSize: 50 }, cache: { enabled: false } },
       fileAccess: { purposes: ['download'] },
       clientCommands: [{ key: 'workbench.resource.open', label: text('Open authorized resource', '打开授权资源') }, { key: 'artifact.use-grants.manage', label: text('Manage group authorization', '管理群聊授权') }, { key: 'workbench.content.close' }, { key: 'workbench.content.status' }, { key: 'workbench.content.resolve' }, { key: ASSISTANT_CONTEXT_SET_COMMAND, label: text('Select dashboard for Assistant', '设置助理当前看板') },
+        { key: 'artifact.token-shares.manage', label: text('Manage token sharing', '管理 Token 分享') },
         { key: ASSISTANT_CHAT_SEND_MESSAGE_COMMAND, label: text('Create with Assistant', '交给助理制作') },
         { key: ARTIFACT_PRESENTATION_OPEN_COMMAND, label: text('Open shared page', '打开独立页面') },
         { key: WORKBENCH_NAVIGATION_OPEN_COMMAND, label: text('Open dashboard', '打开看板') }],
@@ -54,6 +55,7 @@ export class DashboardViewProvider implements IXpertViewExtensionProvider {
           { key: 'available-dashboards', label: text('Find available dashboards', '查找可用看板') },
           { key: 'projects', label: text('Select project', '选择项目') },
           { key: 'share-status', label: text('Sharing status', '分享状态') },
+          { key: 'share-recipients', label: text('Choose share recipients', '选择分享接收人') },
           { key: 'share', label: text('Team sharing', '团队分享') },
           { key: 'revoke-share', label: text('Revoke sharing', '撤销分享') }
         ].map(({ key, label }) => ({ key, label, actionType: 'invoke' as const, placement: 'toolbar' as const, inputSchema: { type: 'object' as const, properties: {}, additionalProperties: true } })),
@@ -120,6 +122,7 @@ export class DashboardViewProvider implements IXpertViewExtensionProvider {
       return { success: true, data: await this.service.availableResources(target, input), refresh: false }
     }
     if (action === 'projects') return { success: true, data: await this.projects.list(context, projectSearchSchema.parse(request.input)), refresh: false }
+    if (action === 'share-recipients') return { success: true, data: await this.sharing.recipients(context, shareRecipientsInput.parse(request.input)), refresh: false }
     if (action === 'share') return { success: true, data: await this.sharing.share(context, shareInput.parse(request.input)), refresh: false }
     if (action === 'share-status' || action === 'revoke-share') {
       const input = z.object({ artifactId: z.string().uuid(), versionId: z.string().uuid().optional() }).strict().parse(request.input)

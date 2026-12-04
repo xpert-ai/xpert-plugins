@@ -11,6 +11,7 @@ packages:
   - middlewares/*
   - connectors/*
   - skills/*
+  - pipelines/*
 
 overrides:
   '@xpert-ai/plugin-sdk@3.12.1>@xpert-ai/contracts': 3.12.1

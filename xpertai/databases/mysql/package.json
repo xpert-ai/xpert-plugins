@@ -1,6 +1,12 @@
 {
   "name": "@xpert-ai/plugin-mysql",
   "version": "0.2.0",
+  "xpert": {
+    "plugin": {
+      "level": "system",
+      "artifactNamespace": "mysql"
+    }
+  },
   "license": "AGPL-3.0",
   "repository": {
     "type": "git",
