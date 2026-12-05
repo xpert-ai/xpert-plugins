@@ -320,7 +320,7 @@ Provider documentation added for this package: [Figma MCP](https://developers.fi
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live monday.com consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS monday: distributed ZIP, production parser, digest, Skills and MCP binding`.
 See [monday.com usability test](monday/README.md).
 
@@ -329,7 +329,7 @@ Provider documentation added for this package: [monday.com Platform MCP](https:/
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live Stripe consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS stripe: distributed ZIP, production parser, digest, Skills and MCP binding`.
 See [Stripe usability test](stripe/README.md).
 
@@ -338,7 +338,7 @@ Provider documentation added for this package: [Stripe MCP](https://docs.stripe.
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live ClickUp consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS clickup: distributed ZIP, production parser, digest, Skills and MCP binding`.
 See [ClickUp usability test](clickup/README.md).
 
@@ -347,7 +347,7 @@ Provider documentation added for this package: [ClickUp MCP](https://developer.c
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live Canva consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS canva: distributed ZIP, production parser, digest, Skills and MCP binding`.
 `canva-cn` is unchanged and still uses its existing Connector with provider `canva`. See [Canva usability test](canva/README.md).
 
@@ -356,7 +356,7 @@ Provider documentation added for this package: [Canva MCP](https://www.canva.dev
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live Asana consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS asana: distributed ZIP, production parser, digest, Skills and MCP binding`.
 See [Asana usability test](asana/README.md).
 
@@ -365,7 +365,7 @@ Provider documentation added for this package: [Asana MCP](https://developers.as
 Checked on 2026-10-10. `corepack pnpm test`
 covers the manifest, Connector declaration, and ZIP allowlist. Live Atlassian consent
 was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"`
-passed with the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts`
+passed with the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts`
 (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS atlassian: distributed ZIP, production parser, digest, Skills and MCP binding`.
 Protected-resource metadata for `https://mcp.atlassian.com/v2/mcp` was published. Minimum OAuth scope is that document's full `scopes_supported` list.
 See [Atlassian usability test](atlassian/README.md).

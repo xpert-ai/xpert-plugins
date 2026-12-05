@@ -26,13 +26,13 @@ const { createJiti } = require("jiti");
 const jiti = createJiti(import.meta.url, { fsCache: false, alias: { '@xpert-ai/contracts': join(platform, 'packages/contracts/src/index.ts') } });
 const hostSource = join(platform, "packages/server-ai/src/agent-plugin");
 const { parseAgentPlugin } = await jiti.import(
-  join(hostSource, "agent-plugin-parser.ts"),
+  join(hostSource, "packages", "agent-plugin-parser.ts"),
 );
 const { extractPortableZip, portablePackageDigest } = await jiti.import(
-  join(hostSource, "agent-plugin-source.ts"),
+  join(hostSource, "packages", "agent-plugin-source.ts"),
 );
 const { portableMcpSchema, connectorMcpAuth } = await jiti.import(
-  join(hostSource, "agent-plugin-mcp.ts"),
+  join(hostSource, "connectors", "agent-plugin-mcp.ts"),
 );
 const output = await mkdtemp(join(tmpdir(), "agent-plugin-lifecycle-"));
 try {
