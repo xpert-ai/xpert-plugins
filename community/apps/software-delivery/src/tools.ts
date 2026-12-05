@@ -12,7 +12,7 @@ import { agent, roles, assessment, sha, type Role } from './domain.js'
 import { emitResourceCard } from '@xpert-ai/plugin-sdk'
 import { hintsSchema, type Hints, publicGrant } from './destinations.js'
 import { Runtime } from './runtime.js'
-import { reviewChecklist, type ReviewChecklist } from './review-report.js'
+import { reviewSubmission, ReviewValidationError, type ReviewSubmission } from './review-report.js'
 import { toolContext, uuid } from './store.js'
 import { DeliveryEntryCards } from './entry-card.js'
 import { localizedText, type MessageKey } from './i18n.js'
@@ -100,11 +100,13 @@ export class Tools {
     name: 'delivery_start',
     ...toolTitle('tools.startDelivery'),
     description:
-      'Start a manually requested delivery in the current project. Use once for the user request.',
+      'Start or continue a manually requested delivery in the current project using one stable business requestId (UUID). Choose it once for a new user requirement and retain it across calls and chat executions. Never choose a new ID to retry or recover the same requirement. For an existing request, reuse the requestId from its receipt and omit requirement to load the saved text. An existing pipeline is returned unchanged. A failed receipt preserves its cause, phase and identity; resolve the cause before calling again. If the prior result is unknown, inspect the existing pipeline before continuing. Starting again does not retry failed pipeline nodes.',
     middleware: agent('coordinator'),
     inputSchema: z
       .object({
-        requirement: z.string().trim().min(3).max(12000),
+        requestId: uuid.describe('Stable business request UUID. Reuse the same ID for all calls concerning this requirement, independently of Agent executions.'),
+        requirement: z.string().trim().min(3).max(12000).optional()
+          .describe('Required for a new request. Omit when continuing an existing request; its saved content remains authoritative.'),
         hints: hintsSchema
           .optional()
           .describe(
@@ -113,10 +115,10 @@ export class Tools {
       })
       .strict(),
   })
-  async start(i: { requirement: string; hints?: Hints }, c: Tool) {
+  async start(i: { requestId: string; requirement?: string; hints?: Hints }, c: Tool) {
     const ctx = toolContext(c),
       coordinator = uuid.parse(c.xpertId)
-    const key = uuid.parse(c.executionId),
+    const key = uuid.parse(i.requestId),
       store = this.runtime.store
     const result = await store.start(
       ctx,
@@ -125,9 +127,12 @@ export class Tools {
       i.requirement,
       i.hints,
     )
-    if ('instanceId' in result && result.instanceId) return {
-      ...result,
-      entryCardSent: await this.entryCards.emitStarted(ctx.projectId, result, i.requirement),
+    if ('instanceId' in result && result.instanceId) {
+      const row = await store.get(ctx, result.caseId)
+      return {
+        ...result,
+        entryCardSent: await this.entryCards.emitStarted(ctx.projectId, result, row.brief),
+      }
     }
     if (!('draft' in result) || !result.draft) return result
     const draft = result.draft
@@ -154,7 +159,8 @@ export class Tools {
     })
     return {
       status: 'awaiting_binding',
-      requestId: draft.id,
+      requestId: result.requestId,
+      confirmationId: draft.id,
       proposed: choice ? publicGrant(choice) : null,
       summary,
       message:
@@ -233,11 +239,16 @@ export class Tools {
       .object({
         verdict: z.enum(['pass', 'revise']),
         summary: z.string().trim().min(1).max(3200),
-        checklist: reviewChecklist,
+        checklist: reviewSubmission,
       })
       .strict(),
   })
-  review(i: { verdict: 'pass' | 'revise'; summary: string; checklist: ReviewChecklist }, c: Tool) {
-    return this.runtime.verdict(c, i.verdict, i.summary, i.checklist)
+  async review(i: { verdict: 'pass' | 'revise'; summary: string; checklist: ReviewSubmission }, c: Tool) {
+    try {
+      return await this.runtime.verdict(c, i.verdict, i.summary, i.checklist)
+    } catch (error) {
+      if (error instanceof ReviewValidationError) return error.toResult()
+      throw error
+    }
   }
 }

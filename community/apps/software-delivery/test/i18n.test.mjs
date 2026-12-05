@@ -27,7 +27,7 @@ test('packaged catalogs have matching keys and interpolation parameters, with En
   assert.equal(nodeTitle('external-node', '用户原文', 'zh-Hans'), '用户原文')
 })
 
-test('actual middleware adapter exposes localized display names for all eight stable tools', async () => {
+test('actual middleware adapter exposes localized display names for all delivery tools', async () => {
   const instance = new Tools(undefined, undefined)
   const descriptor = describeXpertToolProvider(instance)
   const expected = {

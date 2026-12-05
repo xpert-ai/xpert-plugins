@@ -32,6 +32,7 @@ import {
 } from './domain.js'
 import { Destinations, type Hints } from './destinations.js'
 import { configuration } from './pipeline.js'
+import { startFailure } from './start-failure.js'
 export const uuid = z.string().uuid()
 export const bindings = (v: unknown) =>
   z
@@ -86,7 +87,7 @@ export class Store {
     c: C,
     coordinator: string,
     requestKey: string,
-    brief: string,
+    brief?: string,
     hints: Hints = {},
   ) {
     const request = { ...c, includeApplicationBindings: true }
@@ -108,13 +109,22 @@ export class Store {
       ![developer, reviewer].every((id) => access.assistantIds?.includes(id))
     )
       throw conflict('independent_project_roles_required')
+    requestKey = uuid.parse(requestKey)
+    const saved = await this.cases.findOneBy({ ...scope(c), requestKey })
+    if (saved && (saved.requester !== c.actor.userId || saved.coordinator !== coordinator))
+      throw new ForbiddenException()
     const pending = await this.destinations.pending(c, requestKey)
+    // Business identity survives Agent executions. Omitted content means continue the saved request.
+    brief ??= saved?.brief ?? pending?.brief
+    if (brief === undefined)
+      throw conflict('No saved delivery matches this requestId. A new request requires its original requirement text.')
+    if (saved && saved.brief !== brief) throw conflict('request_key_conflict')
     if (
       pending &&
       (pending.brief !== brief || pending.coordinator !== coordinator)
     )
       throw conflict('request_key_conflict')
-    if (pending?.state === 'rejected') return { cancelled: true as const }
+    if (pending?.state === 'rejected') return { requestId: requestKey, cancelled: true as const }
     const target = await this.destinations.target(c)
     if (
       !pending &&
@@ -136,7 +146,7 @@ export class Store {
           brief,
           hints,
         ))
-      return { waitingForBinding: true as const, draft }
+      return { requestId: requestKey, waitingForBinding: true as const, draft }
     }
     if (pending?.state === 'confirmed') {
       await this.destinations.assertConfirmed(c, pending)
@@ -161,28 +171,36 @@ export class Store {
     if (
       row.brief !== brief ||
       row.requester !== c.actor.userId ||
+      row.coordinator !== coordinator ||
       row.developer !== developer ||
       row.reviewer !== reviewer ||
       digest(row.target) !== digest(target)
     )
       throw conflict('request_key_conflict')
-    if (row.instance) return { instanceId: row.instance, caseId: row.id }
+    if (row.instance) return { requestId: requestKey, instanceId: row.instance, caseId: row.id }
     const api = this.caps.require(ProjectPipelineCommandsRuntimeCapability)
-    const binding = await api.configure(c, {
-      configuration: configuration(developer, reviewer, c.actor.userId),
-      requestId: row.id,
-    })
-    const result = await api.start(c, {
-      bindingId: binding.bindingId,
-      objectKey: row.id,
-      triggerKey: row.id,
-      title: brief.slice(0, 120),
-    })
-    await this.cases.update(
-      { ...scope(c), id: row.id, instance: IsNull() },
-      { instance: result.instanceId },
-    )
-    return { caseId: row.id, instanceId: result.instanceId }
+    let phase: 'configuration' | 'start' | 'link' = 'configuration'
+    try {
+      const binding = await api.configure(c, {
+        configuration: configuration(developer, reviewer, c.actor.userId),
+        requestId: row.id,
+      })
+      phase = 'start'
+      const result = await api.start(c, {
+        bindingId: binding.bindingId,
+        objectKey: row.id,
+        triggerKey: row.id,
+        title: brief.slice(0, 120),
+      })
+      phase = 'link'
+      await this.cases.update(
+        { ...scope(c), id: row.id, instance: IsNull() },
+        { instance: result.instanceId },
+      )
+      return { requestId: requestKey, caseId: row.id, instanceId: result.instanceId }
+    } catch (error) {
+      return startFailure(error, requestKey, row.id, phase)
+    }
   }
   async get(c: C, id: string) {
     await this.readable(c)

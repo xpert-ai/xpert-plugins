@@ -24,6 +24,8 @@ const stage = (s: Step) =>
     ? 'implementation'
     : s
 const subjects = { subject: { from: 'subject' } }
+// Persisted definitions are immutable, including their display labels.
+export const definitionVersion = '2.0.1'
 const input = (key: string) => ({
   from: 'node_output',
   nodeKey: key,
@@ -55,7 +57,7 @@ export function configuration(
     schemaVersion: 1,
     template: {
       key: ns + '.delivery',
-      version: '2.0.0',
+      version: definitionVersion,
       title: 'Software delivery · PR, CI and running version',
       executionAuthority: 'platform',
       projectTypes: [type],
@@ -202,7 +204,7 @@ export function configuration(
       },
     },
     binding: {
-      templateRef: ns + '.delivery@2.0.0',
+      templateRef: ns + '.delivery@' + definitionVersion,
       executorBindings: {
         developer: {
           kind: 'assistant',

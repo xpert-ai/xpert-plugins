@@ -63,17 +63,19 @@ export class DeliveryEntryCards implements IResourceCardProvider {
     }
     await this.store.readable(ctx)
     const owner = { ...scope(ctx), requester: c.userId }
-    return Promise.all(requests.map(async ({ key, card, executionId }): Promise<ResourceCardResolution> => {
+    return Promise.all(requests.map(async ({ key, card }): Promise<ResourceCardResolution> => {
       c.signal.throwIfAborted()
       const missing: ResourceCardResolution = { key, status: 'unavailable', reason: 'not_found' }
-      if (card.resource.namespace !== ns || !uuid.safeParse(card.resource.id).success || !executionId)
+      if (card.resource.namespace !== ns || !uuid.safeParse(card.resource.id).success)
         return missing
       let requirement
       if (card.resource.type === 'pipeline-run') {
-        requirement = await this.store.cases.findOneBy({ ...owner, id: card.resource.id, requestKey: executionId })
+        // The host supplies a persisted card; access is scoped to its project and requester.
+        // A recovery execution may legitimately display the same business request again.
+        requirement = await this.store.cases.findOneBy({ ...owner, id: card.resource.id })
       } else if (card.resource.type === 'binding-request') {
         const pending = await this.store.db.getRepository(BindingRequest).findOneBy({
-          ...owner, id: card.resource.id, requestKey: executionId,
+          ...owner, id: card.resource.id,
         })
         if (!pending || pending.state === 'rejected') return missing
         // Refresh the original card without creating messages, executions or additional instances.
