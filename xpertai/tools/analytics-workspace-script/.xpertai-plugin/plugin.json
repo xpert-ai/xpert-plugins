@@ -1,8 +1,0 @@
-{
-  "name": "@xpert-ai/plugin-analytics-workspace-script",
-  "version": "0.2.0",
-  "level": "system",
-  "artifactNamespace": "workspace_script",
-  "sandboxActions": "./dist/sandbox-actions/action.json",
-  "skills": "./skills"
-}
