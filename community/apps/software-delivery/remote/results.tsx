@@ -13,7 +13,7 @@ import en from './locales/en.json'
 import zh from './locales/zh-Hans.json'
 import './results.css'
 
-const i18n = createRemoteI18n({ en, 'zh-Hans': zh }, 'zh-Hans'), t = i18n.t
+const i18n = createRemoteI18n({ en, 'zh-Hans': zh }, 'en'), t = i18n.t
 const rowSchema = z.object({
   caseKey: z.string().uuid(), title: z.string(), stage: z.string(), candidate: z.string(),
   summary: z.string(), pluginVersion: z.string(), id: z.string().uuid().optional(),
@@ -31,7 +31,7 @@ function App() {
     [error, setError] = useState(false), [expanded, setExpanded] = useState<Set<string>>(new Set()),
     [returnRow, setReturnRow] = useState<Row>(), [reason, setReason] = useState(''),
     [saving, setSaving] = useState(false), [saveError, setSaveError] = useState(false)
-  const sequence = useRef(0), initialized = useRef(false)
+  const sequence = useRef(0), initialized = useRef(false), locale = useRef<string>()
   async function load() {
     const version = ++sequence.current
     setLoading(true)
@@ -46,6 +46,8 @@ function App() {
     }
   }
   useEffect(() => connect((init, changed) => {
+    const languageChanged = locale.current !== init.locale
+    locale.current = init.locale
     i18n.setLocale(init.locale)
     document.documentElement.classList.toggle('dark', init.theme?.mode === 'dark')
     for (const [key, value] of Object.entries(init.theme?.tokens ?? {}))
@@ -57,6 +59,9 @@ function App() {
       setExpanded(new Set())
       setReturnRow(undefined)
       setData(undefined)
+      void load()
+    } else if (languageChanged) {
+      // Refresh server-localized labels without resetting expanded rows or the return draft.
       void load()
     }
   }, () => { void load() }), [])

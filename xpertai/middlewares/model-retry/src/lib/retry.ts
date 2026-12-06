@@ -15,6 +15,7 @@ export const retryBaseSchema = z
     retryableMessageIncludes: z.array(z.string().trim().min(1)).optional(),
     retryInvalidToolCalls: z.boolean().default(true),
     maxOutputRepairRetries: z.number().int().min(0).max(2).default(1),
+    emitEvents: z.boolean().default(true),
     onFailure: z.enum(['continue', 'error']).default('continue'),
   })
   .superRefine((data, ctx) => {
@@ -47,6 +48,7 @@ export interface NormalizedRetryConfig {
   retryableMessageIncludes: string[]
   retryInvalidToolCalls: boolean
   maxOutputRepairRetries: number
+  emitEvents: boolean
   onFailure: RetryOnFailureMode
 }
 
@@ -75,6 +77,7 @@ export function normalizeRetryConfig(input: RetryBaseConfigInput): NormalizedRet
     retryableMessageIncludes: normalizeStringList(input.retryableMessageIncludes, true),
     retryInvalidToolCalls: input.retryInvalidToolCalls ?? true,
     maxOutputRepairRetries: input.maxOutputRepairRetries ?? 1,
+    emitEvents: input.emitEvents ?? true,
     onFailure: input.onFailure ?? 'continue',
   }
 }

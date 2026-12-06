@@ -198,7 +198,7 @@ test('a technical reviewer retry reuses the opinion on the same PR snapshot', as
       recovered++
     },
   })
-  assert.match((await run.prepare(ctx, 'review')).prompt, /恢复/)
+  assert.match((await run.prepare(ctx, 'review')).prompt, /has been recovered/)
   assert.equal(recovered, 1)
 })
 
@@ -245,16 +245,17 @@ test('repair instructions pin the rejected PR, its branch and the reviewer feedb
     'Require at least one reviewer',
   ])
     assert.ok(prompt.includes(value))
-  assert.ok(!prompt.includes('首次开发。'))
+  assert.ok(!prompt.includes('For initial development,'))
 })
 
-test('manual intake only exposes delivery_start, even when the suite installs worker collaborators', async () => {
+test('manual intake exposes only the unified start tool, even when the suite installs worker collaborators', async () => {
   const { Tools } = await import('../dist/tools.js')
   const tools = new Tools({})
   const extensions = tools.getMiddlewareExtensions('delivery_coordinator')
   const request = {
     tools: [
       { name: 'delivery_start' },
+      { name: 'delivery_resume_start' },
       { name: 'reviewer-slug' },
       { name: 'developer-slug' },
     ],

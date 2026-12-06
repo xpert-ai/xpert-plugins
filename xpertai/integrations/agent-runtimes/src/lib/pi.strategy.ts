@@ -73,7 +73,7 @@ export class PiRuntimeStrategy implements IAgentRuntimeStrategy {
       await run.process.request({ type: 'prompt', message: agentPrompt(request.input) })
       return run.observation
     } catch (error) {
-      await this.processes.failedLaunch(run)
+      await this.processes.failedLaunch(run, error)
       throw error
     }
   }

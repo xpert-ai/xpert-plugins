@@ -13,6 +13,7 @@ import type {
 } from '@xpert-ai/plugin-sdk'
 import type { AgentOutputDelivery } from '@xpert-ai/plugin-sdk'
 import { runtimeCompletion } from './runtime-completion.js'
+import { publicDiagnostic } from './computer-completion.js'
 import type { RuntimeProfiles, RuntimeProfile } from './managed-profiles.js'
 import type { AgentRuntimeDeployment } from '@xpert-ai/plugin-sdk'
 export type ProcessProfile = RuntimeProfile & Exclude<AgentRuntimeDeployment, { type: 'service' }>
@@ -84,9 +85,12 @@ export class ProcessRuntime implements OnModuleDestroy {
         (message) => onMessage(run, message),
         (proof) => {
           run.exited = true
-          const final = run.resultObservation ?? {
-            status: run.cancellationRequested ? ('cancelled' as const) : ('unknown' as const)
-          }
+          const final: AgentRuntimeObservation =
+            proof?.state === 'not_started'
+              ? { status: 'failed', error: 'The process supervisor confirmed that no agent process was started.' }
+              : run.resultObservation ?? {
+                  status: run.cancellationRequested ? 'cancelled' : 'unknown'
+                }
           this.publish(run, {
             ...final,
             ...(proof && terminal(final) && run.observation.handle
@@ -96,7 +100,9 @@ export class ProcessRuntime implements OnModuleDestroy {
           })
           clearTimeout(run.timer)
           void run.writes.finally(() => {
-            if (run.persisted) this.runs.delete(context.invocationId)
+            // Retain unresolved observations until they can be reconciled. Losing the process
+            // alone must not erase its diagnostic or imply that its descendants have stopped.
+            if (run.persisted && terminal(run.observation)) this.runs.delete(context.invocationId)
           })
         }
       )
@@ -112,8 +118,9 @@ export class ProcessRuntime implements OnModuleDestroy {
     return run
   }
 
-  async failedLaunch(run: ProcessRun) {
-    this.publish(run, { status: 'unknown', error: 'Agent launch outcome is uncertain; do not replay' })
+  async failedLaunch(run: ProcessRun, cause: unknown) {
+    const diagnostic = cause instanceof Error ? publicDiagnostic(cause.message) : 'Unknown launch error'
+    this.publish(run, { status: 'unknown', error: `Agent launch outcome is uncertain; do not replay. ${diagnostic}` })
     run.process.stop()
     await run.writes
   }
@@ -160,7 +167,7 @@ export class ProcessRuntime implements OnModuleDestroy {
     const run = this.find(handle, context, profiles)
     if (run?.exited) {
       await context.checkpoint(run.observation)
-      this.runs.delete(context.invocationId)
+      if (terminal(run.observation)) this.runs.delete(context.invocationId)
     }
     return run
       ? run.observation

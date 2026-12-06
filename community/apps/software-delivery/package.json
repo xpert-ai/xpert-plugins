@@ -1,6 +1,6 @@
 {
   "name": "@community/apps-software-delivery",
-  "version": "0.6.6",
+  "version": "0.6.12",
   "private": true,
   "type": "module",
   "description": "Manual software delivery on Xpert-Pro Computer with independent PR review, CI and runtime verification.",
