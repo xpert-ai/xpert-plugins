@@ -133,10 +133,10 @@ published `@xpert-ai/artifact-tool` package, Univer OSS, Excelize WASM and Calc.
 
 ## Plugin display icons
 
-New packages use the short `extensions.xpertai` namespace. Upgrade the Xpert / PRO
-host together with these packages; older hosts only read the previous namespace.
-Updated hosts still accept `extensions["cn.xpertai"]` for existing packages, but
-prefer `xpertai` when both are present, without merging their contents.
+Packages use `extensions.xpertai`; the host reads only this namespace for Xpert
+capabilities. Upgrade the Xpert / PRO host and import the updated packages together.
+Previously imported package versions are immutable; changing source files does not
+rewrite an installed version or its running Project inputs.
 
 Configure portable plugin icons in `plugin.json` at
 `extensions["xpertai"].interface.icon`. This field is an image URL string, not
