@@ -188,7 +188,7 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
   const subject = await service.subject({ projectId, actor }, root.id)
   const work = { instanceId: randomUUID(), runId: randomUUID(), roundId: randomUUID(), nodeInstanceId: randomUUID(), operationId: randomUUID(),
     inputDigest: digest([subject]), generation: 1 }
-  const context: ProjectPipelineOperationContext = { projectId, actor, work, idempotencyKey: work.operationId, subjects: [subject], inputs: {}, parameters }
+  const context: ProjectPipelineOperationContext = { context: root.id, projectId, actor, work, idempotencyKey: work.operationId, subjects: [subject], inputs: {}, parameters }
   const step = (input = context.inputs): ProjectPipelineOperationContext => {
     const operationId = randomUUID()
     return { ...context, idempotencyKey: operationId, work: { ...work, operationId, nodeInstanceId: randomUUID() }, inputs: input }
