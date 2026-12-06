@@ -1,3 +1,4 @@
+import { z } from 'zod/v3'
 import { Injectable, Inject } from '@nestjs/common'
 import {
   ProjectPipelineRuntimeAdapterProvider as Adapter,
@@ -5,7 +6,7 @@ import {
   type ProjectPipelineOperationContext,
   type ProjectPipelineAssistantContext,
 } from '@xpert-ai/plugin-sdk'
-import type { ProjectPipelineEvidenceRef, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
+import type { ProjectPipelineEvidenceRef, ProjectPipelineJsonValue, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
 import { flow, type RouterKey, type StepKey } from './process.js'
 import { nodeWorkbenches } from './node-workbench.js'
 import { MotorRuntime, receiptSchema } from './runtime.js'
@@ -17,8 +18,8 @@ export class Subject {
   readonly nodeWorkbenches = nodeWorkbenches
   readonly ref = subject
   constructor(readonly api: MotorRuntime) {}
-  async resolve(c: ProjectPipelineContext, id: string) {
-    return this.api.version(await this.api.root(c, id))
+  async resolve(c: ProjectPipelineContext, id: ProjectPipelineJsonValue) {
+    return this.api.version(await this.api.root(c, z.string().min(1).parse(id)))
   }
   async checkCurrent(c: ProjectPipelineContext, v: ProjectPipelineSubjectVersion) {
     return this.api.matches(await this.api.root(c, v.objectKey), v)
