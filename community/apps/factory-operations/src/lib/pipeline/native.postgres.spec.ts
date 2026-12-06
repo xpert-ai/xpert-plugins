@@ -50,7 +50,7 @@ describe.skipIf(!envFile)('native recovery acceptance (PostgreSQL)', () => {
       status: snapshot.status, revision: 1, snapshot, createdById: scope.userId!, coordinatorXpertId: scope.assistantId,
       workspaceProjectId: randomUUID(), workspaceProjectSyncStatus: 'ready', workspaceProjectSyncedAt: new Date(), currentStage: snapshot.currentStage, deviceId: 'M-07',
       assignedAssistantIds: [scope.assistantId!], roleAssistants: Object.fromEntries(FACTORY_ROLE_ASSISTANTS.map(r => [r.roleKey, scope.assistantId!])) })
-    context = { actor: { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: scope.userId! }, projectId: entity.workspaceProjectId,
+    context = { context: id, actor: { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: scope.userId! }, projectId: entity.workspaceProjectId,
       subjects: [await pipeline.subject({ actor: { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: scope.userId! }, projectId: entity.workspaceProjectId }, id)],
       work: { instanceId: randomUUID(), runId: randomUUID(), roundId: randomUUID(), nodeInstanceId: randomUUID(), operationId: randomUUID(), inputDigest: 'a'.repeat(64), generation: 1 },
       idempotencyKey: randomUUID(), inputs: {}, parameters: {}, executor: { xpertId: scope.assistantId!, workspaceId: randomUUID(), publishedVersion: '1', executionId: randomUUID(), conversationId: randomUUID() } }
