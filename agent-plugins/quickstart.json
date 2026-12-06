@@ -2,6 +2,10 @@
   "version": 1,
   "plugins": [
     {
+      "id": "release-video",
+      "oauthServers": []
+    },
+    {
       "id": "bosi-business-review",
       "path": "assistants/bosi-business-review",
       "oauthServers": []

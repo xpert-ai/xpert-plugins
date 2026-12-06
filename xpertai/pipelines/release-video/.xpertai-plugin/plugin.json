@@ -1,8 +1,0 @@
-{
-  "name": "@xpert-ai/pipeline-release-video",
-  "version": "0.0.16",
-  "artifactNamespace": "release_video",
-  "skills": [
-    "./skills/release-video"
-  ]
-}

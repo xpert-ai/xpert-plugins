@@ -375,3 +375,7 @@ Provider documentation added for this package: [Atlassian remote MCP](https://su
 The workspace-only authorization policy supersedes the historical personal-account
 verification above. The local Connector harness now checks shared connections; it
 does not migrate personal tokens or authorize third-party accounts.
+
+## Project 应用
+
+[release-video](release-video/README.md) 使用 `xpertai` v3 文件声明提供 App 初始化、Assistant、Project type 和 Pipeline，以普通项目文件沟通需求与交付，流程为“调研与方案 → 人工审批 → 制作交付”。需使用支持这些声明及人工审批的宿主；包内不提供 Native Module。

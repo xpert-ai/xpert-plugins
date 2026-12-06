@@ -1,0 +1,101 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "release-video",
+  "version": "2.4.0",
+  "description": "Research, script, produce and independently review a promotional video using Project files and cloud Codex.",
+  "extensions": {
+    "xpertai": {
+      "version": 3,
+      "role": "assistant",
+      "interface": {
+        "displayName": {
+          "en_US": "Release video",
+          "zh_Hans": "仓库更新宣传视频"
+        },
+        "description": {
+          "en_US": "A file-only Project application with cloud Codex and Remotion.",
+          "zh_Hans": "通过文件需求、云电脑 Codex 与 Remotion 制作并验收视频。"
+        },
+        "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjNzI1NkY1Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzQ0MzFCOCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIzMiIgZmlsbD0idXJsKCNiZykiLz4KICA8cmVjdCB4PSIyMyIgeT0iMjgiIHdpZHRoPSI4MiIgaGVpZ2h0PSI2NSIgcng9IjEzIiBmaWxsPSIjRkZGIiBvcGFjaXR5PSIuMjQiIHRyYW5zZm9ybT0icm90YXRlKC0xMCA2NCA2MCkiLz4KICA8cmVjdCB4PSIyMyIgeT0iMzUiIHdpZHRoPSI4MiIgaGVpZ2h0PSI2NSIgcng9IjEzIiBmaWxsPSIjRkZGIi8+CiAgPHBhdGggZD0iTTU2IDUyYTMgMyAwIDAgMSA0LTJsMjMgMTVhMyAzIDAgMCAxIDAgNUw2MCA4NGEzIDMgMCAwIDEtNC0yWiIgZmlsbD0iIzVDNDJEOCIvPgogIDxjaXJjbGUgY3g9IjEwMSIgY3k9IjI4IiByPSIxMyIgZmlsbD0iI0Q4RkE4OCIvPgogIDxwYXRoIGQ9Ik0xMDEgMjF2MTRtLTctN2gxNCIgc3Ryb2tlPSIjMzUyNDZGIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K"
+      },
+      "templates": [
+        {
+          "key": "release-video-assistant",
+          "path": "templates/release-video-assistant.json",
+          "category": "developer-tools"
+        }
+      ],
+      "projectApps": [
+        {
+          "key": "production",
+          "path": "xpertai/project.json"
+        }
+      ],
+      "appConfig": {
+        "scope": [
+          "personal",
+          "organization"
+        ],
+        "assistantTemplateKey": "release-video-assistant",
+        "workspace": {
+          "mode": "dedicated",
+          "name": {
+            "en_US": "Release video studio",
+            "zh_Hans": "宣传视频工作室"
+          }
+        },
+        "modelRequirements": {
+          "primary": true
+        },
+        "presentation": {
+          "screenshots": [
+            "assets/cover.svg"
+          ],
+          "tagline": {
+            "en_US": "Turn a topic and Project files into a finished video",
+            "zh_Hans": "从主题与项目文件到可交付的视频"
+          },
+          "longDescription": {
+            "en_US": "Collect requirements in a document, research sources, create a storyboard, then produce and review video with cloud Codex and Remotion.",
+            "zh_Hans": "用文档整理需求，经资料调研、文案分镜、云电脑 Codex 制作和评审，交付可打开、下载的视频。"
+          },
+          "developer": "XpertAI",
+          "features": [
+            {
+              "key": "requirements",
+              "title": {
+                "en_US": "File-based requirements",
+                "zh_Hans": "文件化需求"
+              }
+            },
+            {
+              "key": "pipeline",
+              "title": {
+                "en_US": "Research to delivery Pipeline",
+                "zh_Hans": "调研到交付流水线"
+              }
+            },
+            {
+              "key": "cloud-production",
+              "title": {
+                "en_US": "Cloud Codex and Remotion",
+                "zh_Hans": "云电脑 Codex 与 Remotion 制作"
+              }
+            }
+          ],
+          "initializationSummary": {
+            "en_US": "Create a private workspace and publish the video Assistant with its packaged Skill.",
+            "zh_Hans": "创建私有工作空间，并安装发布包含配套 Skill 的视频助手。"
+          },
+          "dataScope": {
+            "en_US": "Project files and authorized sources. Cloud Codex uses its own native account authentication.",
+            "zh_Hans": "使用项目文件与已授权资料；云电脑 Codex 使用自身原生账号认证。"
+          }
+        },
+        "entry": {
+          "type": "assistant-chat"
+        }
+      }
+    }
+  }
+}

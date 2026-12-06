@@ -1,0 +1,11 @@
+# Research and production plan
+
+Read the current Project file identified by requirementsFile in the task business context and its referenced materials. Research the requested subject using references/research.md, then use references/storyboard.md and references/motion-design.md to prepare a concrete proposal. Resolve repository revisions only when relevant; official documentation alone is valid evidence for a concept introduction. Reuse existing research and proposal files when this is a revision, and explain what changed.
+
+Write proposal.md, research.md, sources.md and storyboard.md at the supplied Project-relative paths. The proposal states the audience, main message, duration, aspect ratio, visual approach, narration/music direction and any unresolved decisions. Include enough timed narration and scene descriptions in the storyboard for the owner to approve what will be made. Keep evidence and references in ordinary readable files; no fixed business schema is required.
+
+This execution ends with a reviewable plan. Do not produce the final video, generate paid narration/music, install a rendering toolchain or dispatch production. Defer technical implementation to the production executor. Flag concrete feasibility questions without turning them into speculative blockers. Check the proposal against the brief and sources yourself; no independent CLI review of these intermediate documents is required.
+
+Export the four files through normal task delivery, each at most 10 MiB. Return a concise result with paths and unresolved choices. The Assistant verifies the exports, makes the formal acceptance decision for the planning task, and presents proposal/storyboard resource cards. That decision completes planning; it does not approve production. The Pipeline now waits for the project owner's human approval. End the turn and release the execution instead of waiting or polling. The Assistant must not bypass this gate with a manual production task.
+
+Approval starts production. Rework or cancellation ends the current run with that outcome and preserves its files and decision. After the user provides changes, the Assistant updates the ordinary brief and intentionally starts a new run with a fresh requestId; reuse the previous plan and sources where valid. There is no need to freeze documents or reconstruct their history to revise a proposal.

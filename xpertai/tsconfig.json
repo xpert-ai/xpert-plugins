@@ -368,9 +368,6 @@
     },
     {
       "path": "./apps/pdf-viewer"
-    },
-    {
-      "path": "./pipelines/release-video"
     }
   ]
 }
