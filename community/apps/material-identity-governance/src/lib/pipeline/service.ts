@@ -56,7 +56,7 @@ export class MaterialPipelineService {
     for (const [, role] of steps) if (!e.roleAssistants[role] || !e.assignedAssistantIds.includes(e.roleAssistants[role]!)) throw new ConflictException('role_not_in_project')
     const configured = e.pipelineBindingId ?? (await commands.configure(c, { requestId: e.id, configuration: materialConfiguration(e.roleAssistants) })).bindingId
     await this.cases.db.getRepository(MaterialCaseEntity).update({ ...scoped(s), id: e.id }, { pipelineBindingId: configured })
-    const started = await commands.start(c, { bindingId: configured, objectKey: e.id, triggerKey: e.id, title: `${e.caseKey} · ${e.title}` })
+    const started = await commands.start(c, { bindingId: configured, context: e.id, triggerKey: e.id, title: `${e.caseKey} · ${e.title}` })
     await this.cases.db.getRepository(MaterialCaseEntity).update({ ...scoped(s), id: e.id }, { pipelineInstanceId: started.instanceId })
     return { success: true, code: 'pipeline_started', caseId: e.id, revision: e.revision, projectId: e.projectId, pipelineInstanceId: started.instanceId }
   }
