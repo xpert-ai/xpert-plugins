@@ -51,6 +51,22 @@ describe('TongyiProviderStrategy.validateProviderCredentials', () => {
     expect(validateCredentials).toHaveBeenCalledWith(TongyiPlanCredentialValidationModel, tokenPlanCredentials)
   })
 
+  it('validates Token Plan keys with qwen3.7-plus even when api_host matches the Bailian maas host pattern', async () => {
+    const strategy = new TongyiProviderStrategy()
+    const validateCredentials = jest.fn().mockResolvedValue(undefined)
+    const tokenPlanWithHost: TongyiCredentials = {
+      dashscope_api_key: 'sk-sp-test-key',
+      credential_mode: 'token_plan',
+      api_host: 'token-plan.cn-beijing.maas.aliyuncs.com'
+    }
+    jest.spyOn(strategy, 'getModelManager').mockReturnValue({ validateCredentials } as never)
+
+    expect(strategy.getBaseUrl(tokenPlanWithHost)).toBe(TongyiTokenPlanBaseUrl)
+    await strategy.validateProviderCredentials(tokenPlanWithHost)
+    expect(strategy.getModelManager).toHaveBeenCalledWith(AiModelTypeEnum.LLM)
+    expect(validateCredentials).toHaveBeenCalledWith(TongyiPlanCredentialValidationModel, tokenPlanWithHost)
+  })
+
   it('validates Coding Plan keys with qwen3.7-plus against the Coding Plan base URL', async () => {
     const strategy = new TongyiProviderStrategy()
     const validateCredentials = jest.fn().mockResolvedValue(undefined)

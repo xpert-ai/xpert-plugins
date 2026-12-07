@@ -41,11 +41,14 @@ export class TongyiProviderStrategy extends ModelProvider {
       // qwen-turbo was retired on 2026-10-10. qwen3.8-flash is available in Beijing and Singapore.
       const modelInstance = this.getModelManager(AiModelTypeEnum.LLM)
       await modelInstance.validateCredentials(TongyiCredentialValidationModel, credentials)
-    } catch (ex: any) {
+    } catch (ex: unknown) {
       if (ex instanceof CredentialsValidateFailedError) {
         throw ex
       } else {
-        this.logger.error(`${this.getProviderSchema().provider}: credentials verification failed`, ex?.stack)
+        this.logger.error(
+          `${this.getProviderSchema().provider}: credentials verification failed`,
+          ex instanceof Error ? ex.stack : ex
+        )
         throw new CredentialsValidateFailedError(getErrorMessage(ex))
       }
     }

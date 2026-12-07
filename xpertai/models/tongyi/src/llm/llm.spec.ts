@@ -1,5 +1,6 @@
 import { AiProviderRole } from '@xpert-ai/contracts'
-import { calculateLLMUsagePrice } from '@xpert-ai/plugin-sdk'
+import { calculateLLMUsagePrice, CredentialsValidateFailedError } from '@xpert-ai/plugin-sdk'
+import { TongyiReasoningChatModel } from './chat-model.js'
 import {
   applyTongyiExplicitCache,
   getTongyiPricingContext,
@@ -650,5 +651,24 @@ describe('Tongyi translation options', () => {
     const model = manager.getChatModel(createCopilotModel('qwen3.8-flash'))
 
     expect(model.modelKwargs).not.toHaveProperty('translation_options')
+  })
+})
+
+describe('TongyiLargeLanguageModel.validateCredentials', () => {
+  it('wraps upstream 401 errors in CredentialsValidateFailedError', async () => {
+    const manager = new TongyiLargeLanguageModel(new TongyiProviderStrategy())
+    const upstream401 = Object.assign(new Error('401 Invalid API-key provided.'), { status: 401 })
+    const invokeSpy = jest.spyOn(TongyiReasoningChatModel.prototype, 'invoke').mockRejectedValueOnce(upstream401)
+
+    try {
+      await expect(
+        manager.validateCredentials('qwen3.7-plus', {
+          dashscope_api_key: 'sk-sp-invalid',
+          credential_mode: 'token_plan'
+        })
+      ).rejects.toBeInstanceOf(CredentialsValidateFailedError)
+    } finally {
+      invokeSpy.mockRestore()
+    }
   })
 })

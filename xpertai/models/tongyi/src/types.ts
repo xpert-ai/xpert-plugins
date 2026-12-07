@@ -9,7 +9,6 @@ const moduleDir = dirname(fileURLToPath(import.meta.url));
 export const TongyiModelProvider = 'tongyi'
 export const TongyiCredentialValidationModel = 'qwen3.8-flash'
 export const TongyiPlanCredentialValidationModel = 'qwen3.7-plus'
-export const TongyiCodingPlanCredentialValidationModel = TongyiPlanCredentialValidationModel
 export const TongyiDefaultBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
 export const TongyiIntlBaseUrl = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 export const TongyiTokenPlanBaseUrl = 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
