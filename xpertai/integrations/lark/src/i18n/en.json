@@ -7,6 +7,21 @@
     },
     "integration": {
         "Lark": {
+            "Notification": {
+                "Channel": "Feishu private chat",
+                "Bot": "Bot",
+                "ApprovalMethod": "Approval method",
+                "LinkApproval": "Open Xpert to approve",
+                "CardApproval": "Approve in Feishu card",
+                "ReplyInstructions": "Choose an option, or quote this card and reply: {{commands}}",
+                "Recorded": "Recorded · {{label}}",
+                "Stale": "This item has changed. Review it again in Xpert.",
+                "Closed": "This request is closed.",
+                "OpenWorkbench": "Open workspace"
+            },
+            "ReviewAction": "Review in Xpert",
+            "ActionQueued": "Received. Checking your response.",
+            "ActionOpenWorkbench": "Open Xpert to handle this request.",
             "Delivery_unknown": "unknown",
             "Delivery_sent": "sent",
             "Delivery_failed": "failed",

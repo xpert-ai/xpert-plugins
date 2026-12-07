@@ -188,7 +188,7 @@ export class Store {
       phase = 'start'
       const result = await api.start(c, {
         bindingId: binding.bindingId,
-        objectKey: row.id,
+        context: row.id,
         triggerKey: row.id,
         title: brief.slice(0, 120),
       })

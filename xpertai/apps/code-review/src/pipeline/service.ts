@@ -86,7 +86,7 @@ export class ReviewPipelineService {
     await assertOwned()
     const started = dispatch.kind === 'next'
       ? await commands.nextRound(context, { instanceId: dispatch.instanceId, requestId: root.id, expectedRevision: expectedRevision! })
-      : await commands.start(context, { bindingId, objectKey: binding.id, triggerKey: root.id, title: reviewLabel(root.ref) })
+      : await commands.start(context, { bindingId, context: binding.id, triggerKey: root.id, title: reviewLabel(root.ref) })
     await assertOwned()
     await this.bindings.update({ ...pipelineOwner(context), id: binding.id }, { instanceId: started.instanceId })
     return { projectId: context.projectId, ...started }

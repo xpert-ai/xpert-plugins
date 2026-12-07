@@ -1,7 +1,8 @@
+import { z } from 'zod/v3'
 import { Injectable } from '@nestjs/common'
 import { ProjectPipelineRuntimeAdapterProvider as Adapter, type ProjectPipelineContext,
   type ProjectPipelineOperationContext, type ProjectPipelineAssistantContext } from '@xpert-ai/plugin-sdk'
-import type { ProjectPipelineEvidenceRef, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
+import type { ProjectPipelineEvidenceRef, ProjectPipelineJsonValue, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
 import { pipelineSnapshotSchema, pipelineFindingsSchema, pipelineChecksSchema, pipelineDeliverySchema, pipelineLocalDeliverySchema, refs } from './contract.js'
 import { ReviewPipelineService } from './service.js'
 import { ReviewPipelineOperations } from './operations.js'
@@ -21,8 +22,8 @@ export class ReviewLocalDeliverySchema { readonly kind = 'schema'; readonly ref 
 export class LocalReviewSubjectAdapter {
   readonly kind = 'subject'; readonly ref = refs.localSubject
   constructor(private readonly service: ReviewPipelineService) {}
-  async resolve(c: ProjectPipelineContext, key: string) {
-    const subject = await this.service.subject(c, key)
+  async resolve(c: ProjectPipelineContext, key: ProjectPipelineJsonValue) {
+    const subject = await this.service.subject(c, z.string().min(1).parse(key))
     if (subject.resolverRef !== refs.localSubject) throw new Error('local_snapshot_required')
     return subject
   }
@@ -40,7 +41,7 @@ export class ReviewArchiveAdapter {
 export class ReviewSubjectAdapter {
   readonly kind = 'subject'; readonly ref = refs.subject
   constructor(private readonly service: ReviewPipelineService) {}
-  resolve(c: ProjectPipelineContext, key: string) { return this.service.subject(c, key) }
+  resolve(c: ProjectPipelineContext, key: ProjectPipelineJsonValue) { return this.service.subject(c, z.string().min(1).parse(key)) }
   checkCurrent(c: ProjectPipelineContext, version: ProjectPipelineSubjectVersion) { return this.service.current(c, version) }
   resolveEntry(c: ProjectPipelineContext, objectKey: string) { return this.service.entry(c, objectKey) }
 }

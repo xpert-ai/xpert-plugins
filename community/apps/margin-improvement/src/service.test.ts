@@ -12,6 +12,7 @@ import { resultSchema, MarginCase } from "./model.js";
 import { PROJECT_TYPE } from "./definition.js";
 import { configuration } from "./configuration.js";
 const c: ProjectPipelineOperationContext = {
+  context: {},
   actor: {
     tenantId: randomUUID(),
     organizationId: randomUUID(),

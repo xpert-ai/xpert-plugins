@@ -198,6 +198,30 @@ test("packaging rejects symlinks and unrecognized files instead of leaking local
   }
 });
 
+test("packaging retains Project declarations, coding recipes and bundled licenses", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agent-project-pack-"));
+  try {
+    const paths = [
+      "xpertai/project.json",
+      "xpertai/schemas/result.json",
+      "skills/example/recipes/composition.tsx",
+      "skills/example/recipes/helpers.ts",
+      "skills/example/recipes/preview.jsx",
+      "skills/example/vendor/LICENSE",
+    ];
+    for (const path of paths) {
+      await mkdir(join(root, path, ".."), { recursive: true });
+      await writeFile(join(root, path), "packaged resource");
+    }
+    const archive = await packQuickstartPlugin({ root });
+    for (const path of paths) assert.ok(archive.includes(Buffer.from(path)), path);
+    await writeFile(join(root, "package.json"), '{"main":"server.js"}');
+    await assert.rejects(packQuickstartPlugin({ root }), /Unexpected/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("API preserves scope headers and lets fetch set the multipart boundary", async () => {
   const headers = {
     "content-type": "application/json",

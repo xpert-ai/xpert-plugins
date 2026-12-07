@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "template": {
+    "key": "release_video.production",
+    "version": "2.4.0",
+    "title": "仓库更新宣传视频",
+    "executionAuthority": "platform",
+    "projectTypes": [
+      {
+        "applicationKey": "agent-plugin/release-video:production",
+        "projectTypeKey": "release-video"
+      }
+    ],
+    "subjectResolverRef": "platform.document-subject@1",
+    "topology": {
+      "source": "definition"
+    },
+    "hostRequirements": {
+      "protocol": 1,
+      "features": {
+        "pipeline.core": 1,
+        "pipeline.managed": 1,
+        "pipeline.native_model_budget": 1,
+        "pipeline.approval_assignments": 1
+      }
+    },
+    "roles": [
+      {
+        "key": "coordinator",
+        "allowedKinds": [
+          "assistant"
+        ]
+      },
+      {
+        "key": "approver",
+        "allowedKinds": [
+          "human"
+        ]
+      }
+    ],
+    "lanes": [
+      {
+        "key": "coordinator",
+        "roleKey": "coordinator",
+        "label": "视频助手",
+        "order": 0
+      },
+      {
+        "key": "approver",
+        "roleKey": "approver",
+        "label": "项目负责人",
+        "order": 1
+      }
+    ],
+    "stages": [
+      {
+        "key": "plan",
+        "label": "调研与制作方案",
+        "order": 0
+      },
+      {
+        "key": "approval",
+        "label": "人工审批",
+        "order": 1
+      },
+      {
+        "key": "produce",
+        "label": "制作与交付",
+        "order": 2
+      }
+    ],
+    "nodes": [
+      {
+        "key": "plan",
+        "label": "调研与制作方案",
+        "kind": "work",
+        "stageKey": "plan",
+        "laneKey": "coordinator",
+        "executorSlot": "coordinator",
+        "operationRef": "platform.file-stage-start@1",
+        "completionRef": "platform.file-stage-completion@1",
+        "inputBindings": {
+          "requirement": {
+            "from": "subject"
+          }
+        },
+        "outputPorts": {
+          "result": "platform.file-stage-evidence-schema@1"
+        }
+      },
+      {
+        "key": "approve_plan",
+        "label": "审批制作方案",
+        "kind": "human_gate",
+        "stageKey": "approval",
+        "laneKey": "approver",
+        "policyRef": "platform.file-stage-approval@1",
+        "candidateRoleKey": "approver",
+        "outcomes": [
+          "approved",
+          "rework",
+          "cancelled"
+        ],
+        "outcomeLabels": {
+          "approved": "通过并制作",
+          "rework": "要求修改",
+          "cancelled": "取消制作"
+        },
+        "inputBindings": {
+          "previous": {
+            "from": "node_output",
+            "nodeKey": "plan",
+            "port": "result"
+          }
+        }
+      },
+      {
+        "key": "produce",
+        "label": "制作与交付",
+        "kind": "work",
+        "stageKey": "produce",
+        "laneKey": "coordinator",
+        "executorSlot": "coordinator",
+        "operationRef": "platform.file-stage@1",
+        "completionRef": "platform.file-stage-completion@1",
+        "inputBindings": {
+          "requirement": {
+            "from": "subject"
+          },
+          "previous": {
+            "from": "node_output",
+            "nodeKey": "plan",
+            "port": "result"
+          }
+        },
+        "outputPorts": {
+          "result": "platform.file-stage-evidence-schema@1"
+        }
+      },
+      {
+        "key": "accepted",
+        "kind": "terminal",
+        "stageKey": "produce",
+        "outcome": "accepted"
+      },
+      {
+        "key": "rework",
+        "kind": "terminal",
+        "stageKey": "approval",
+        "outcome": "rework"
+      },
+      {
+        "key": "cancelled",
+        "kind": "terminal",
+        "stageKey": "approval",
+        "outcome": "cancelled"
+      }
+    ],
+    "edges": [
+      {
+        "from": "plan",
+        "to": "approve_plan"
+      },
+      {
+        "from": "approve_plan",
+        "to": "produce",
+        "outcome": "approved"
+      },
+      {
+        "from": "approve_plan",
+        "to": "rework",
+        "outcome": "rework"
+      },
+      {
+        "from": "approve_plan",
+        "to": "cancelled",
+        "outcome": "cancelled"
+      },
+      {
+        "from": "produce",
+        "to": "accepted"
+      }
+    ],
+    "roundPolicy": {
+      "entryNodeKey": "plan",
+      "maxRounds": 10,
+      "onRework": "await_new_subject_then_next_round",
+      "onLimit": "attention",
+      "newVersionWhileActive": "supersede_round",
+      "terminalOutcomes": [
+        "accepted",
+        "rework",
+        "cancelled"
+      ]
+    },
+    "failurePolicy": {
+      "requiredNodeFailure": "block_and_attention",
+      "unknownExecution": "inspect_without_replay"
+    },
+    "presentation": {
+      "views": [
+        "tasks",
+        "pipeline",
+        "agent_timeline"
+      ],
+      "evidenceTypes": [
+        "platform.file-stage-evidence-schema@1"
+      ]
+    }
+  },
+  "binding": {
+    "templateRef": "release_video.production@2.4.0",
+    "roleBindings": {
+      "approver": {
+        "kind": "human",
+        "selectionKey": "project-approver",
+        "approval": {
+          "projectRoles": [
+            "owner"
+          ]
+        }
+      }
+    },
+    "executorBindings": {
+      "coordinator": {
+        "kind": "assistant",
+        "roleKey": "coordinator",
+        "selectionKey": "configure-coordinator"
+      }
+    },
+    "parameters": {},
+    "limits": {
+      "maxConcurrentExecutions": 1,
+      "maxTechnicalAttemptsPerNode": 3,
+      "nativeModelBudget": {
+        "maxCalls": 300,
+        "maxTokens": 100000000,
+        "reservationTokens": 10000
+      }
+    }
+  }
+}

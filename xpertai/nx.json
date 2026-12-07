@@ -170,14 +170,6 @@
       "@xpert-ai/plugin-maps",
       "@xpert-ai/plugin-spaces",
       "@xpert-ai/plugin-markdown-editor",
-      "@xpert-ai/plugin-live-dashboard",
-      "@xpert-ai/plugin-analytics-data-xpert",
-      "@xpert-ai/plugin-analytics-files",
-      "@xpert-ai/plugin-analytics-mcp",
-      "@xpert-ai/plugin-analytics-mysql",
-      "@xpert-ai/plugin-analytics-postgres",
-      "@xpert-ai/plugin-analytics-rest",
-      "@xpert-ai/plugin-analytics-workspace-script",
       "release-video"
     ],
     "version": {
