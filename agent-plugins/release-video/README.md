@@ -45,3 +45,9 @@
 ## 来源与调研
 
 直接在需求正文中写官方文档网址、仓库网址和可选的版本范围描述。概念视频可以只使用官方文档。精确提交号由制作执行中的调研环节解析，不能作为需求采集的前置条件。Codex 在 `sources.md` 中记录内容快照、时间戳和实际版本，后续制作使用已归档的证据。独立评审对照原需求检查事实、媒体参数和每条强制要求；平台不解释这些业务内容。
+
+## 审批通知 / Approval notifications
+
+本文件包通过 `appConfig.notifications.channels` 声明可选飞书和邮件提醒。初始化应用时选择实际飞书集成或组织／租户 SMTP；接收人自行绑定飞书账号、验证账号邮箱并设置通知偏好。外部通知默认关闭，方案审批仍显示为站内待办。飞书支持登录工作台审批或直接点击卡片；邮件仅提供登录后的审批链接。无需配置额外 Assistant 触发器，也不增加流水线节点。
+
+The file package declares optional Feishu and email channels through `appConfig.notifications.channels`. Select the real bot or organization/tenant SMTP service during application setup. Recipients link their own identities, verify account email and control notification preferences. External notifications are off by default. Feishu supports a workbench link or direct card decisions; email links back to authenticated approval. No additional Assistant trigger, pipeline node or Native Module is required.
