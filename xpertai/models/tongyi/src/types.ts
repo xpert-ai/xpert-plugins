@@ -8,15 +8,23 @@ const moduleDir = dirname(fileURLToPath(import.meta.url));
 
 export const TongyiModelProvider = 'tongyi'
 export const TongyiCredentialValidationModel = 'qwen3.8-flash'
+export const TongyiPlanCredentialValidationModel = 'qwen3.7-plus'
 export const TongyiDefaultBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
 export const TongyiIntlBaseUrl = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
+export const TongyiTokenPlanBaseUrl = 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
+export const TongyiTokenPlanIntlBaseUrl = 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1'
+export const TongyiCodingPlanBaseUrl = 'https://coding.dashscope.aliyuncs.com/v1'
+export const TongyiCodingPlanIntlBaseUrl = 'https://coding-intl.dashscope.aliyuncs.com/v1'
 export const TongyiDefaultHttpBaseUrl = 'https://dashscope.aliyuncs.com/api/v1'
 export const TongyiIntlHttpBaseUrl = 'https://dashscope-intl.aliyuncs.com/api/v1'
+
+export type TongyiCredentialMode = 'api_key' | 'token_plan' | 'coding_plan'
 
 export const SvgIcon = readFileSync(join(moduleDir, '_assets/icon_s_en.svg'), 'utf8');
 
 export interface TongyiCredentials {
     dashscope_api_key: string
+    credential_mode?: TongyiCredentialMode | string
     api_host?: string
     use_international_endpoint?: boolean | string
 }
@@ -57,6 +65,18 @@ export function isTongyiInternationalEndpointEnabled(credentials?: Partial<Tongy
     return value === true || value === 'true'
 }
 
+export function isTongyiTokenPlanMode(credentials?: Partial<TongyiCredentials>): boolean {
+    return credentials?.credential_mode === 'token_plan'
+}
+
+export function isTongyiCodingPlanMode(credentials?: Partial<TongyiCredentials>): boolean {
+    return credentials?.credential_mode === 'coding_plan'
+}
+
+export function isTongyiPlanMode(credentials?: Partial<TongyiCredentials>): boolean {
+    return isTongyiTokenPlanMode(credentials) || isTongyiCodingPlanMode(credentials)
+}
+
 export function normalizeTongyiApiHost(apiHost?: string): string | undefined {
     const normalizedHost = apiHost?.trim().replace(/\/+$/, '')
     if (!normalizedHost) {
@@ -68,6 +88,26 @@ export function normalizeTongyiApiHost(apiHost?: string): string | undefined {
 
 export function getTongyiCompatibleBaseUrl(credentials: TongyiCredentials): string {
     const apiHost = normalizeTongyiApiHost(credentials.api_host)
+    if (isTongyiTokenPlanMode(credentials)) {
+        if (apiHost) {
+            return /\/v1$/i.test(apiHost) ? apiHost : joinTongyiApiUrl(apiHost, '/compatible-mode/v1')
+        }
+
+        return isTongyiInternationalEndpointEnabled(credentials)
+            ? TongyiTokenPlanIntlBaseUrl
+            : TongyiTokenPlanBaseUrl
+    }
+
+    if (isTongyiCodingPlanMode(credentials)) {
+        if (apiHost) {
+            return /\/v1$/i.test(apiHost) ? apiHost : joinTongyiApiUrl(apiHost, '/v1')
+        }
+
+        return isTongyiInternationalEndpointEnabled(credentials)
+            ? TongyiCodingPlanIntlBaseUrl
+            : TongyiCodingPlanBaseUrl
+    }
+
     if (apiHost) {
         return joinTongyiApiUrl(apiHost, '/compatible-mode/v1')
     }
