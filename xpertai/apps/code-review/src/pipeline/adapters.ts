@@ -90,7 +90,7 @@ export class ReviewChecksAdapter {
   readonly kind = 'subscription'; readonly ref = refs.ci
   constructor(private readonly operations: ReviewPipelineOperations) {}
   execute(c: ProjectPipelineOperationContext) { return this.operations.checks(c) }
-  inspect(c: ProjectPipelineOperationContext) { return this.operations.checks(c) }
+  inspect(c: ProjectPipelineOperationContext) { return this.operations.checks(c, true) }
 }
 @Injectable() @Adapter('policy', refs.readiness)
 export class ReviewReadinessAdapter {
