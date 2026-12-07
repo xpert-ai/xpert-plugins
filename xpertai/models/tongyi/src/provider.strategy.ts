@@ -1,7 +1,15 @@
 import { AiModelTypeEnum } from '@xpert-ai/contracts'
 import { Injectable, Logger } from '@nestjs/common'
-import { AIModelProviderStrategy, CredentialsValidateFailedError, ModelProvider } from '@xpert-ai/plugin-sdk'
-import { isTongyiWorkspaceApiHost, TongyiCredentialValidationModel, TongyiCredentials, TongyiModelProvider, toCredentialKwargs } from './types.js'
+import { AIModelProviderStrategy, CredentialsValidateFailedError, getErrorMessage, ModelProvider } from '@xpert-ai/plugin-sdk'
+import {
+  isTongyiPlanMode,
+  isTongyiWorkspaceApiHost,
+  TongyiCredentialValidationModel,
+  TongyiCredentials,
+  TongyiModelProvider,
+  TongyiPlanCredentialValidationModel,
+  toCredentialKwargs
+} from './types.js'
 
 @Injectable()
 @AIModelProviderStrategy(TongyiModelProvider)
@@ -19,6 +27,11 @@ export class TongyiProviderStrategy extends ModelProvider {
 
   async validateProviderCredentials(credentials: TongyiCredentials): Promise<void> {
     try {
+      if (isTongyiPlanMode(credentials)) {
+        const modelInstance = this.getModelManager(AiModelTypeEnum.LLM)
+        await modelInstance.validateCredentials(TongyiPlanCredentialValidationModel, credentials)
+        return
+      }
       // Workspace endpoints have their own model catalog and may not grant access to qwen3.8-flash.
       // Authentication itself is checked by the realtime WebSocket handshake.
       if (isTongyiWorkspaceApiHost(credentials.api_host)) {
@@ -32,8 +45,8 @@ export class TongyiProviderStrategy extends ModelProvider {
       if (ex instanceof CredentialsValidateFailedError) {
         throw ex
       } else {
-        this.logger.error(`${this.getProviderSchema().provider}: credentials verification failed`, ex.stack)
-        throw ex
+        this.logger.error(`${this.getProviderSchema().provider}: credentials verification failed`, ex?.stack)
+        throw new CredentialsValidateFailedError(getErrorMessage(ex))
       }
     }
   }
