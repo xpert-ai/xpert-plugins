@@ -4,6 +4,22 @@ import JSZip from 'jszip'
 
 describe('Office XLSX file adapter', () => {
   const adapter = new OfficeSpreadsheetFormat()
+  it('validates and opens BOM-prefixed XLSX parts without changing source bytes', async () => {
+    const source = await adapter.apply(await adapter.create(), { edits: [
+      { sheet: 'Sheet1', cell: 'A1', value: 3 }, { sheet: 'Sheet1', cell: 'B1', value: { formula: '=A1+7' } }
+    ], results: [{ sheet: 'Sheet1', cell: 'B1', formula: '=A1+7', value: 10 }] })
+    const zip = await JSZip.loadAsync(source)
+    for (const name of ['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']) {
+      const xml = await zip.file(name)!.async('string')
+      zip.file(name, '\uFEFF' + xml.replace(/^\uFEFF/u, ''))
+    }
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' }), before = Buffer.from(bytes)
+    await expect(adapter.validateFile(bytes)).resolves.toBeUndefined()
+    const snapshot = await adapter.read(bytes)
+    expect(snapshot.sheets['sheet-1'].cellData[0][0].v).toBe(3)
+    expect(snapshot.sheets['sheet-1'].cellData[0][1]).toMatchObject({ v: 10, f: '=A1+7' })
+    expect(bytes).toEqual(before)
+  })
   it('preserves unrelated ZIP parts and writes formulas with verified calculation results', async () => {
     const zip = await JSZip.loadAsync(await adapter.create())
     zip.file('customXml/preserved.xml', '<opaque>Keep me</opaque>')

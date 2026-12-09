@@ -33,6 +33,8 @@ export const revisionPreviewSchema = revisionSchema.extend({ markdown: z.string(
 export const errorText = (error: unknown) => {
   if (error instanceof Error && error.name === 'AbortError') return ''
   const message = error instanceof Error ? error.message : t('error.retry')
+  if (/spaces\.file_empty/u.test(message)) return i18n.message('materials.emptyFile')
+  if (/spaces\.file_too_large/u.test(message)) return i18n.message('materials.fileTooLarge')
   if (/folder_contains_resources/u.test(message)) return i18n.message('catalog.folderNotEmpty')
   if (/conflict|sources_changed|file.changed/iu.test(message)) return i18n.message('error.conflict')
   if (/denied|Forbidden|403/u.test(message)) return i18n.message('error.denied')
