@@ -7,7 +7,7 @@ import { roleAgentKey, roleTemplate } from './role-template'
 import { rolePluginDependencies } from './role-runtime'
 
 export const PLUGIN_NAME = '@xpert-ai/community-agency-agents'
-export const PLUGIN_VERSION = '0.1.0'
+export const { version: PLUGIN_VERSION } = require('../package.json') as { version: string }
 // Both the local TS loader and the packaged JS entry consume the generated assets.
 const catalogRoot = join(__dirname, '..', 'dist')
 const labelSchema = z.object({ en_US: z.string(), zh_Hans: z.string().optional() })
