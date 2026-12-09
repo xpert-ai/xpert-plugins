@@ -1,5 +1,5 @@
 {
   "name": "@xpert-ai/plugin-markitdown",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "sandboxActions": "./dist/sandbox-actions/convert/action.json"
 }

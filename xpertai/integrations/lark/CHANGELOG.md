@@ -1,5 +1,11 @@
 # @xpert-ai/plugin-lark
 
+## 0.5.1
+
+### Patch Changes
+
+- 728d44e: Build Lark against the published SDK/contracts 3.42.0 notification channel and decision evidence APIs, and require that version or newer from the host. Validate Lark builds and tests in release dependency CI before publishing.
+
 ## 0.5.0
 
 ### Minor Changes
