@@ -32,6 +32,9 @@ jobs:
         run: node scripts/check-release-dependencies.mjs --workspace ${{ matrix.workspace }}
       - name: Install locked dependencies
         run: pnpm -C ${{ matrix.workspace }} install --frozen-lockfile
+      - name: Test plugin bundle version synchronization
+        working-directory: ${{ matrix.workspace }}
+        run: node --test ../scripts/release-version.test.mjs
       - name: Test Changesets publish lifecycles
         if: matrix.workspace == 'xpertai'
         run: node --test xpertai/scripts/changesets-publish-error.test.mjs
