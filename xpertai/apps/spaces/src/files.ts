@@ -15,6 +15,7 @@ import { SpaceKnowledge } from './knowledge.js'
 import { SpaceFileCollaboration } from './file-collaboration.js'
 import { SpacesService } from './spaces.js'
 import { denied, PLUGIN, scoped } from './domain.js'
+import { assertFileSize } from './file-validation.js'
 
 @Injectable()
 export class SpaceFiles {
@@ -27,7 +28,9 @@ export class SpaceFiles {
 
   async put(actor: SpaceActor, itemId: string, buffer: Buffer, fileName: string, mimeType: string, revisionId: string | null = null, updateCurrent = true) {
     const access = await this.access.resource(actor, itemId, 'write')
-    if (!access.space.projectId || !access.item || buffer.byteLength > 25 * 1024 * 1024) throw denied()
+    if (!access.space.projectId || !access.item) throw denied()
+    // Existing versions and editor-generated files may legitimately be empty.
+    assertFileSize(buffer.byteLength, { allowEmpty: true })
     const safeName = fileName.replace(/[\\/\u0000-\u001f]/gu, '_').replace(/^\.+/u, '_').slice(0, 180) || 'file'
     const versionId = randomUUID()
     // Space is a Project extension; current files and snapshots share its volume and ACL.
@@ -98,7 +101,7 @@ export class SpaceFiles {
   }
   async upload(actor: SpaceActor, spaceId: string, parentId: string | null, fileName: string, mimeType: string, buffer: Buffer) {
     await this.access.resource(actor, parentId ?? spaceId, 'write')
-    if (buffer.byteLength > 25 * 1024 * 1024) throw new Error('spaces.file_too_large')
+    assertFileSize(buffer.byteLength)
     const item = await this.spaces.createItem(actor, { spaceId, parentId, title: fileName.slice(0, 200), kind: 'file' })
     try { return { item, version: await this.put(actor, item.id, buffer, fileName, mimeType) } }
     catch (error) { await this.access.items.update({ ...scoped(actor), id: item.id }, { deleted: true }); throw error }

@@ -342,5 +342,7 @@
   "artifact.copyDenied": "This artifact type does not allow project copies. Add a reference instead.",
   "folder.expand": "Expand {{title}}",
   "folder.collapse": "Collapse {{title}}",
-  "library.syncing": "Checking for new content…"
+  "library.syncing": "Checking for new content…",
+  "materials.emptyFile": "Choose a file with content; empty files cannot be uploaded.",
+  "materials.fileTooLarge": "The file exceeds the 25 MiB limit. Choose a smaller file."
 }

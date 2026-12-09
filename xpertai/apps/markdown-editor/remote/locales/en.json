@@ -189,5 +189,6 @@
   "editor.presence": "{{count}} people online · ",
   "editor.presence_one": "{{count}} person online · ",
   "editor.presence_other": "{{count}} people online · ",
-  "math.constraints": "Use 1–4096 characters of LaTeX without $ delimiters. Inline formulas cannot contain line breaks."
+  "math.constraints": "Use 1–4096 characters of LaTeX without $ delimiters. Inline formulas cannot contain line breaks.",
+  "editor.contextChanged": "The conversation context changed. Keep a local draft and reopen the document; unsaved edits have not been sent in the new context."
 }

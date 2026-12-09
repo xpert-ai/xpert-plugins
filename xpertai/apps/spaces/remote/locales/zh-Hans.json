@@ -342,5 +342,7 @@
   "artifact.copyDenied": "此成果类型不允许复制到项目，请使用添加引用。",
   "folder.expand": "展开 {{title}}",
   "folder.collapse": "收起 {{title}}",
-  "library.syncing": "正在检查新增内容…"
+  "library.syncing": "正在检查新增内容…",
+  "materials.emptyFile": "不能上传空文件，请选择包含内容的文件。",
+  "materials.fileTooLarge": "文件超过 25 MiB 上限，请选择较小的文件。"
 }

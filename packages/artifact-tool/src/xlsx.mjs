@@ -12,7 +12,8 @@ const child = (node, name) => Array.from(node.childNodes).find(n => n.nodeType =
 const content = (node, name) => child(node, name)?.textContent ?? ''
 export function parseXml(text) {
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('DTD/entity declarations are unsupported')
-  return new DOMParser({ onError: (level, message) => { throw new Error(`Invalid XML: ${message}`) } }).parseFromString(text, 'application/xml')
+  // ZIP string decoding retains the UTF-8 BOM; it is an encoding marker, not XML content.
+  return new DOMParser({ onError: (level, message) => { throw new Error(`Invalid XML: ${message}`) } }).parseFromString(text.replace(/^\uFEFF/u, ''), 'application/xml')
 }
 export function position(address) {
   const m = /^\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})$/.exec(address)
