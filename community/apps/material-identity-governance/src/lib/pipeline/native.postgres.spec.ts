@@ -39,7 +39,7 @@ describe.skipIf(!envFile)('native pipeline business acceptance (PostgreSQL)', ()
     entity = await db.getRepository(MaterialCaseEntity).save({ ...scope, id, scopeKey: scopeKey(scope), caseKey: snapshot.caseKey, title: snapshot.title,
       kind: snapshot.kind, status: snapshot.status, revision: 1, snapshot, createdById: scope.userId, coordinatorId: scope.assistantId,
       projectId: randomUUID(), projectStatus: 'ready', assignedAssistantIds: [scope.assistantId], roleAssistants: Object.fromEntries(steps.map(([, role]) => [role, scope.assistantId])), criticalConflict: false, exposure: 0 })
-    context = { actor: scope, projectId: entity.projectId, subjects: [await pipeline.subject({ actor: scope, projectId: entity.projectId }, id)],
+    context = { context: id, actor: scope, projectId: entity.projectId, subjects: [await pipeline.subject({ actor: scope, projectId: entity.projectId }, id)],
       work: { instanceId: randomUUID(), runId: randomUUID(), roundId: randomUUID(), nodeInstanceId: randomUUID(), operationId: randomUUID(), inputDigest: 'a'.repeat(64), generation: 1 },
       idempotencyKey: randomUUID(), inputs: {}, parameters: {}, executor: { xpertId: scope.assistantId, workspaceId: randomUUID(), publishedVersion: '1', executionId: randomUUID(), conversationId: randomUUID() } }
     runtimeStatus = 'running'; cancelled = false

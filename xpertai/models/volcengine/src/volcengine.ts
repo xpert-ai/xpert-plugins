@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import chalk from 'chalk';
 import { VolcengineProviderStrategy } from './provider.strategy.js';
 import { VolcengineLargeLanguageModel } from './llm/llm.js';
+import { VolcengineTextEmbeddingModel } from './text-embedding/text-embedding.js';
 import { SeedreamAigcStrategy } from './seedream-aigc/strategy.js';
 import { VolcengineImageGenerationModel, VolcengineVideoGenerationModel } from './seedream-aigc/model.js';
 import { SeedanceVideoJobProcessor } from './seedream-aigc/job.js';
@@ -20,6 +21,7 @@ import { SeedanceVideoJobProcessor } from './seedream-aigc/job.js';
         DoubaoRealtimeModel,
 		VolcengineProviderStrategy,
 		VolcengineLargeLanguageModel,
+		VolcengineTextEmbeddingModel,
 		VolcengineImageGenerationModel,
 		VolcengineVideoGenerationModel,
 		SeedreamAigcStrategy,

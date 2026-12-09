@@ -45,8 +45,26 @@ const Message = z.object({
 @Injectable()
 @AgentRuntimeStrategy('opencode')
 export class OpenCodeRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly profiles = new RuntimeProfiles('opencode', [
+    {
+      reference: 'managed-opencode',
+      version: '1',
+      title: 'OpenCode (Computer)',
+      toolName: 'delegate_opencode',
+      environment: 'computer',
+      description: 'Delegate a coding task to OpenCode (Computer) using an authorized host-managed backend.'
+    },
+    {
+      reference: 'managed-opencode-service',
+      version: '1',
+      title: 'OpenCode (Service)',
+      toolName: 'delegate_opencode_service',
+      environment: 'service',
+      description: 'Delegate a coding task to OpenCode (Service) using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.profiles.managedProfiles('opencode')
+    return this.profiles.managedProfiles
   }
   /** A service-owning installed strategy supplies its connection here; never guess a private URL. */
   async resolveManagedDeployment(
@@ -65,11 +83,10 @@ export class OpenCodeRuntimeStrategy implements IAgentRuntimeStrategy {
     cancellation: true,
     background: true
   }
-  constructor(private readonly profiles: RuntimeProfiles) {}
 
   async start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    const profile = this.profiles.profile(request, context, 'opencode')
+    const profile = this.profiles.profile(request, context)
     const runner =
       profile.executionEnvironment === 'computer'
         ? await context.capabilities
@@ -329,7 +346,7 @@ export class OpenCodeRuntimeStrategy implements IAgentRuntimeStrategy {
   }
 
   private profile(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    const profile = this.profiles.receiptProfile(handle, context, 'opencode')
+    const profile = this.profiles.receiptProfile(handle, context)
     if (!profile || profile.version !== handle.metadata?.profileVersion || !context.scope.workspaceId)
       throw new Error('OpenCode profile is unavailable')
     return profile

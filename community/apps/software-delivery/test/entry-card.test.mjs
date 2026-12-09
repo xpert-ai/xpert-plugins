@@ -15,10 +15,10 @@ function fixture() {
     projectId: randomUUID(), conversationId: randomUUID(), threadId: randomUUID(),
     signal: new AbortController().signal,
   }
-  const executionId = randomUUID()
+  const executionId = randomUUID(), requestId = randomUUID()
   const owner = { tenantId: c.tenantId, organizationId: c.organizationId, projectId: c.projectId, requester: c.userId }
-  const requirement = { ...owner, id: randomUUID(), requestKey: executionId, brief: 'Deliver the requested change', instance: randomUUID() }
-  const pending = { ...owner, id: randomUUID(), requestKey: executionId, brief: requirement.brief, state: 'pending', coordinator: randomUUID() }
+  const requirement = { ...owner, id: randomUUID(), requestKey: requestId, brief: 'Deliver the requested change', instance: randomUUID() }
+  const pending = { ...owner, id: randomUUID(), requestKey: requestId, brief: requirement.brief, state: 'pending', coordinator: randomUUID() }
   const matches = (value, where) => Object.entries(where).every(([key, expected]) => value?.[key] === expected)
   let launched = false, starts = 0
   const repository = {
@@ -27,6 +27,7 @@ function fixture() {
     update: async (where, patch) => { if (matches(pending, where)) Object.assign(pending, patch) },
   }
   const store = {
+    get: async () => requirement,
     readable: async ctx => { assert.equal(ctx.actor.userId, c.userId) },
     cases: { findOneBy: async where => launched && matches(requirement, where) ? requirement : null },
     db: { getRepository: entity => { assert.equal(entity, BindingRequest); return repository } },
@@ -35,13 +36,13 @@ function fixture() {
   const provider = new DeliveryEntryCards(store)
   const tool = { ...c, xpertId: pending.coordinator, executionId, principal: { id: c.userId } }
   const request = card => ({ key: 'original-message-card', messageId: randomUUID(), executionId, card })
-  return { c, executionId, requirement, pending, store, provider, tool, request, get starts() { return starts } }
+  return { c, executionId, requestId, requirement, pending, store, provider, tool, request, get starts() { return starts } }
 }
 
 test('delivery_start emits the committed instance and keeps the current round unpinned', async () => {
   const f = fixture(), events = []
   const tools = new Tools({ store: f.store }, f.provider)
-  const run = RunnableLambda.from(() => tools.start({ requirement: f.requirement.brief }, f.tool))
+  const run = RunnableLambda.from(() => tools.start({ requestId: f.requestId, requirement: f.requirement.brief }, f.tool))
   const result = await run.invoke({}, { callbacks: [{ handleCustomEvent: (_name, data) => events.push(data) }] })
   assert.equal(result.entryCardSent, true)
   assert.equal(result.instanceId, f.requirement.instance)
@@ -59,7 +60,7 @@ test('delivery_start emits the committed instance and keeps the current round un
 test('a broken card stream cannot turn a committed start into a failed mutation', async t => {
   const f = fixture()
   t.mock.method(f.provider.logger, 'warn', () => {})
-  const run = RunnableLambda.from(() => new Tools({ store: f.store }, f.provider).start({ requirement: f.requirement.brief }, f.tool))
+  const run = RunnableLambda.from(() => new Tools({ store: f.store }, f.provider).start({ requestId: f.requestId, requirement: f.requirement.brief }, f.tool))
   const result = await run.invoke({}, { callbacks: [{
     raiseError: true,
     awaitHandlers: true,
@@ -97,7 +98,7 @@ test('confirming the repository changes the original card into the same instance
   assert.equal(f.starts, 1)
 })
 
-test('card reads cannot select another project, owner, resource or admitting execution', async () => {
+test('card reads remain scoped to project, owner and resource independently of execution', async () => {
   const f = fixture()
   await f.store.start()
   const card = pipelineEntryCard(f.c.projectId, f.requirement.instance, f.requirement.brief, {
@@ -107,10 +108,9 @@ test('card reads cannot select another project, owner, resource or admitting exe
   for (const item of [
     { c: { ...f.c, projectId: randomUUID() }, request },
     { c: { ...f.c, organizationId: randomUUID() }, request },
-    { c: f.c, request: { ...request, executionId: randomUUID() } },
-    { c: f.c, request: { ...request, executionId: undefined } },
     { c: f.c, request: { ...request, card: { ...card, resource: { ...card.resource, namespace: 'other' } } } },
   ]) assert.equal((await f.provider.resolveMany(item.c, [item.request]))[0].status, 'unavailable')
+  assert.equal((await f.provider.resolveMany(f.c, [{ ...request, executionId: randomUUID() }]))[0].status, 'resolved')
   f.requirement.requester = randomUUID()
   assert.equal((await f.provider.resolveMany(f.c, [request]))[0].status, 'unavailable')
 })

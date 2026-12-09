@@ -50,4 +50,4 @@ Without a monday.com OAuth client and a user authorization, tool calls against a
 
 ## Verification
 
-Checked on 2026-10-10. `corepack pnpm test` in `agent-plugins` covers the manifest, Connector declaration, and ZIP allowlist. Live monday.com consent was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"` passed with `XPERT_PLATFORM_ROOT` set to the host checkout containing `packages/server-ai/src/agent-plugin/agent-plugin-parser.ts` (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS monday: distributed ZIP, production parser, digest, Skills and MCP binding`.
+Checked on 2026-10-10. `corepack pnpm test` in `agent-plugins` covers the manifest, Connector declaration, and ZIP allowlist. Live monday.com consent was not run. On 2026-10-10, `corepack pnpm test:lifecycle --platform-root "$XPERT_PLATFORM_ROOT"` passed with `XPERT_PLATFORM_ROOT` set to the host checkout containing `packages/server-ai/src/agent-plugin/packages/agent-plugin-parser.ts` (Node v22.14.0, pnpm 10.24.0). This package's result was `PASS monday: distributed ZIP, production parser, digest, Skills and MCP binding`.

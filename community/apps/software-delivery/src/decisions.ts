@@ -1,3 +1,4 @@
+import { localizedText } from './i18n.js'
 import { Injectable, ForbiddenException } from '@nestjs/common'
 import { IsNull, LessThanOrEqual, Not } from 'typeorm'
 import { randomUUID } from 'node:crypto'
@@ -10,7 +11,7 @@ import {
   type AgentOutputSource,
   type PluginAgentEventSource,
 } from '@xpert-ai/plugin-sdk'
-import { decisionKind, label, limitChoices } from './domain.js'
+import { decisionKind, limitChoices } from './domain.js'
 import { Store, scope, uuid, bindings } from './store.js'
 import { Notice } from './entities.js'
 const ctx = (e: Event) => ({
@@ -22,9 +23,9 @@ const ctx = (e: Event) => ({
   projectId: uuid.parse(e.projectId),
 })
 const key = 'software_delivery.decisions'
-const choices: Record<string, ReturnType<typeof label>> = {
-  approve: label('Proceed as proposed', '按此方案继续'),
-  stop: label('Stop', '终止本次需求'),
+const choices: Record<string, ReturnType<typeof localizedText>> = {
+  approve: localizedText('decisions.approve'),
+  stop: localizedText('decisions.stop'),
   rescope: limitChoices.rescope,
 }
 @Injectable()
@@ -85,7 +86,7 @@ export class Decisions implements PluginAgentEventSource {
     kinds: [
       {
         key: decisionKind,
-        label: label('Software delivery decision', '软件交付决策'),
+        label: localizedText('decisions.kind'),
       },
     ],
     listPending: async (e, limit) => {
@@ -184,18 +185,18 @@ export class Decisions implements PluginAgentEventSource {
       if (!a || a.state !== 'open' || a.revision !== n.version)
         return { status: 'superseded' }
       const fields = [
-        { label: label('Requirement', '需求'), value: r.brief.slice(0, 500) },
+        { label: localizedText('decisions.requirement'), value: r.brief.slice(0, 500) },
       ]
       for (const v of a.inputEvidence) {
         const proposal = await this.store.read(c, v)
         fields.push({
-          label: label('Assessment', '判断依据'),
+          label: localizedText('decisions.assessment'),
           value: proposal.summary.slice(0, 500),
         })
       }
       return {
         status: 'visible',
-        title: '软件交付需要你决定',
+        title: 'Software delivery needs your decision',
         fields,
         decision: {
           type: 'human_decision',

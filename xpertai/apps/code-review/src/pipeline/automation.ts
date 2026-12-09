@@ -69,6 +69,6 @@ export class ReviewPipelineAutomation {
     const graph = await this.capabilities.require(ProjectPipelinesRuntimeCapability).graph(context, run.pipelineInstanceId)
     if (graph.roundId !== run.pipelineRoundId || !graph.actions.cancel) return
     await this.capabilities.require(ProjectPipelineCommandsRuntimeCapability).cancel(context, {
-      instanceId: run.pipelineInstanceId, requestId: run.id, expectedRevision: graph.instance.revision })
+      instanceId: run.pipelineInstanceId, requestId: run.id, runId: graph.runId })
   }
 }

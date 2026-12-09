@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common'
+import { XPERT_RUNTIME_CAPABILITIES_TOKEN, type ChannelActionDecisionsApi, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
+import { Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import type { IIntegration } from '@xpert-ai/contracts'
 import { Repository, Column, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm'
@@ -66,7 +67,7 @@ export class LarkEventDispatch {
 
 @Injectable()
 export class LarkEventIngress {
-  constructor(@InjectRepository(LarkTriggerBindingEntity) readonly bindings: Repository<LarkTriggerBindingEntity>) {}
+  constructor(@InjectRepository(LarkTriggerBindingEntity) readonly bindings: Repository<LarkTriggerBindingEntity>, @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly capabilities: RuntimeCapabilityRegistry) {}
   async capture(
     integration: IIntegration<TIntegrationLarkOptions>,
     kind: 'message' | 'card',
@@ -74,7 +75,25 @@ export class LarkEventIngress {
     eventId?: string,
     verifiedDecisionChannel = false,
   ) {
-    if (!journal || !integration.tenantId || !integration.organizationId) return false
+    if (!integration.tenantId || !integration.organizationId) return false
+    // Host action cards do not require an Assistant trigger or Agent Event Binding.
+    // Capture only authenticated callbacks, before entering the legacy trigger transaction.
+    if (kind === 'card' && verifiedDecisionChannel && eventId) {
+      const parsed = card.safeParse(unwrapLarkEventPayload(raw))
+      const button = decisionButton.safeParse(parsed.success ? parsed.data.action.value : null)
+      if (parsed.success && parsed.data.action.tag === 'button' && button.success) {
+        const event = parsed.data
+        const captured = await this.capabilities.get<ChannelActionDecisionsApi>('platform.notifications.channel-decisions.v2')?.capture({
+          tenantId: integration.tenantId, organizationId: integration.organizationId, integrationId: integration.id, channel: 'lark'
+        }, {
+          parentId: event.context.open_message_id, chatId: event.context.open_chat_id,
+          sender: { recipientId: event.operator.open_id, subjectId: event.operator.union_id ?? undefined },
+          input: { type: 'button', interactionId: button.data.interactionId, choice: button.data.choice }
+        }, eventId)
+        if (captured) return true
+      }
+    }
+    if (!journal) return false
     return this.bindings.manager.transaction(async (tx) => {
       const route = await journal.route(tx, {
         tenantId: integration.tenantId,

@@ -12,7 +12,6 @@ import { CodexRuntimeStrategy } from '../dist/lib/codex.strategy.js'
 import { PiRuntimeStrategy } from '../dist/lib/pi.strategy.js'
 import { ClaudeCodeRuntimeStrategy } from '../dist/lib/claude.strategy.js'
 import { OpenCodeRuntimeStrategy } from '../dist/lib/opencode.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
 async function fixture(t, provider, extra = {}) {
@@ -29,8 +28,7 @@ async function fixture(t, provider, extra = {}) {
     args: [fileURLToPath(new URL('protocol-fixture.mjs', import.meta.url)), provider],
     ...extra
   }
-  const profiles = new RuntimeProfiles()
-  const processes = new ProcessRuntime(profiles)
+  const processes = new ProcessRuntime()
   const snapshots = []
   const context = {
     executionTarget: { version: 1, kind: 'host', hostId: randomUUID(), generation: randomUUID() },
@@ -76,7 +74,7 @@ async function fixture(t, provider, extra = {}) {
     processes.onModuleDestroy()
     await rm(root, { recursive: true, force: true })
   })
-  return { processes, profiles, context, request, snapshots, deployment: profile }
+  return { processes, context, request, snapshots, deployment: profile }
 }
 async function until(f) {
   const deadline = Date.now() + 4000
@@ -182,6 +180,51 @@ test('missing process does not replay an ambiguous operation', async (t) => {
   assert.equal(f.processes.runs.size, 0)
 })
 
+test('failed startup retains its diagnostic across repeated reads and cancellation when exit is unconfirmed', async (t) => {
+  const f = await fixture(t, 'codex', { args: ['-e', 'process.exit(1)'] })
+  const strategy = new CodexRuntimeStrategy(f.processes)
+  await assert.rejects(strategy.start(f.request, f.context), /Agent transport disconnected/)
+  const run = f.processes.runs.get(f.context.invocationId)
+  assert.ok(run, 'an unresolved execution must retain its observation')
+  await until(() => run.exited)
+  await run.writes
+  assert.equal(run.observation.status, 'unknown')
+  assert.match(run.observation.error, /Agent transport disconnected/)
+  const saved = structuredClone(run.observation)
+  assert.deepEqual(await strategy.inspect(saved.handle, f.context), saved)
+  assert.deepEqual(await strategy.inspect(saved.handle, f.context), saved)
+  assert.deepEqual(await strategy.cancel(saved.handle, f.context), saved)
+  assert.equal(f.processes.runs.get(f.context.invocationId), run)
+  await assert.rejects(
+    f.processes.launch(run.profile, f.context, () => {}),
+    /already has a runner/
+  )
+})
+
+test('only a supervisor receipt can classify an unavailable executable as never started', async (t) => {
+  const f = await fixture(t, 'codex', { command: '/nonexistent/xpert-test-codex' })
+  const strategy = new CodexRuntimeStrategy(f.processes)
+  await assert.rejects(strategy.start(f.request, f.context), /Agent transport disconnected/)
+  const final = f.snapshots.at(-1)
+  assert.equal(final.status, 'failed')
+  assert.equal(final.controlEvidence?.outcome, 'failed')
+  assert.match(final.error, /no agent process was started/)
+})
+
+test('launch diagnostics are bounded and redacted before checkpointing', async (t) => {
+  const f = await fixture(t, 'codex')
+  const strategy = new CodexRuntimeStrategy(f.processes)
+  const started = await strategy.start(f.request, f.context)
+  const run = f.processes.runs.get(f.context.invocationId)
+  await f.processes.failedLaunch(run, new Error(`token=private-fixture-value ${'x'.repeat(2000)}`))
+  const saved = f.snapshots.at(-1)
+  assert.equal(saved.status, 'unknown')
+  assert.match(saved.error, /token=\[redacted\]/)
+  assert.ok(!saved.error.includes('private-fixture-value'))
+  assert.ok(saved.error.length < 1300)
+  assert.equal(saved.handle.sessionId, started.handle.sessionId)
+})
+
 test('Claude SDK permissions use host interactions and completion receipts', async (t) => {
   const f = await fixture(t, 'claude-code')
   let settings
@@ -254,7 +297,7 @@ test('OpenCode persists before prompt and recovers by message identity without r
       return { type: 'service', serverUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 600000 }
     }
   }
-  const strategy = new InstalledOpenCodeStrategy(f.profiles)
+  const strategy = new InstalledOpenCodeStrategy()
   // Host capability wraps settings from the installed strategy, never a host env/provider list.
   f.context.capabilities.require = () => ({
     resolve: async () => ({
@@ -266,7 +309,7 @@ test('OpenCode persists before prompt and recovers by message identity without r
   })
   const first = await strategy.start(f.request, f.context)
   assert.equal(first.status, 'running')
-  const recovered = await new OpenCodeRuntimeStrategy(f.profiles).start(
+  const recovered = await new OpenCodeRuntimeStrategy().start(
     { ...f.request, previous: first.handle },
     f.context
   )
@@ -318,7 +361,10 @@ test('a lost final checkpoint retains the exited original process receipt for co
   failFinal = false
   const recovered = await strategy.inspect(waiting.handle, f.context)
   assert.equal(recovered.result.text, 'approved result 中文')
-  assert.equal(f.processes.runs.has(f.context.invocationId), false)
+  assert.equal(f.processes.runs.has(f.context.invocationId), recovered.status === 'unknown')
+  if (recovered.status === 'unknown') {
+    assert.deepEqual(await strategy.inspect(waiting.handle, f.context), recovered)
+  }
 })
 
 test('installed strategies own direct launch defaults without plugin or host environment configuration', async (t) => {
@@ -341,7 +387,18 @@ test('installed strategies own direct launch defaults without plugin or host env
     assert.equal(await strategy.resolveManagedDeployment('not-registered', f.context.scope), undefined)
   }
   assert.equal(
-    await new OpenCodeRuntimeStrategy(f.profiles).resolveManagedDeployment('managed-opencode-service', f.context.scope),
+    await new OpenCodeRuntimeStrategy().resolveManagedDeployment('managed-opencode-service', f.context.scope),
     undefined
   )
+})
+
+test('a process provider cannot inspect or cancel another provider receipt', async (t) => {
+  const f = await fixture(t, 'codex')
+  const codex = new CodexRuntimeStrategy(f.processes)
+  const pi = new PiRuntimeStrategy(f.processes)
+  const started = await codex.start(f.request, f.context)
+  await until(() => f.snapshots.find((s) => s.status === 'waiting'))
+  await assert.rejects(pi.inspect(started.handle, f.context), /Invalid managed process receipt/)
+  await assert.rejects(pi.cancel(started.handle, f.context), /Invalid managed process receipt/)
+  assert.equal(f.processes.runs.get(f.context.invocationId).cancellationRequested, false)
 })

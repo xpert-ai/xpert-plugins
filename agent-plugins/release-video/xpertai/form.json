@@ -1,0 +1,17 @@
+{
+  "templateRef": "release_video.production@2.4.0",
+  "description": {
+    "en_US": "Research and propose a video, obtain owner approval, then produce and review it.",
+    "zh_Hans": "先调研并提交方案，经项目负责人审批后制作和独立评审。"
+  },
+  "assistantSlots": [
+    {
+      "slot": "coordinator",
+      "label": {
+        "en_US": "Video Assistant",
+        "zh_Hans": "视频助手"
+      }
+    }
+  ],
+  "parameters": []
+}

@@ -76,6 +76,16 @@ test('opaque file updates preserve snapshots, advance revisions and reject a sta
   await assert.rejects(f.service.editorWrite(f.actor, f.item.id, second.revision, Buffer.from('lost update')), /version_conflict/)
   assert.equal(f.snapshots.length, 1)
 })
+test('upload validation still permits saving and snapshotting an existing empty file', async () => {
+  const f = fixture(), original = await f.service.editorRead(f.actor, f.item.id)
+  await f.service.editorWrite(f.actor, f.item.id, original.revision, Buffer.alloc(0))
+  assert.equal((await f.service.editorRead(f.actor, f.item.id)).buffer.length, 0)
+  assert.equal(f.snapshots[0].length, 0)
+  Object.assign(f.item, { currentFileVersionId: null })
+  const empty = await f.service.editorRead(f.actor, f.item.id)
+  await f.service.editorWrite(f.actor, f.item.id, empty.revision, Buffer.from('content'))
+  assert.deepEqual(f.snapshots.map(buffer => buffer.toString()), ['', '', 'content'])
+})
 test('Agent-created files open without mutation and retain original bytes on first CAS save', async () => {
   const f = fixture()
   Object.assign(f.item, { editorKey: null, currentFileVersionId: null, fileHash: null })

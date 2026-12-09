@@ -1,3 +1,4 @@
+import { localizedText } from './i18n.js'
 import { ConflictException } from '@nestjs/common'
 import {
   ProjectConfigurationProvider,
@@ -13,7 +14,7 @@ import {
 import { Destinations, projectScope } from './destinations.js'
 import { Store } from './store.js'
 import { BindingRequest } from './entities.js'
-import { digest, label } from './domain.js'
+import { digest } from './domain.js'
 
 import {
   repositoryChoice,
@@ -72,7 +73,7 @@ export class DeliveryConfiguration implements IProjectConfigurationProvider {
         if (values.deliveryBranch === installationTarget.base)
           environmentOptions.push({
             value: 'legacy',
-            label: label('Existing release environment', '已有发布环境')
+            label: localizedText('project.existingEnvironment')
           })
       }
     }

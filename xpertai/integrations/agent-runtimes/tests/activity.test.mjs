@@ -259,3 +259,22 @@ test('terminal replay pins the source even when no activity recorder is configur
     status: 'incomplete', reason: 'source_changed'
   })
 })
+
+
+test('Codex publishes bounded, redacted diagnostics without private payloads and keeps stable cursor identity', () => {
+  const events = [
+    { type: 'error', message: 'Reconnecting... waiting for network (Connection failed: error sending request) Bearer secret-token', debug: 'private' },
+    { type: 'item.completed', item: { id: 'warning', type: 'error', message: 'Model metadata missing' } },
+    { type: 'turn.failed', error: { message: 'Request failed' } },
+    { type: 'system', message: 'private' }
+  ]
+  const items = jsonlActivities('codex', events, '120')
+  assert.equal(items.length, 3)
+  assert.ok(items.every(item => item.content.kind === 'diagnostic'))
+  assert.match(items[0].content.text, /Reconnecting/)
+  assert.doesNotMatch(JSON.stringify(items), /secret-token|private/)
+  assert.deepEqual(jsonlActivities('codex', events, '120'), items)
+  assert.notEqual(jsonlActivities('codex', events, '240')[0].id, items[0].id)
+  assert.equal(items[1].id, 'codex:warning')
+  assert.ok(jsonlActivities('codex', [{ type: 'error', message: 'x'.repeat(4000) }], '0')[0].content.text.length <= 1200)
+})

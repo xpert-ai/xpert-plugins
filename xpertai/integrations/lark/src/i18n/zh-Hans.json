@@ -7,6 +7,21 @@
     },
     "integration": {
         "Lark": {
+            "Notification": {
+                "Channel": "飞书私聊",
+                "Bot": "机器人",
+                "ApprovalMethod": "审批方式",
+                "LinkApproval": "打开 Xpert 审批",
+                "CardApproval": "在飞书卡片中审批",
+                "ReplyInstructions": "请选择，或直接引用本卡回复：{{commands}}",
+                "Recorded": "已记录 · {{label}}",
+                "Stale": "事项已更新，请在工作台重新确认。",
+                "Closed": "此请求已关闭。",
+                "OpenWorkbench": "打开工作台"
+            },
+            "ReviewAction": "查看详情并审批",
+            "ActionQueued": "已收到，正在核对",
+            "ActionOpenWorkbench": "请打开工作台处理",
             "Delivery_unknown": "未知",
             "Delivery_sent": "已发送",
             "Delivery_failed": "发送失败",

@@ -102,6 +102,7 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
   const service = new ReviewPipelineService(db.getRepository(ReviewPipelineBinding), db.getRepository(ReviewPipelineEvidence), db.getRepository(Review), reviews, capabilities)
   const operations = new ReviewPipelineOperations(service, reviews, db.getRepository(ReviewPipelineDelivery), capabilities)
   let permitted = true, head = 'a'.repeat(40), posts = 0, receiptFound = false, marker = '', submittedBody = '', receiptAuthor = 12
+  let sourceState = 'open', draft = false, sourceUnavailable = false
   let checks = [{ id: 1, name: 'test', status: 'completed', conclusion: 'success', html_url: null }]
   capabilities.register(ProjectAccessRuntimeCapability, {
     async listReadable() { return [] }, async assertEdit(c) {
@@ -118,6 +119,7 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
   })
   const github = new GitHub('fixture-only', async (request, init) => {
     const path = new URL(String(request)).pathname
+    if (sourceUnavailable) throw new Error('provider_temporarily_unavailable')
     if (init?.method === 'POST') {
       posts++
       const body: unknown = JSON.parse(String(init.body))
@@ -131,7 +133,7 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
     }
     const value = path === '/user' ? { id: 12 } : path.endsWith('/check-runs') ? { total_count: checks.length, check_runs: checks }
       : path.endsWith('/reviews') ? (receiptFound ? [{ id: 9, commit_id: 'a'.repeat(40), body: submittedBody, user: { id: receiptAuthor }, html_url: 'https://github.com/sample/repository/pull/1#review-9', state: 'COMMENTED' }] : [])
-      : { title: 'Fixture', body: '', html_url: 'https://github.com/sample/repository/pull/1', state: 'open', draft: false,
+      : { title: 'Fixture', body: '', html_url: 'https://github.com/sample/repository/pull/1', state: sourceState, draft,
         user: { login: 'tester', type: 'User' }, head: { sha: head }, base: { sha: 'b'.repeat(40), ref: 'main' }, changed_files: 1 }
     return new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
   })
@@ -188,7 +190,7 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
   const subject = await service.subject({ projectId, actor }, root.id)
   const work = { instanceId: randomUUID(), runId: randomUUID(), roundId: randomUUID(), nodeInstanceId: randomUUID(), operationId: randomUUID(),
     inputDigest: digest([subject]), generation: 1 }
-  const context: ProjectPipelineOperationContext = { projectId, actor, work, idempotencyKey: work.operationId, subjects: [subject], inputs: {}, parameters }
+  const context: ProjectPipelineOperationContext = { context: root.id, projectId, actor, work, idempotencyKey: work.operationId, subjects: [subject], inputs: {}, parameters }
   const step = (input = context.inputs): ProjectPipelineOperationContext => {
     const operationId = randomUUID()
     return { ...context, idempotencyKey: operationId, work: { ...work, operationId, nodeInstanceId: randomUUID() }, inputs: input }
@@ -415,6 +417,34 @@ for (const layout of ['empty', 'orm-precreated'] as const) test(`Code Review pip
       await db.getRepository(Review).update(root.id, { automationRunId: null, automationPolicyId: null })
       await service.bindings.update(root.id, { savedBindingId: source.savedBindingId, currentReviewId: source.currentReviewId })
     }
+  })
+  await t.test('temporary access/provider failures remain uncertain instead of reporting obsolete subjects', async () => {
+    try {
+      permitted = false
+      await assert.rejects(service.current(context, subject), /project_access_revoked/)
+      await assert.rejects(operations.checks(step(), true), /project_access_revoked/)
+      permitted = true; sourceUnavailable = true
+      await assert.rejects(service.current(context, subject), /provider_temporarily_unavailable/)
+      await assert.rejects(operations.checks(step(), true), /provider_temporarily_unavailable/)
+    } finally { permitted = true; sourceUnavailable = false }
+  })
+  await t.test('historical CI inspection retains saved evidence or terminates a confirmed obsolete read-only check', async () => {
+    const completed = step(), waiting = step()
+    const saved = await operations.checks(completed)
+    assert.equal(saved.status, 'succeeded')
+    const before = posts
+    try {
+      for (const state of ['closed', 'draft']) {
+        sourceState = state === 'closed' ? 'closed' : 'open'; draft = state === 'draft'
+        assert.equal(await service.current(context, subject), false)
+        assert.deepEqual(await operations.checks(completed, true), saved)
+        assert.deepEqual(await operations.checks(waiting, true), { status: 'failed', receiptKey: waiting.work.operationId, code: 'stale_revision' })
+        await assert.rejects(operations.checks(waiting), /stale_revision/)
+      }
+      permitted = false
+      await assert.rejects(operations.checks(completed, true), /project_access_revoked/)
+    } finally { sourceState = 'open'; draft = false; permitted = true }
+    assert.equal(posts, before)
   })
   await t.test('new source versions reject old tool completion while preserving immutable historical evidence', async () => {
     const c = assistant(step({ snapshot: { kind: 'evidence', value: snapshotRef } }))

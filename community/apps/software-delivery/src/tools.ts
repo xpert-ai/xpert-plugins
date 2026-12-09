@@ -8,26 +8,32 @@ import {
   type AgentMiddleware,
 } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
-import { agent, roles, label, assessment, sha, type Role } from './domain.js'
+import { agent, roles, assessment, sha, type Role } from './domain.js'
 import { emitResourceCard } from '@xpert-ai/plugin-sdk'
 import { hintsSchema, type Hints, publicGrant } from './destinations.js'
 import { Runtime } from './runtime.js'
-import { reviewChecklist, type ReviewChecklist } from './review-report.js'
+import { reviewSubmission, ReviewValidationError, type ReviewSubmission } from './review-report.js'
 import { toolContext, uuid } from './store.js'
 import { DeliveryEntryCards } from './entry-card.js'
+import { localizedText, type MessageKey } from './i18n.js'
 const names = Object.keys(roles) as Role[]
+// The middleware adapter forwards metadata, not the decorator's scalar title.
+function toolTitle(key: MessageKey) {
+  const toolName = localizedText(key)
+  return { title: toolName.en_US, metadata: { toolName } }
+}
 @XpertToolProvider({
   provider: 'software_delivery_tools',
   componentKey: 'delivery-tools',
-  name: '软件交付',
+  name: 'Software delivery',
   description: 'Scoped software delivery operations',
   defaultMiddleware: agent('coordinator'),
   middlewares: names.map((r) => ({
     provider: agent(r),
     meta: {
       name: agent(r),
-      label: label(r, roles[r]),
-      description: label('Software delivery', roles[r]),
+      label: localizedText(`roles.${r}`),
+      description: localizedText('app.name'),
       icon: { type: 'emoji', value: '📦' },
       features: ['project.tasks', 'software_delivery.' + r],
       configSchema: { type: 'object', properties: {}, required: [] },
@@ -46,7 +52,7 @@ export class Tools {
         const instructions = [args.instructions ?? '', cliExecutionInstructions].join('\n\n')
         if (instructions.length > 16000) return new ToolMessage({
           tool_call_id: request.toolCall.id!, name: request.toolCall.name, status: 'error',
-          content: '派发说明过长。原需求和验收条件保留在 Project Task，instructions 请缩短到 10000 字符以内；保留仓库、分支、caseId、operationId、回执路径与本轮意见。插件已写入项目提交器，无需复制脚本或协调工具说明。',
+          content: 'Dispatch instructions are too long. Keep the original requirement and acceptance criteria in Project Task, and shorten instructions to at most 10000 characters. Retain the repository, branch, caseId, operationId, receipt path and current review feedback. The plugin has already written the project submitter; do not copy the script or coordination tool instructions.',
         })
         return handler({ ...request, toolCall: { ...request.toolCall, args: { ...args, instructions } } })
       },
@@ -63,7 +69,7 @@ export class Tools {
           try { receipt = JSON.parse(last.content) } catch { /* An invalid receipt must remain recoverable. */ }
           const parsed = projectPipelineEvidenceRefSchema.safeParse(receipt)
           if (parsed.success && parsed.data.resolverRef === 'software_delivery.evidence@1')
-            return new AIMessage('本轮独立审查意见已记录，平台将按该回执继续流程。')
+            return new AIMessage('The independent review for this round has been recorded. The platform will continue the pipeline using this receipt.')
         }
         return handler(request)
       },
@@ -82,7 +88,7 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_read_review_files',
-    title: '读取固定提交的审查代码',
+    ...toolTitle('tools.readReviewCode'),
     description: 'Read necessary existing implementation, tests and runner configuration at the current review SHA. Paths must come from its repository inventory; no branches or arbitrary URLs.',
     middleware: agent('reviewer'),
     inputSchema: z.object({ paths: z.array(z.string().min(1).max(500)).min(1).max(20) }).strict(),
@@ -92,13 +98,15 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_start',
-    title: '发起需求',
+    ...toolTitle('tools.startDelivery'),
     description:
-      'Start a manually requested delivery in the current project. Use once for the user request.',
+      'Start or continue a manually requested delivery in the current project using one stable business requestId (UUID). Choose it once for a new user requirement and retain it across calls and chat executions. Never choose a new ID to retry or recover the same requirement. For an existing request, reuse the requestId from its receipt and omit requirement to load the saved text. An existing pipeline is returned unchanged. A failed receipt preserves its cause, phase and identity; resolve the cause before calling again. If the prior result is unknown, inspect the existing pipeline before continuing. Starting again does not retry failed pipeline nodes.',
     middleware: agent('coordinator'),
     inputSchema: z
       .object({
-        requirement: z.string().trim().min(3).max(12000),
+        requestId: uuid.describe('Stable business request UUID. Reuse the same ID for all calls concerning this requirement, independently of Agent executions.'),
+        requirement: z.string().trim().min(3).max(12000).optional()
+          .describe('Required for a new request. Omit when continuing an existing request; its saved content remains authoritative.'),
         hints: hintsSchema
           .optional()
           .describe(
@@ -107,10 +115,10 @@ export class Tools {
       })
       .strict(),
   })
-  async start(i: { requirement: string; hints?: Hints }, c: Tool) {
+  async start(i: { requestId: string; requirement?: string; hints?: Hints }, c: Tool) {
     const ctx = toolContext(c),
       coordinator = uuid.parse(c.xpertId)
-    const key = uuid.parse(c.executionId),
+    const key = uuid.parse(i.requestId),
       store = this.runtime.store
     const result = await store.start(
       ctx,
@@ -119,18 +127,21 @@ export class Tools {
       i.requirement,
       i.hints,
     )
-    if ('instanceId' in result && result.instanceId) return {
-      ...result,
-      entryCardSent: await this.entryCards.emitStarted(ctx.projectId, result, i.requirement),
+    if ('instanceId' in result && result.instanceId) {
+      const row = await store.get(ctx, result.caseId)
+      return {
+        ...result,
+        entryCardSent: await this.entryCards.emitStarted(ctx.projectId, result, row.brief),
+      }
     }
     if (!('draft' in result) || !result.draft) return result
     const draft = result.draft
     const choices = await store.destinations.options(ctx)
     const choice = choices.find((g) => g.id === draft.proposed)
-    const title = '确认项目交付目标'
+    const title = 'Confirm project delivery target'
     const summary = choice
       ? [choice.repository, choice.base, choice.environment].join(' → ')
-      : '选择已授权的仓库、分支和发布环境'
+      : 'Choose an authorized repository, branch and release environment'
     await emitResourceCard({
       resource: {
         namespace: 'software_delivery',
@@ -148,16 +159,17 @@ export class Tools {
     })
     return {
       status: 'awaiting_binding',
-      requestId: draft.id,
+      requestId: result.requestId,
+      confirmationId: draft.id,
       proposed: choice ? publicGrant(choice) : null,
       summary,
       message:
-        '原需求已保存。打开会话中的「确认项目交付目标」卡片，核对后点击「确认配置并继续原需求」。平台会自动继续。',
+        'The original request has been saved. Open the Confirm project delivery target card in this conversation, review the configuration and confirm it to continue the original request. The platform will resume automatically.',
     }
   }
   @XpertTool({
     name: 'delivery_assess',
-    title: '记录风险判断',
+    ...toolTitle('tools.recordAssessment'),
     description:
       'Identify scope, concrete choice and consequences of the proposed requirement.',
     middleware: agent('reviewer'),
@@ -168,7 +180,7 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_bind_development_task',
-    title: '登记开发任务',
+    ...toolTitle('tools.linkDevelopmentTask'),
     description: 'Bind the ordinary Project Task to this development operation before dispatch. Repeated calls return the same task. Use the returned taskId for dispatch and recovery.',
     middleware: agent('developer'),
     inputSchema: z.object({ taskId: uuid }).strict(),
@@ -178,7 +190,7 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_submit_pr',
-    title: '提交已测试的 PR',
+    ...toolTitle('tools.registerPrReceipt'),
     description:
       'Seal the PR and immutable test receipt of the completed implementation task.',
     middleware: agent('developer'),
@@ -189,7 +201,7 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_get_submitter',
-    title: '获取 Computer 提交脚本',
+    ...toolTitle('tools.prepareSubmissionScript'),
     description:
       'Ensure the verified packaged test runner exists in the current project and return its relative path and SHA-256.',
     middleware: agent('developer'),
@@ -200,7 +212,7 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_submit_computer_pr',
-    title: '提交 Computer 自测和 PR',
+    ...toolTitle('tools.registerComputerReceipt'),
     description:
       'Submit a PR tested on the project Computer. Requires the developer self-test status on the current commit.',
     middleware: agent('developer'),
@@ -220,18 +232,23 @@ export class Tools {
   }
   @XpertTool({
     name: 'delivery_review',
-    title: '提交独立审查',
+    ...toolTitle('tools.submitReview'),
     description: 'Seal a requirement-by-requirement review grounded in pinned existing code and test evidence. Select verification according to the original requirement. HTTP E2E evidence is mandatory only when explicitly required. Platform execution obligations remain subject to their own task receipts.',
     middleware: agent('reviewer'),
     inputSchema: z
       .object({
         verdict: z.enum(['pass', 'revise']),
         summary: z.string().trim().min(1).max(3200),
-        checklist: reviewChecklist,
+        checklist: reviewSubmission,
       })
       .strict(),
   })
-  review(i: { verdict: 'pass' | 'revise'; summary: string; checklist: ReviewChecklist }, c: Tool) {
-    return this.runtime.verdict(c, i.verdict, i.summary, i.checklist)
+  async review(i: { verdict: 'pass' | 'revise'; summary: string; checklist: ReviewSubmission }, c: Tool) {
+    try {
+      return await this.runtime.verdict(c, i.verdict, i.summary, i.checklist)
+    } catch (error) {
+      if (error instanceof ReviewValidationError) return error.toResult()
+      throw error
+    }
   }
 }

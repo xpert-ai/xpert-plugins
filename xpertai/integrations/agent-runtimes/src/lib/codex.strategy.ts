@@ -1,3 +1,4 @@
+import { RuntimeProfiles } from './managed-profiles.js'
 import type { AgentRuntimeDeploymentSpec, AgentInvocationScope } from '@xpert-ai/plugin-sdk'
 import { agentPrompt, ApprovalData } from './input.js'
 import { outputDelivery, taskResult, appendReportText } from './task-result.js'
@@ -28,8 +29,18 @@ const Approval = z.object({
 @Injectable()
 @AgentRuntimeStrategy('codex')
 export class CodexRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly runtimeProfiles = new RuntimeProfiles('codex', [
+    {
+      reference: 'managed-codex',
+      version: '1',
+      title: 'Codex (App Server)',
+      toolName: 'delegate_codex_server',
+      environment: 'process',
+      description: 'Delegate a coding task to Codex (App Server) using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.processes.managedProfiles('codex')
+    return this.runtimeProfiles.managedProfiles
   }
   async resolveManagedDeployment(
     reference: string,
@@ -57,7 +68,7 @@ export class CodexRuntimeStrategy implements IAgentRuntimeStrategy {
 
   async start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    const profile = await this.processes.profile(request, context, 'codex')
+    const profile = await this.processes.profile(request, context, this.runtimeProfiles)
     const run = await this.processes.launch(profile, context, (run, message) => this.event(run, message))
     run.delivery = outputDelivery(request.input.delivery)
     try {
@@ -98,17 +109,17 @@ export class CodexRuntimeStrategy implements IAgentRuntimeStrategy {
       await context.checkpoint(run.observation)
       return run.observation
     } catch (error) {
-      await this.processes.failedLaunch(run)
+      await this.processes.failedLaunch(run, error)
       throw error
     }
   }
 
   inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    return this.processes.inspect(handle, context)
+    return this.processes.inspect(handle, context, this.runtimeProfiles)
   }
 
   async cancel(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    const run = this.processes.find(handle, context)
+    const run = this.processes.find(handle, context, this.runtimeProfiles)
     if (!run || run.exited) return this.inspect(handle, context)
     if (run.cancellationRequested) return run.observation
     run.cancellationRequested = true
@@ -125,7 +136,7 @@ export class CodexRuntimeStrategy implements IAgentRuntimeStrategy {
   }
 
   async respond(handle: AgentRuntimeHandle, interactionId: string, response: AgentJson, context: AgentRuntimeContext) {
-    const run = this.processes.find(handle, context)
+    const run = this.processes.find(handle, context, this.runtimeProfiles)
     if (!run || String(run.pendingRequestId) !== interactionId) throw new Error('Codex approval is no longer pending')
     const decision = z.enum(['accept', 'decline', 'cancel']).parse(response)
     run.process.send({ id: run.pendingRequestId, result: { decision } })

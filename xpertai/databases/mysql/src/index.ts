@@ -4,38 +4,25 @@ import { z } from 'zod'
 import { MySQLPlugin } from './lib/mysql.module.js'
 import { SvgIcon } from './lib/types.js'
 
-interface PackageMetadata {
-  name: string
-  version: string
-}
-
-function readPackageMetadata(): PackageMetadata {
-  const value: unknown = JSON.parse(
-    readFileSync(new URL('../package.json', import.meta.url), 'utf8')
-  )
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('name' in value) ||
-    typeof value.name !== 'string' ||
-    !('version' in value) ||
-    typeof value.version !== 'string'
-  ) {
-    throw new Error('Invalid MySQL plugin package metadata')
-  }
-  return {
-    name: value.name,
-    version: value.version
-  }
-}
-
-const packageMetadata = readPackageMetadata()
+const packageMetadata = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+) as { name: string; version: string; xpert: { plugin: { level: 'system'; artifactNamespace: string } } }
+z.object({
+  name: z.string().min(1),
+  version: z.string().min(1),
+  xpert: z.object({ plugin: z.object({
+    level: z.literal('system'),
+    artifactNamespace: z.string().regex(/^[a-z0-9_]+$/)
+  }) })
+}).parse(packageMetadata)
 const ConfigSchema = z.object({})
 
 const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: packageMetadata.name,
     version: packageMetadata.version,
+    level: packageMetadata.xpert.plugin.level,
+    artifactNamespace: packageMetadata.xpert.plugin.artifactNamespace,
     category: 'database',
     icon: {
       type: 'svg',

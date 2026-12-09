@@ -22,6 +22,7 @@ import {
   finalizeSchema,
 } from "./model.js";
 const c: ProjectPipelineOperationContext = {
+  context: {},
   actor: {
     tenantId: randomUUID(),
     organizationId: randomUUID(),

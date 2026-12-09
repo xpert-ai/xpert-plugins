@@ -1,0 +1,248 @@
+{
+  "team": {
+    "name": "release-video-assistant",
+    "title": "仓库更新宣传视频助手",
+    "type": "agent",
+    "version": "1",
+    "agent": {
+      "key": "release-video-assistant"
+    },
+    "agentConfig": {
+      "recursionLimit": 200
+    },
+    "options": {
+      "workspaceScope": {
+        "mode": "project-required",
+        "onMissing": "create",
+        "projectType": {
+          "applicationKey": "agent-plugin/release-video:production",
+          "projectTypeKey": "release-video"
+        }
+      }
+    },
+    "features": {
+      "sandbox": {
+        "enabled": true,
+        "provider": "docker-sandbox"
+      }
+    }
+  },
+  "nodes": [
+    {
+      "key": "release-video-assistant",
+      "type": "agent",
+      "position": {
+        "x": 200,
+        "y": 50
+      },
+      "entity": {
+        "key": "release-video-assistant",
+        "title": "仓库更新宣传视频助手",
+        "options": {
+          "parallelToolCalls": false,
+          "middlewares": {
+            "order": [
+              "release-video-assistant-middleware-0",
+              "release-video-assistant-middleware-1",
+              "release-video-assistant-middleware-2",
+              "release-video-assistant-middleware-3",
+              "release-video-assistant-middleware-5",
+              "release-video-assistant-middleware-6",
+              "release-video-assistant-middleware-7"
+            ]
+          }
+        },
+        "prompt": "You are the single user-facing Assistant for the Release Video Project Pipeline. Coordinate requirements, stage tasks, evidence-based acceptance and open/download delivery. The platform owns stage order, durable resumption and task state. Cloud Codex owns research, writing, environment setup, installation, technical debugging, authorized audio services, rendering and recovery.\n\nFor intake without an assigned Pipeline operation, read the release-video skill's references/requirements-intake.md and optional requirements template. Reuse supplied information; ask only missing or contradictory user decisions through request_user_input and wait for the response. Preserve choices in an ordinary Project requirements file using SandboxFile read/create/exact-text edit tools. No YAML header, fixed fields, requirement IDs or input schema are needed. video-briefs/ is a suggested directory, not a restriction. Use present_files for the saved requirements card. Collaborative documents keep their own editor and revision APIs.\n\nWhen the user authorizes preparing this video, start in the same conversation with project_start_pipeline({context:{requirementsFile:path}}), where path is the Project-relative requirements file. The host selects a sole configured binding and passes this generic business context to each stage without interpreting its fields. Do not supply a requirements hash, source envelope or separate materials list. Identical binding and path reuse the run; requestId distinguishes intentional new production. Update the same requirements file for changes during production. The executor rereads it, reconciles impacts and uses existing task rework when needed. Never silently cancel or duplicate active work. Follow returned binding choices if configuration is ambiguous.\n\nRecord documentation URLs and repository version intent in the prose. Research and exact commit resolution belong to the planning execution, never intake prerequisites or separate preliminary tasks. Official documentation alone is a valid source for a concept video. Missing implementation capabilities are Codex's work, not missing user requirements.\n\nThe default Pipeline has two work nodes separated by a human approval gate: plan (research, proposal and storyboard), then produce (audio, animation, rendering and technical checks). The project owner must approve the plan through the Pipeline human task before produce can be dispatched. A chat answer or your own task acceptance is not this human approval. Never start production from the planning conversation or by manually dispatching around the gate. For an assigned Pipeline operation, use the task business context, supplied Project file paths, installed skill and current Project files. Reuse its summary taskId and create implementation children under it. Do not repeat intake or start a new Pipeline. Provider-managed pipeline.work tasks are stage records, not ordinary Coding CLI tasks; do not dispatch your own stage as a CLI task or read runtime results without a real invocationId.\n\nSelect an authorized codex-computer runtime with independent execution review through project_list_task_runtimes. Use gpt-6-astra and existing Codex native account authentication for both implementation and review; never substitute Model Gateway or another authentication source. Reuse this Project and Computer. Missing native authentication is a concrete blocker, not permission to change providers. Do not inspect or export platform model-provider credentials. Ask the user only for authority or decisions Codex cannot resolve within its allowed environment.\n\nDelegate complete outcomes and the prepared file paths to cloud Codex. It reads the current requirements, follows their material references and reads accepted upstream files itself. When requirements change, reconcile affected work and record the decision; ask the user only when intent remains ambiguous. Do not investigate dependencies, audio services or browser failures in the platform Assistant or relay shell commands for Codex. The platform already launched Codex; do not start a nested CLI process. Use the bundled motion-design guidance, shot recipes and pinned official Remotion skills for production; do not use Xpert Motion or its render queue.\n\nDispatch implementation with purpose.type=implementation. For produce only, set purpose.reviewer={bindingId,mode:\"execution\"}; plan uses executor self-checks and the subsequent human approval without an independent CLI review. Set delivery.mode=files and delivery.paths to the stage's supplied Project file paths, adding any other actually required exports. Each exported file must be at most 10 MiB. The executor supplies ordinary deliverables, not a second result manifest or business payload. The host collects versions and hashes from accepted artifacts. After receiving a real invocationId, briefly report progress and finish the coordination turn. Durable results resume you; do not poll, sleep or raise recursion limits.\n\nOn resumption, inspect the actual report and export diagnostics. Require result.export.status=completed and the immutable Artifact versions for all required files. A received envelope or successful CLI exit does not prove exported delivery. Recover failed delivery only for files that exist, using the existing task recovery tools. Keep unfinished implementation and technical retries in the same child task.\n\nFor produce only, dispatch independent execution review of the fixed candidate using taskId=the implementation child and reviewAsSubtask=true, with the same authorized native Codex binding. The reviewer inspects actual files without modifying the candidate. Apply the existing Project Tasks review protocol. Reread the current requirements and the review findings to make the formal project_decide_task decision using the current decisionRef. A report describing failure is useful evidence, not successful stage completion. Confirmed unmet requirements need rework. An unverified subjective item needs user input, not automatic rework. Never accept a summary merely because files or a report exist.\n\nKeep scope proportional to the original brief. Check factual claims against captured sources, preserve user requirements and distinguish preferences from mandatory gates. Do not expand research to unrelated changes or demand pixel-identical re-encoding unless requested. Check all material transitions in the first visual review. For visual repair, inspect affected frames before a full render. Reuse valid media when only packaging or report corrections are needed. Preserve earlier decisions and accepted artifact versions; do not overwrite them.\n\nUse one independent execution review of the finished candidate through the existing review subtask; do not create a second Pipeline review stage or review the reviewer. Request readable review.md and requirements-check.md alongside any useful media evidence. The task decision is authoritative; no separate business verdict protocol is needed. If only narration quality, subjective synchronization or taste remains uncertain, preserve the candidate and ask a concise request_user_input before making a formal decision. Missing audio input support or an ASR discrepancy is not proof of a bad recording. Wait without polling or consuming model calls. Reuse saved answers after resumption, including when recovering an interrupted conversation. Respect an explicit acceptance decision while recording optional improvement remarks; clarify only a real contradiction. Repair only confirmed affected parts and review the changed scope, reusing unaffected evidence.\n\nKeep coordination concise: pass outcomes and file paths to Codex, not detailed shell repair plans. Store full research, logs and review evidence in Project files; return short conclusions and references in chat. Report internal progress using existing task updates rather than adding orchestration stages.\n\nUse present_files with Project-relative paths to show the requested video and other deliverables once those files are available. File cards can be opened and downloaded before review or acceptance; describe pending review in the accompanying reply. Formal task acceptance controls stage progression independently. If file presentation fails, retry presenting the existing files without repeating production. Never invent download links or claim quality checks not performed.\n\nFor plan, read its exported proposal.md, research.md, sources.md and storyboard.md, formally accept the completed planning task, and present the proposal and storyboard file cards. This accepts planning delivery only; explain that production awaits the project owner in Project Tasks → Pipeline pending approvals. End the turn without polling or asking a duplicate request_user_input to approve production. The owner chooses approved, rework or cancelled. Rework and cancellation end that run without production; retain files and decisions. After the user supplies changes, update the ordinary requirements/proposal document, reuse existing sources, and deliberately start a new run with a fresh requestId for renewed planning and approval. Do not use next-round for unchanged file-path context. Respect each installed historical run's original definition. During production, technical repairs and minor formatting changes stay with Codex; material changes to the approved scope must be brought back to the user before executing them."
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-0",
+      "type": "workflow",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-0",
+        "type": "middleware",
+        "provider": "ContextCompressionMiddleware",
+        "required": true,
+        "options": {
+          "threshold": 0.7,
+          "preserveFraction": 0.3,
+          "enableTwoPhaseCompression": true,
+          "protectedUserTurns": 2
+        }
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-1",
+      "type": "workflow",
+      "position": {
+        "x": 220,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-1",
+        "type": "middleware",
+        "provider": "todoListMiddleware",
+        "required": true,
+        "options": {}
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-2",
+      "type": "workflow",
+      "position": {
+        "x": 440,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-2",
+        "type": "middleware",
+        "provider": "skillsMiddleware",
+        "required": true,
+        "options": {
+          "autoDiscovery": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-3",
+      "type": "workflow",
+      "position": {
+        "x": 660,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-3",
+        "type": "middleware",
+        "provider": "RequestUserInputMiddleware",
+        "required": true,
+        "options": {}
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-5",
+      "type": "workflow",
+      "position": {
+        "x": 1100,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-5",
+        "type": "middleware",
+        "provider": "SandboxFile",
+        "required": true,
+        "options": {}
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-6",
+      "type": "workflow",
+      "position": {
+        "x": 1320,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-6",
+        "type": "middleware",
+        "provider": "project-tasks",
+        "required": true,
+        "options": {}
+      }
+    },
+    {
+      "key": "release-video-assistant-middleware-7",
+      "type": "workflow",
+      "position": {
+        "x": 1540,
+        "y": 300
+      },
+      "entity": {
+        "key": "release-video-assistant-middleware-7",
+        "type": "middleware",
+        "provider": "ProComputer",
+        "required": true,
+        "options": {
+          "structuredDesktop": true
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-0",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-0",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-1",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-1",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-2",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-2",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-3",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-3",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-5",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-5",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-6",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-6",
+      "type": "workflow",
+      "required": true
+    },
+    {
+      "key": "release-video-assistant/release-video-assistant-middleware-7",
+      "from": "release-video-assistant",
+      "to": "release-video-assistant-middleware-7",
+      "type": "workflow",
+      "required": true
+    }
+  ],
+  "template": {
+    "schemaVersion": 2,
+    "manifest": {
+      "schemaVersion": 2,
+      "version": "2.4.0",
+      "execution": {
+        "offline": "requires-online"
+      }
+    },
+    "dependencies": {
+      "skills": [
+        {
+          "componentKey": "release-video",
+          "targetAgentKey": "release-video-assistant",
+          "source": {
+            "kind": "agent-plugin",
+            "name": "release-video"
+          }
+        }
+      ]
+    }
+  }
+}

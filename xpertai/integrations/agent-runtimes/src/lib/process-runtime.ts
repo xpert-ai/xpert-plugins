@@ -13,7 +13,8 @@ import type {
 } from '@xpert-ai/plugin-sdk'
 import type { AgentOutputDelivery } from '@xpert-ai/plugin-sdk'
 import { runtimeCompletion } from './runtime-completion.js'
-import { RuntimeProfiles, type RuntimeProvider, type RuntimeProfile } from './managed-profiles.js'
+import { publicDiagnostic } from './computer-completion.js'
+import type { RuntimeProfiles, RuntimeProfile } from './managed-profiles.js'
 import type { AgentRuntimeDeployment } from '@xpert-ai/plugin-sdk'
 export type ProcessProfile = RuntimeProfile & Exclude<AgentRuntimeDeployment, { type: 'service' }>
 import { JsonlProcess, type WireMessage } from './jsonl-process.js'
@@ -40,14 +41,9 @@ export interface ProcessRun {
 @Injectable()
 export class ProcessRuntime implements OnModuleDestroy {
   readonly runs = new Map<string, ProcessRun>()
-  constructor(private readonly profiles: RuntimeProfiles) {}
-
-  managedProfiles(provider: RuntimeProvider) {
-    return this.profiles.managedProfiles(provider)
-  }
-  async profile(request: AgentRuntimeStart, context: AgentRuntimeContext, provider: RuntimeProvider) {
-    const profile = this.profiles.profile(request, context, provider)
-    const deployment = await this.profiles.deployment(profile, context)
+  async profile(request: AgentRuntimeStart, context: AgentRuntimeContext, profiles: RuntimeProfiles) {
+    const profile = profiles.profile(request, context)
+    const deployment = await profiles.deployment(profile, context)
     if (deployment.type === 'service') throw new Error('Process/SDK deployment required')
     return { ...deployment, ...profile }
   }
@@ -89,9 +85,12 @@ export class ProcessRuntime implements OnModuleDestroy {
         (message) => onMessage(run, message),
         (proof) => {
           run.exited = true
-          const final = run.resultObservation ?? {
-            status: run.cancellationRequested ? ('cancelled' as const) : ('unknown' as const)
-          }
+          const final: AgentRuntimeObservation =
+            proof?.state === 'not_started'
+              ? { status: 'failed', error: 'The process supervisor confirmed that no agent process was started.' }
+              : run.resultObservation ?? {
+                  status: run.cancellationRequested ? 'cancelled' : 'unknown'
+                }
           this.publish(run, {
             ...final,
             ...(proof && terminal(final) && run.observation.handle
@@ -101,7 +100,9 @@ export class ProcessRuntime implements OnModuleDestroy {
           })
           clearTimeout(run.timer)
           void run.writes.finally(() => {
-            if (run.persisted) this.runs.delete(context.invocationId)
+            // Retain unresolved observations until they can be reconciled. Losing the process
+            // alone must not erase its diagnostic or imply that its descendants have stopped.
+            if (run.persisted && terminal(run.observation)) this.runs.delete(context.invocationId)
           })
         }
       )
@@ -117,8 +118,9 @@ export class ProcessRuntime implements OnModuleDestroy {
     return run
   }
 
-  async failedLaunch(run: ProcessRun) {
-    this.publish(run, { status: 'unknown', error: 'Agent launch outcome is uncertain; do not replay' })
+  async failedLaunch(run: ProcessRun, cause: unknown) {
+    const diagnostic = cause instanceof Error ? publicDiagnostic(cause.message) : 'Unknown launch error'
+    this.publish(run, { status: 'unknown', error: `Agent launch outcome is uncertain; do not replay. ${diagnostic}` })
     run.process.stop()
     await run.writes
   }
@@ -135,25 +137,18 @@ export class ProcessRuntime implements OnModuleDestroy {
     return cwd
   }
 
-  assertReceipt(handle: AgentRuntimeHandle, context: AgentRuntimeContext, provider: RuntimeProvider) {
-    if (handle.metadata?.provider !== provider || !this.profiles.receiptProfile(handle, context, provider))
+  assertReceipt(handle: AgentRuntimeHandle, context: AgentRuntimeContext, profiles: RuntimeProfiles) {
+    if (handle.metadata?.provider !== profiles.provider || !profiles.receiptProfile(handle, context))
       throw new Error('Invalid managed process receipt')
   }
 
-  private provider(handle: AgentRuntimeHandle): RuntimeProvider {
-    const provider = handle.metadata?.provider
-    if (provider !== 'codex' && provider !== 'pi' && provider !== 'claude-code')
-      throw new Error('Invalid process provider receipt')
-    return provider
-  }
-
-  find(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    const profile = this.profiles.receiptProfile(handle, context, this.provider(handle))
-    if (!profile) throw new Error('Managed process receipt is unavailable')
+  find(handle: AgentRuntimeHandle, context: AgentRuntimeContext, profiles: RuntimeProfiles) {
+    this.assertReceipt(handle, context, profiles)
     const run = this.runs.get(handle.metadata?.operationId?.toString() ?? context.invocationId)
     if (
       run &&
       (run.context.invocationId !== context.invocationId ||
+        run.profile.provider !== profiles.provider ||
         !isDeepStrictEqual(run.context.scope, context.scope) ||
         !executionRuntimeTargetsEqual(run.context.executionTarget, context.executionTarget) ||
         run.observation.handle?.sessionId !== handle.sessionId ||
@@ -164,11 +159,15 @@ export class ProcessRuntime implements OnModuleDestroy {
     return run
   }
 
-  async inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext): Promise<AgentRuntimeObservation> {
-    const run = this.find(handle, context)
+  async inspect(
+    handle: AgentRuntimeHandle,
+    context: AgentRuntimeContext,
+    profiles: RuntimeProfiles
+  ): Promise<AgentRuntimeObservation> {
+    const run = this.find(handle, context, profiles)
     if (run?.exited) {
       await context.checkpoint(run.observation)
-      this.runs.delete(context.invocationId)
+      if (terminal(run.observation)) this.runs.delete(context.invocationId)
     }
     return run
       ? run.observation

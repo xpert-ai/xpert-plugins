@@ -4,12 +4,10 @@ import 'reflect-metadata'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CodexComputerRuntimeStrategy } from '../dist/lib/codex-computer.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
-function fixture() {
-  const profiles = new RuntimeProfiles()
-  const strategy = new CodexComputerRuntimeStrategy(profiles)
+function fixture(version = '0.159.2') {
+  const strategy = new CodexComputerRuntimeStrategy()
   const receipt = supervisedReceipt({
     version: 2,
     invocationId: 'invocation',
@@ -18,7 +16,7 @@ function fixture() {
     grantId: 'grant',
     executionDirectory: '/workspace/isolated',
     workingDirectory: '/workspace/isolated',
-    tool: { id: 'codex', version: '0.159.2' }
+    tool: { id: 'codex', version }
   })
   const calls = [],
     snapshots = []
@@ -67,6 +65,17 @@ function fixture() {
   }
   return { strategy, context, request, runner, calls, snapshots, setOutput: (value) => (output = value) }
 }
+
+test('Computer Codex declares minimum compatibility and retains the concrete upgraded tool receipt', async () => {
+  const f = fixture('0.174.0')
+  assert.deepEqual(f.strategy.capabilities.executionTools[0].versions, ['>=0.159.2'])
+  const { handle } = await f.strategy.start(f.request, f.context)
+  assert.equal(handle.runner.tool.version, '0.174.0')
+  const result = await f.strategy.inspect(handle, f.context)
+  assert.equal(result.status, 'succeeded')
+  assert.equal(result.result.text, 'done')
+  assert.equal(f.calls.filter(x => x === 'POST').length, 1)
+})
 
 test('Computer Codex checkpoints before dispatch and exports before cleanup; replay only inspects', async () => {
   const f = fixture()
@@ -286,16 +295,60 @@ test('Computer Codex recovers checkpointed results without replaying or reading 
   assert.equal(f.calls.filter(x => x === 'POST').length, 1)
 })
 
-test('Computer Codex cancellation preserves an already checkpointed outcome in completion evidence', async () => {
-  const f = fixture()
-  const { handle } = await f.strategy.start(f.request, f.context)
-  const result = await f.strategy.cancel(handle, {
-    ...f.context,
-    settlement: { status: 'succeeded', result: { text: 'verified result' } }
-  })
-  assert.equal(result.status, 'cancelled')
-  assert.equal(result.controlEvidence.outcome, 'succeeded')
-  assert.deepEqual(result.controlEvidence.target, f.context.executionTarget)
+test('Computer Codex cancellation settles the saved outcome with matching proof and durable output', async () => {
+  for (const status of ['succeeded', 'failed', 'cancelled']) {
+    const f = fixture()
+    const { handle } = await f.strategy.start(f.request, f.context)
+    const settlement = {
+      status,
+      result: { text: 'saved result', export: { mode: 'none', status: 'not_requested' } },
+      ...(status === 'failed' ? { error: 'saved failure' } : {})
+    }
+    f.runner.request = async () => { throw Error('service already exited') }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await f.strategy.cancel(handle, { ...f.context, settlement })
+      assert.equal(result.status, status)
+      assert.equal(result.controlEvidence.outcome, result.status)
+      assert.deepEqual(result.result, settlement.result)
+      assert.equal(result.error, settlement.error)
+      assert.deepEqual(result.handle, handle)
+      assert.equal(result.controlEvidence.subject.id, f.context.invocationId)
+      assert.deepEqual(result.controlEvidence.target, f.context.executionTarget)
+      assert.equal(result.controlEvidence.receiptKey, `runner:${handle.runner.processId}`)
+    }
+    assert.equal(f.calls.filter(call => call === 'POST').length, 1)
+  }
+})
+
+test('Computer Codex cancellation never releases a saved outcome before matching descendant cleanup', async () => {
+  for (const status of ['succeeded', 'failed', 'cancelled']) {
+    const f = fixture()
+    const { handle } = await f.strategy.start(f.request, f.context)
+    const exited = await f.runner.stop()
+    const settlement = { status, result: { text: 'saved result' }, error: 'saved diagnostic' }
+    for (const stopped of [
+      { state: 'stopping' },
+      { state: 'unknown' },
+      { state: 'exited' },
+      { state: 'exited', completion: { ...exited.completion, processId: 'other' } },
+      { state: 'exited', completion: { ...exited.completion,
+        environment: { ...exited.completion.environment, instanceId: 'replacement' } } }
+    ]) {
+      f.runner.stop = async () => stopped
+      const result = await f.strategy.cancel(handle, { ...f.context, settlement })
+      assert.equal(result.status, stopped.state === 'stopping' ? 'cancelling' : 'unknown')
+      assert.equal(result.controlEvidence, undefined)
+      assert.deepEqual(result.result, settlement.result)
+      assert.equal(result.error, settlement.error)
+    }
+    f.runner.stop = async () => { throw Error('cleanup unavailable') }
+    await assert.rejects(f.strategy.cancel(handle, { ...f.context, settlement }), /cleanup unavailable/)
+    f.runner.stop = async () => exited
+    const recovered = await f.strategy.cancel(handle, { ...f.context, settlement })
+    assert.equal(recovered.status, status)
+    assert.equal(recovered.controlEvidence.outcome, status)
+    assert.equal(f.calls.filter(call => call === 'POST').length, 1)
+  }
 })
 
 test('Computer Codex exports a report-only selection without restarting the task', async () => {
@@ -387,4 +440,50 @@ test('a nonzero process exit is attributed to execution even if its protocol log
   const result = await f.strategy.inspect(handle, f.context)
   assert.equal(result.status, 'failed')
   assert.match(result.error, /process_exit_nonzero.*7/)
+})
+
+
+test('Codex exposes ongoing errors to the coordinator without cancelling or replaying and clears them after activity', async () => {
+  const f = fixture()
+  const started = await f.strategy.start(f.request, f.context)
+  f.setOutput({ state: 'running', events: [{ type: 'turn.started' }] })
+  assert.equal((await f.strategy.inspect(started.handle, f.context)).progress.phase, 'awaiting_activity')
+  f.setOutput({ state: 'running', events: [{ type: 'error', message: 'Reconnecting... Bearer private-token' }] })
+  const retrying = await f.strategy.inspect(started.handle, f.context)
+  assert.equal(retrying.status, 'running')
+  assert.equal(retrying.progress.phase, 'cli_error')
+  assert.match(retrying.progress.summary, /Reconnecting/)
+  assert.doesNotMatch(retrying.progress.summary, /private-token/)
+  assert.equal(f.calls.includes('stop'), false)
+  f.setOutput({ state: 'running', events: [
+    { type: 'error', message: 'previous failure' },
+    { type: 'item.started', item: { id: 'command', type: 'command_execution' } }
+  ] })
+  const recovered = await f.strategy.inspect(started.handle, f.context)
+  assert.equal(recovered.progress.phase, 'working')
+  assert.equal(recovered.progress.summary, undefined)
+  assert.equal(f.calls.filter(call => call === 'POST').length, 1)
+})
+
+
+test('attention is stable across polls, concurrent first reads and restart, and changes after recovery', async () => {
+  const f = fixture()
+  const started = await f.strategy.start(f.request, f.context)
+  f.setOutput({ state: 'running', events: [{ type: 'error', message: 'Reconnecting... waiting for network' }] })
+  const [first, concurrent] = await Promise.all([
+    f.strategy.inspect(started.handle, f.context), f.strategy.inspect(started.handle, f.context)
+  ])
+  assert.ok(first.progress.attention.id)
+  assert.equal(first.progress.attention.id, concurrent.progress.attention.id)
+  f.setOutput({ state: 'running', previewTruncated: true, events: [{ type: 'error', message: 'Reconnecting... another attempt' }] })
+  const repeated = await f.strategy.inspect(JSON.parse(JSON.stringify(first.handle)), f.context)
+  assert.equal(repeated.progress.attention.id, first.progress.attention.id)
+  f.setOutput({ state: 'running', events: [{ type: 'item.completed', item: { type: 'agent_message', text: 'Working again' } }] })
+  const clear = await f.strategy.inspect(repeated.handle, f.context)
+  assert.equal(clear.progress.attention, undefined)
+  f.setOutput({ state: 'running', events: [{ type: 'error', message: 'Reconnecting... waiting for network' }] })
+  const later = await f.strategy.inspect(clear.handle, f.context)
+  assert.notEqual(later.progress.attention.id, first.progress.attention.id)
+  assert.equal(f.calls.includes('stop'), false)
+  assert.equal(f.calls.filter(call => call === 'POST').length, 1)
 })

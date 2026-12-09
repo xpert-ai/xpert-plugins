@@ -76,7 +76,7 @@
     "tslib": "^2.3.0",
     "xlsx": "^0.18.5",
     "yjs": "13.6.31",
-    "@xpert-ai/artifact-tool": "^0.1.1"
+    "@xpert-ai/artifact-tool": "workspace:^"
   },
   "peerDependencies": {
     "@langchain/core": ">=0.3.0",

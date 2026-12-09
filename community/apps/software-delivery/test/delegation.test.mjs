@@ -127,8 +127,8 @@ test('native dispatch defines the CLI boundary without executable text to transc
   } } }
   const result = await middleware.wrapToolCall(request, async r => r)
   assert.deepEqual({ ...result.toolCall.args, instructions: request.toolCall.args.instructions }, request.toolCall.args)
-  assert.match(result.toolCall.args.instructions, /你就是运行在项目 Computer 内的 Codex CLI/)
-  assert.match(result.toolCall.args.instructions, /不得重写或转抄脚本/)
+  assert.match(result.toolCall.args.instructions, /you are Codex CLI running inside the project Computer/)
+  assert.match(result.toolCall.args.instructions, /Do not rewrite or transcribe the script/)
   assert.ok(result.toolCall.args.instructions.length < 1500)
   const other = { toolCall: { ...request.toolCall, name: 'project_recover_task_delivery' } }
   assert.equal(await middleware.wrapToolCall(other, async r => r), other)

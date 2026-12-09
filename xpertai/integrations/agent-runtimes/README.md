@@ -3,7 +3,7 @@
 ## Automatic runtime selection
 
 Install the plugin and add `AgentInvocation` middleware with empty options (`{}`).
-There is no plugin configuration schema or binding form. All original backends are
+Optional `codexPresets` plugin configuration declares named native Codex recommendations; no binding form is needed. All original backends are
 retained: Codex App Server, Claude Agent SDK, Pi RPC, external OpenCode, and the six
 Computer adapters. Codex/Claude interactive approvals retain their host interaction
 flow; Computer transports keep their noninteractive behavior.
@@ -38,7 +38,7 @@ strategy does not guess an external URL: a service-owning installed strategy
 provides the `service` spec through `resolveManagedDeployment`; without that
 connection the remote preset is unavailable. The service must share the generated
 workspace volume at the same canonical path. Computer continues to use its existing
-host runner and platform model gateway; direct transports retain their own model
+host runner and selected account connection; native presets reject Model Gateway fallback; direct transports retain their own model
 and credential behavior.
 
 Resolution is read-only and follows actor authorization. Settings must remain stable
@@ -216,6 +216,8 @@ and limits. That Qwen-only result does not qualify the later Kimi/CodeBuddy adap
 
 Computer Qwen Code, Codex, CodeBuddy, Kimi Code, Claude Code and OpenCode declare activity version 1 (`presentation: coding`). With a matching host, adapters map allowlisted public text/tool/command/file events into `context.activity`, persist a source checkpoint and flush final activity before recording the result and stopping the runner. No extra Activity Provider registry is required. Hosts without the optional recorder keep the normal execution/result flow.
 
+Codex `error`, `turn.failed` and error items are projected as bounded, redacted diagnostics. While the process remains active, its progress exposes `cli_error` with the original diagnostic summary; later activity clears that current summary. These observations do not automatically cancel the process or imply terminal failure. The coordinating Assistant can read them through Project Task observations and decide whether to wait, investigate or use the host's execution-control tool. A new invocation uses the current model gateway policy; changing that policy does not rewrite a running CLI's launch configuration.
+
 Qwen/Codex consume the paged Computer JSONL bridge; a source generation change or lost buffer is reported as a gap. Qwen's own long-output preview marker remains explicitly truncated. OpenCode reconciles cumulative parts for the current parent message; a bounded latest-message fallback records a source gap rather than claiming full coverage. Only explicit protocol fields become command/file details. Hidden reasoning is excluded; an unrecognized tool remains a generic tool.
 
 Direct background calls emit one host-owned execution Resource Card. Project dispatch already supplies its execution card, so it does not emit a duplicate. Final non-file summaries live in the independent execution view; delivered file artifacts keep their existing cards.
@@ -293,6 +295,8 @@ This change requires the published host/SDK **3.28.0** `completionEvidence: 2` c
 
 Local process profiles now require Python 3. The Linux supervisor adopts orphaned descendants, including children that leave the original process group, and reports completion only after reaping the entire owned family. Claude uses the installed SDK's `spawnClaudeCodeProcess` hook. Platforms without this supervision capability, including the current macOS fallback, can stop the known process group but return `unknown` without descendant evidence. Use a verified Linux/Computer path when confirmed termination is required.
 
+Unconfirmed process observations retain their bounded, redacted launch diagnostic across repeated status and cancellation requests. A missing acknowledgement remains `unknown` while the original stop intent is preserved; it does not authorize replay. Only a supervisor receipt confirming `not_started` classifies an unavailable executable as failed before launch. Confirmed terminal observations can be released after persistence.
+
 Computer adapters require a new runner receipt with `supervision: 1` and matching invocation/process/environment-instance evidence. Legacy `exited` replies remain unconfirmed. Persisted business outcomes survive cleanup and are consumed on recovery without another prompt. Remote OpenCode creates one session per invocation; legacy, mismatched-generation or reused sessions are not aborted. Its `abort=true` and idle responses do not certify remote background-tool exit, so this remote mode does not claim strong completion support.
 
 Pause drains already admitted turns and their required synchronous dependencies; it does not send cancellation or suspend a process in the middle of a tool. The host owns pause/resume admission and independent/shared task boundaries.
@@ -306,3 +310,23 @@ NX_DAEMON=false corepack pnpm exec nx run agent-runtimes:verify-source
 ```
 
 The optional guest image runs the process protocol fixtures and installed Claude SDK transport in a disposable network-isolated Linux container. It does not invoke real model services or establish full provider CLI acceptance. The normal verifier also loads and unloads the built plugin through `plugin-dev-harness`. No publishing, installation into a running platform, or deployment is performed.
+
+Codex Computer diagnostics also expose a typed `progress.attention` episode. Consecutive observed errors reuse its persisted identity across polling, truncated previews and restart; observed productive activity clears it, and a later episode receives a new identity. The host can durably wake the originating Assistant to inspect current evidence and decide whether to wait or stop. No error text or retry count automatically cancels or relaunches the CLI. Requires a host with Runtime attention delivery support; verify the loaded host and plugin together when deploying locally.
+
+## Codex CLI compatibility
+
+Computer Codex declares `>=0.159.2` in `executionTools.versions`. A host with standard SemVer range support uses this declaration consistently for discovery, tool status and launch, without imposing an upper bound. The host still selects the concrete CLI version and executable through its policy and probes the installed binary; this range neither installs a CLI nor changes authentication or permissions. Exact declarations from other adapters remain exact. Prereleases require explicit admission. Protocol tests cover 0.159.2 and 0.174.0; a minimum range does not establish that every future release has been tested.
+
+Upgrade the host matcher and this plugin together. Hosts that compare version strings literally or require every range to have an upper bound cannot interpret this declaration correctly. A rejected version should report the configured version and supported range before any task starts.
+
+## Native Codex preset configuration
+
+Each runtime strategy owns its managed profile declarations. The shared `RuntimeProfiles` helper is instantiated with that provider's identity and declarations; it has no global preset catalog, provider whitelist, installation configuration, or Codex-specific option checks. It resolves references, checks workspace/environment/version consistency, and preserves accepted profile versions. Discovery returns copies so callers cannot mutate the provider's declarations.
+
+`codex-computer.profiles.ts` owns the Codex preset schema, built-in native preset, and startup option validation. Plugin registration composes the provider schema and injects only `codexPresets` into `CodexComputerRuntimeStrategy`. Other providers neither receive nor read that configuration. `ProcessRuntime` receives the calling strategy's profile resolver for launch and receipt checks; it rejects receipts belonging to a different provider. Adding another provider does not require editing these common helpers or adding a platform capability.
+
+`managed-codex-native` uses the existing native account with a `high` reasoning recommendation and no fixed model. `managed-codex-computer` retains its previous unconfigured behavior. Additional named presets are configured under `codexPresets` with `reference`, `version`, `title` and strict `options` (`type: codex`, wire `version: 1`, `authentication: native`, optional model/modelSize/modelSizeMap/reasoningEffort). Built-in `managed-` names are reserved; duplicate references are rejected. Commands, credentials, permissions and arbitrary argument lists are not options.
+
+Templates reference a provider and preset from their plugin middleware options. They do not extend Xpert.options. The host must support `ManagedAgentRuntimeProfile.configuration`, cloning it to `AgentTarget.configuration.providerOptions` and incorporating its canonical content into binding identity. The existing scoped runtime API supplies authorization; this is not an access grant. Preset edits create new targets, while accepted invocations retain their original options. Current preset lookup still controls availability, and disabling a preset fences all revisions. Direct process/SDK/service deployment revocation remains unchanged.
+
+The Codex provider validates options before asking the Computer to start. Pro Computer independently validates its launch boundary, reads the effective native model catalog, prioritizes saved account model/effort over preset recommendations, and stores its effective selection in its private receipt. It does not query Assistant settings, rewrite account configuration, change authentication, or use Model Gateway for a native preset. Missing provider options on a configured preset are an error, including on a host without snapshot support. The runner must explicitly advertise `providerConfigurationVersions.codex` containing wire version `1`; the provider checks this before any runner start. An old executor cannot silently ignore the native constraint.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,18 @@ const { load: yaml } = changesetsRequire('js-yaml');
 const json = async (path) => JSON.parse(await readFile(join(repo, path), 'utf8'));
 const text = (path) => readFile(join(repo, path), 'utf8');
 const artifactName = '@xpert-ai/artifact-tool';
+
+test('Office resolves the shared XLSX implementation from the locked workspace dependency', async () => {
+  const office = await json('xpertai/apps/office-editor/package.json');
+  const lock = yaml(await text('xpertai/pnpm-lock.yaml'));
+  assert.equal(office.dependencies[artifactName], 'workspace:^');
+  assert.deepEqual(lock.importers['apps/office-editor'].dependencies[artifactName], {
+    specifier: 'workspace:^', version: 'link:../../../packages/artifact-tool'
+  });
+  const officeRequire = createRequire(join(repo, 'xpertai/apps/office-editor/package.json'));
+  assert.equal(await realpath(officeRequire.resolve(`${artifactName}/xlsx`)),
+    await realpath(join(repo, 'packages/artifact-tool/src/xlsx.mjs')));
+});
 
 test('only the official workspace discovers artifact-tool for publication', async () => {
   const official = await getPackages(join(repo, 'xpertai'));
