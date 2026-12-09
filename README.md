@@ -86,12 +86,12 @@ This repository uses `.github/workflows/release-plugin.yml` to release plugins i
 3. Check pending release plan locally:
    - `pnpm exec changeset status`
 4. Submit PR with both code changes and `.changeset/*.md`, then merge into `main`.
-5. Workflow will create or update the release PR (`changeset-release/main`) with version bumps.
+5. One job updates the shared release PR (`changeset-release/main`) with all pending changesets from both workspaces on `main`, even when the latest push changed only one workspace.
 6. Merge the release PR into `main`; workflow then publishes changed packages to npm.
 
 Notes:
 
-- If logs show `No changesets found`, the merged commit did not contain a valid `.changeset/*.md` for that workspace.
+- A manual workflow run selects which eligible workspaces to publish. The shared release PR always includes pending changesets from both workspaces.
 - If logs show `ENEEDAUTH`, verify npm Trusted Publisher settings for that package.
 
 ### New Package Checklist (Required)

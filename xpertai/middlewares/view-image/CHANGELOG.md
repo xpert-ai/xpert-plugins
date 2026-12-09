@@ -1,5 +1,11 @@
 # @xpert-ai/plugin-view-image
 
+## 0.1.4
+
+### Patch Changes
+
+- 00a36f6: Declare descriptive image-viewing activity and participant-visible immutable image attachments for the ChatKit timeline.
+
 ## 0.1.3
 
 ### Patch Changes
