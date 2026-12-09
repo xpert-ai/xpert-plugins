@@ -118,13 +118,13 @@ This native plugin registers `lark` through `@NotificationChannel`, independentl
 
 The channel keeps the package-independent `lark` identifier and uses the shared strategy discovery and lifecycle through `BaseStrategyRegistry`. Cross-plugin collisions are checked during registration. Sending reuses this plugin's existing `LarkChannelStrategy`.
 
-The provider requires the SDK/contracts build containing `NotificationChannel` and v2 decision evidence. Before publishing, release those shared packages, set this plugin's minimum peer/dev versions to the actual published release and regenerate its lockfile. Do not infer compatibility from the currently published package versions. Validate and deploy the platform, clients and this plugin as one candidate; an older host cannot load this provider. The platform migration upgrades saved configuration and retains history. Uncertain sends are not replayed, and older cards should be handled through their in-app action.
+The provider requires SDK/contracts **3.42.0 or newer**, which exports `NotificationChannel` and v2 decision evidence. Builds use the published 3.42.0 packages, and the host must satisfy the same minimum peer versions. Release dependency CI builds and tests Lark against the locked dependencies. Validate and deploy the platform, clients and this plugin as one candidate; an older host cannot load this provider. The platform migration upgrades saved configuration and retains history. Uncertain sends are not replayed, and older cards should be handled through their in-app action.
 
 本插件通过独立的 `@NotificationChannel` 注册飞书通知渠道，提供机器人选择、发送/审批模式、已确认 OAuth 身份校验、通讯录回退、私聊消息及卡片收发。飞书 SSO 插件仍只负责认证绑定。平台负责权限、投递记录和业务审批，不解释飞书 ID 或卡片协议。
 
 渠道保留独立于插件包名的 `lark` 标识，通过 `BaseStrategyRegistry` 复用策略发现与生命周期，在注册阶段检查跨插件名称冲突；消息发送继续复用本插件已有的 `LarkChannelStrategy`。
 
-此 Provider 依赖包含 `NotificationChannel` 与 v2 回复证据的 SDK/contracts。发布前须先发布共享包，将插件最低 peer/dev 版本调整为该实际发布版本，再生成 lockfile；验证并协调升级平台、客户端与插件。旧宿主不能加载此 Provider。配置升级保留历史，不重发结果未知的尝试；旧卡片的待办可在站内处理。
+此 Provider 要求 SDK/contracts **3.42.0 或更新版本**，其中包含 `NotificationChannel` 与 v2 回复证据。构建使用已发布的 3.42.0 包，宿主须满足相同的最低 peer 版本；发布依赖 CI 会基于锁定依赖构建并测试 Lark。验证并协调升级平台、客户端与插件，旧宿主不能加载此 Provider。配置升级保留历史，不重发结果未知的尝试；旧卡片的待办可在站内处理。
 
 ### Localization / 国际化
 

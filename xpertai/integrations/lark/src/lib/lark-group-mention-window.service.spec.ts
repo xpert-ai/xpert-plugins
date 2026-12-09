@@ -121,6 +121,7 @@ describe('LarkGroupMentionWindowService', () => {
 	})
 
 	it('merges multiple group mentions into one flushed context', async () => {
+		const localMidnight = new Date(2024, 2, 10, 0, 0, 0).getTime()
 		const { service, scopeQueue, larkChannel } = createService({
 			maxMessages: 2
 		})
@@ -129,7 +130,8 @@ describe('LarkGroupMentionWindowService', () => {
 			createContext({
 				eventDispatchRefs: [{ id: 'intent-1', binding: 'b', revision: 1, xpertId: 'x', ownerId: 'u' }],
 				currentInboundLogIds: ['log-1'],
-				historyBefore: '2026-07-15T08:00:00.000Z'
+				historyBefore: '2026-07-15T08:00:00.000Z',
+				message: { message: { message_id: 'm-1', create_time: String(localMidnight) } }
 			})
 		)
 		await service.ingest(
@@ -144,7 +146,7 @@ describe('LarkGroupMentionWindowService', () => {
 				message: {
 					message: {
 						message_id: 'm-2',
-						create_time: '1710000002000'
+						create_time: String(localMidnight + 2000)
 					}
 				}
 			})
