@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-ev-motor-lifecycle",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "description": "Sample-driven EV traction motor order, engineering, delivery and field quality workflow",
   "author": "XpertAI",

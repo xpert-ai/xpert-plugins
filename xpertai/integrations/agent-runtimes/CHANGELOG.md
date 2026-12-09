@@ -1,5 +1,19 @@
 # @xpert-ai/plugin-agent-runtimes
 
+## 0.4.4
+
+### Patch Changes
+
+- afe17fe: Declare LangChain Core, NestJS Common, Zod, reflect-metadata and RxJS as runtime dependencies so Agent Runtimes installations resolve these libraries without relying on host-provided or transitive dependencies. Keep the Xpert SDK, contracts and Claude Agent SDK peer dependencies unchanged.
+- 94c8c89: Keep a Codex Computer task's saved outcome and output when cancellation finishes descendant cleanup, so its terminal status matches the completion evidence. Incomplete cleanup remains nonterminal.
+- d87c113: Declare Codex CLI compatibility as >=0.159.2 without an upper bound. Use the host's standard SemVer matcher while retaining concrete executable selection and version probing.
+- 812244e: Add provider-owned native Codex presets with validated model, reasoning effort, and explicit model-size mappings. Consume immutable authorized runtime configuration snapshots and require the Computer runner to advertise support before starting, so native account constraints cannot silently fall back to Model Gateway. Keep Coding options out of generic Assistant, Project, and Pipeline configuration.
+
+  Move managed profile declarations into each runtime provider and keep shared profile/process helpers independent of provider catalogs and option schemas. Inject preset configuration only into Codex Computer and validate process receipt ownership against the calling provider.
+
+- aaae3bc: Expose bounded Codex diagnostics and stable attention episodes without treating a live process diagnostic as termination or replay authorization. Runtime attention delivery requires matching host contracts and must be release-qualified before publication.
+- 70317d0: Retain unresolved process observations and bounded launch diagnostics across repeated inspection. Only discard confirmed terminal receipts, and classify a supervisor-confirmed unstarted process as failed.
+
 ## 0.4.2
 
 ### Patch Changes
