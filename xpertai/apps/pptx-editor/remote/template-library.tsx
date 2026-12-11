@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Textarea, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Tabs, TabsList, TabsTrigger, Checkbox } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowLeft, ArrowUp, ArrowDown, Upload, Plus, Loader2, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ArrowDown, Upload, Plus, Loader2, ExternalLink } from '@xpert-ai/plugin-shadcn-ui'
 import { z } from 'zod/v3'
 import { action, command, fileAction, notify } from './bridge'
 import { t, useLocale } from './i18n'

@@ -81,7 +81,6 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "tailwindcss": "4.3.2",
-    "@tailwindcss/cli": "4.3.2",
-    "lucide-react": "1.24.0"
+    "@tailwindcss/cli": "4.3.2"
   }
 }

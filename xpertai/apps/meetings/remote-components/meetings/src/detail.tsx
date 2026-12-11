@@ -29,7 +29,7 @@ import {
   Radio,
   Search,
   FileText,
-} from "lucide-react";
+} from "@xpert-ai/plugin-shadcn-ui";
 import type { MeetingDto } from "../../../src/domain";
 import { action, command } from "./bridge";
 import { errorText } from "./i18n";

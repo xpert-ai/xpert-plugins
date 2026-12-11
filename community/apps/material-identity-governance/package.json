@@ -2,7 +2,7 @@
   "name": "@xpert-ai/plugin-material-identity-governance",
   "version": "0.1.0",
   "private": true,
-  "description": "\u6c7d\u8f66\u96f6\u90e8\u4ef6\u7269\u6599\u8eab\u4efd\u548c\u4e3b\u6570\u636e\u6cbb\u7406 Agentic App",
+  "description": "汽车零部件物料身份和主数据治理 Agentic App",
   "author": "XpertAI",
   "license": "AGPL-3.0",
   "repository": {
@@ -86,7 +86,6 @@
   "dependencies": {
     "echarts": "5.6.0",
     "yaml": "2.9.0",
-    "lucide-react": "1.24.0",
     "tailwindcss": "^4.3.3",
     "@tailwindcss/cli": "^4.3.3"
   }

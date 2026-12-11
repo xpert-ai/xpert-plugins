@@ -1,5 +1,5 @@
 import { Button, Input, Textarea, Label } from '@xpert-ai/plugin-shadcn-ui'
-import { Bold, Italic, Trash2, ArrowUp, ArrowDown, X } from 'lucide-react'
+import { Bold, Italic, Trash2, ArrowUp, ArrowDown, X } from '@xpert-ai/plugin-shadcn-ui'
 import type { PptxShape } from '../src/core/pptx-types'
 import { t } from './i18n'
 

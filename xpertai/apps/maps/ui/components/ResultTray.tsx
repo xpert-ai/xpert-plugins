@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button, Separator } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LoaderCircle, MapPin, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LoaderCircle, MapPin, Search } from '@xpert-ai/plugin-shadcn-ui'
 import type { MapsModel } from '../state'
 import { useMapsI18n } from '../i18n'
 import { PlaceDetails } from './PlaceDetails'

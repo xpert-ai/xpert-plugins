@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SearchIcon } from '@lucide/vue';
+import { SearchIcon } from '../../../icons.js';
 
 import type { ListboxFilterProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"

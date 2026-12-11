@@ -14,7 +14,7 @@ import {
   Film, Image, Layers3, ListChecks, Magnet, Maximize2, Music2, PanelLeftClose, PanelRightClose, Pause, Play, Plus, Redo2,
   RotateCcw, Save, Scissors, Settings2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Sticker, Trash2,
   Type, Undo2, Unlink, Upload, Volume2, VolumeX, WandSparkles, Waves, X, ZoomIn, ZoomOut
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import { parseCutHostEvent } from '../../../cut-host-event'
 import {
   assertCutAssistantContextSetSucceeded,

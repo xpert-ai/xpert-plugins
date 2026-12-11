@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
+import { ChevronDownIcon, ChevronUpIcon } from '../../../icons.js';
 
 import type { AccordionTriggerProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"

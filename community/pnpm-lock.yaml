@@ -33,6 +33,9 @@ importers:
 
   ../packages/shadcn-ui:
     dependencies:
+      '@hugeicons/core-free-icons':
+        specifier: 4.4.0
+        version: 4.4.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -45,9 +48,6 @@ importers:
       i18next:
         specifier: 25.6.0
         version: 25.6.0(typescript@5.9.2)
-      lucide-react:
-        specifier: 1.24.0
-        version: 1.24.0(react@18.3.1)
       radix-ui:
         specifier: ^1.6.2
         version: 1.6.7(@types/react-dom@18.3.7)(@types/react@18.3.31)(react-dom@18.3.1)(react@18.3.1)
@@ -100,9 +100,9 @@ importers:
 
   ../packages/shadcn-vue:
     dependencies:
-      '@lucide/vue':
-        specifier: 1.23.0
-        version: 1.23.0(vue@3.5.43)
+      '@hugeicons/core-free-icons':
+        specifier: 4.4.0
+        version: 4.4.0
       '@tanstack/vue-table':
         specifier: ^8.21.3
         version: 8.21.3(vue@3.5.43)
@@ -359,9 +359,6 @@ importers:
       echarts:
         specifier: 5.6.0
         version: 5.6.0
-      lucide-react:
-        specifier: ^1.38.0
-        version: 1.47.0(react@18.3.1)
       radix-ui:
         specifier: ^1.6.7
         version: 1.6.7(@types/react-dom@18.3.7)(@types/react@18.3.31)(react-dom@18.3.1)(react@18.3.1)
@@ -405,6 +402,9 @@ importers:
       '@xpert-ai/plugin-sdk':
         specifier: 3.41.0
         version: 3.41.0(@a2ui/lit@0.8.3)(@langchain/core@0.3.72)(@nestjs/common@11.1.13)(@nestjs/core@11.1.13)(@nestjs/cqrs@11.0.3)(ajv@8.20.0)(i18next-fs-backend@2.6.8)(i18next@25.6.0)(json-schema@0.4.0)(jsonwebtoken@9.0.3)(lodash-es@4.18.1)(passport-jwt@4.0.1)(rxjs@7.8.2)(yaml@2.9.0)(zod@3.25.67)
+      '@xpert-ai/plugin-shadcn-ui':
+        specifier: workspace:*
+        version: link:../../../packages/shadcn-ui
       esbuild:
         specifier: ^0.27.0
         version: 0.27.7
@@ -575,9 +575,6 @@ importers:
       echarts:
         specifier: 5.6.0
         version: 5.6.0
-      lucide-react:
-        specifier: 1.24.0
-        version: 1.24.0(react@18.3.1)
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -886,9 +883,6 @@ importers:
       esbuild:
         specifier: ^0.27.0
         version: 0.27.7
-      lucide-react:
-        specifier: 1.24.0
-        version: 1.24.0(react@18.3.1)
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -2765,6 +2759,10 @@ packages:
       hono: 4.13.8
     dev: true
 
+  /@hugeicons/core-free-icons@4.4.0:
+    resolution: {integrity: sha512-7Mz8bmGoY6tZ6l3C2TXwNMLVSr0I8HPwjjFIERAuJFj3rWwLxdF2ZLkDqdrVuEE1dx5b/VXyIsP4WoSU6Q40KQ==}
+    dev: false
+
   /@img/colour@1.1.0:
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -3441,14 +3439,6 @@ packages:
     dependencies:
       '@lit-labs/ssr-dom-shim': 1.6.0
 
-  /@lucide/vue@1.23.0(vue@3.5.43):
-    resolution: {integrity: sha512-9SIYeY5K+R1iv8F8JUKMGSL7Pck/86BJ8djtZz/lnYsoHtKFUj1H2z6+PvKnC/8blZ8tqTDeDXAoTKobuX80hg==}
-    peerDependencies:
-      vue: '>=3.0.1'
-    dependencies:
-      vue: 3.5.43(typescript@5.9.2)
-    dev: false
-
   /@lukeed/csprng@1.1.0:
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
@@ -3676,7 +3666,7 @@ packages:
       '@nestjs/core': 11.1.13(@nestjs/common@11.1.13)(@nestjs/websockets@11.2.5)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       reflect-metadata: 0.2.2
       rxjs: 7.8.2
-      typeorm: 0.3.31(ts-node@10.9.1)
+      typeorm: 0.3.31(pg@8.23.0)
     dev: true
 
   /@nestjs/typeorm@11.0.0(@nestjs/common@11.1.6)(@nestjs/core@11.1.6)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.24):
@@ -9723,21 +9713,6 @@ packages:
       yallist: 4.0.0
     dev: true
 
-  /lucide-react@1.24.0(react@18.3.1):
-    resolution: {integrity: sha512-YT6mBD8lGKkg4nM39enlm94/sfJIiW0YKUT60fBy4YK8tai31ylg1VhGNWxkpSKHo9UagfnZqwIff3HTDQwXeA==}
-    peerDependencies:
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    dependencies:
-      react: 18.3.1
-
-  /lucide-react@1.47.0(react@18.3.1):
-    resolution: {integrity: sha512-o8C23aXpNQypRY73W7fW02EyvWJinEMXgKeGjFoKym0zj3Q73hD97A1IQps1g8C14HTGsOpZL0Am+xjfgFZAbg==}
-    peerDependencies:
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    dependencies:
-      react: 18.3.1
-    dev: false
-
   /magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
     dependencies:
@@ -10329,7 +10304,7 @@ packages:
       moment: 2.31.0
       object-hash: 2.2.0
       pgsql-ast-parser: 12.0.2
-      typeorm: 0.3.31(ts-node@10.9.1)
+      typeorm: 0.3.31(pg@8.23.0)
     dev: true
 
   /pg-pool@3.14.0(pg@8.23.0):

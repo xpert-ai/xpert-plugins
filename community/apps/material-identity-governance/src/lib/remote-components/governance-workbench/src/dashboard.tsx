@@ -14,7 +14,7 @@ import {
   Clock3,
   ShieldAlert,
   CheckCircle2,
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import { init, use } from 'echarts/core'
 import { BarChart } from 'echarts/charts'
 import {

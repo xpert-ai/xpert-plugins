@@ -90,7 +90,6 @@
     "monaco-editor": "^0.52.2",
     "@tanstack/react-virtual": "^3.13.0",
     "sql-formatter": "^15.6.0",
-    "lucide-react": "^0.468.0",
     "@tailwindcss/cli": "^4.1.0",
     "tailwindcss": "^4.1.0",
     "yaml": "^2.8.0",

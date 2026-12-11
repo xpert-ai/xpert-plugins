@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod/v3'
-import { GitPullRequest, Link2, RefreshCw, ArrowUpRight, Plus, LoaderCircle, Check, Settings2, Inbox, FolderGit2 } from 'lucide-react'
+import { GitPullRequest, Link2, RefreshCw, ArrowUpRight, Plus, LoaderCircle, Check, Settings2, Inbox, FolderGit2 } from '@xpert-ai/plugin-shadcn-ui'
 import { Button, Input, Textarea, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@xpert-ai/plugin-shadcn-ui'
 import { data, action, type Host } from './bridge'
 import { publicationMode, policySettingsSchema, runStatusSchema, type PolicySettings } from '../../../src/automation-contract'

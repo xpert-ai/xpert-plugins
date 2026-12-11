@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronUpIcon } from '@lucide/vue';
+import { ChevronUpIcon } from '../../../icons.js';
 
 import type { SelectScrollUpButtonProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"

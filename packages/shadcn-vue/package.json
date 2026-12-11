@@ -33,14 +33,14 @@
     "typecheck": "vue-tsc -p tsconfig.lib.json --noEmit"
   },
   "dependencies": {
-    "@lucide/vue": "1.23.0",
     "@tanstack/vue-table": "^8.21.3",
     "@vueuse/core": "^14.3.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "reka-ui": "^2.10.1",
     "tailwind-merge": "^3.6.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "@hugeicons/core-free-icons": "4.4.0"
   },
   "peerDependencies": {
     "vue": ">=3.5"

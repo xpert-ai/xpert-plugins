@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge, Button, Input, Popover, PopoverContent, PopoverTrigger } from '@xpert-ai/plugin-shadcn-ui'
-import { Coffee, Footprints, MapPin, Navigation, Search, Sun } from 'lucide-react'
+import { Coffee, Footprints, MapPin, Navigation, Search, Sun } from '@xpert-ai/plugin-shadcn-ui'
 import type { MapsModel } from '../state'
 import { useMapsI18n, type MessageKey } from '../i18n'
 import { ActionButton } from './controls'

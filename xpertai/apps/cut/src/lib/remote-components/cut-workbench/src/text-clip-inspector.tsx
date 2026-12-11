@@ -5,7 +5,7 @@ import {
 import {
   AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart, Bold, Captions, Italic, Palette, Underline
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import type { CutMessageKey } from './cut-i18n'
 import {
   CUT_FONT_FAMILY_OPTIONS, CUT_TEXT_STYLE_PRESETS, cutTextBackgroundCss, cutTextFontFamilyCss,

@@ -20,7 +20,7 @@ import {
   MoreHorizontal,
   Pin,
   RefreshCw
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import {
   Button,
   buttonVariants,

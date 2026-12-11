@@ -1,5 +1,5 @@
 import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Copy, MapPin, MessageSquareQuote, Navigation, Phone, RefreshCw } from 'lucide-react'
+import { Copy, MapPin, MessageSquareQuote, Navigation, Phone, RefreshCw } from '@xpert-ai/plugin-shadcn-ui'
 import { useState } from 'react'
 import type { MapsModel } from '../state'
 import { useMapsI18n, type MessageKey } from '../i18n'

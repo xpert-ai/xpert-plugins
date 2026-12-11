@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Button, TooltipProvider } from '@xpert-ai/plugin-shadcn-ui'
-import { X } from 'lucide-react'
+import { X } from '@xpert-ai/plugin-shadcn-ui'
 import type { MapsTransport } from './transports/types'
 import { useMaps, type MapsModel } from './state'
 import { MapsI18nProvider, normalizeLocale, useMapsI18n } from './i18n'

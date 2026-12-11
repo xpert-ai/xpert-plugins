@@ -1,5 +1,5 @@
 import * as React from "react"
-import { XIcon } from "lucide-react"
+import { XIcon } from "@xpert-ai/plugin-shadcn-ui"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/ui/utils"

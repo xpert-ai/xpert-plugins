@@ -75,6 +75,23 @@ names. Keep generated templates localized when created; never translate or rewri
 existing user documents, titles, code, paths, formulas, or external source content.
 Language switching must preserve drafts, selections, pending requests, and sessions.
 
+## Icons
+
+Import generic UI icons from `@xpert-ai/plugin-shadcn-ui`, not directly from
+Lucide. Existing semantic names remain available. The shared provider uses
+Hugeicons Free Stroke Rounded with `currentColor` and a default stroke width
+of `1.5`; SVG props, refs, accessible labels and explicit size/stroke overrides
+remain supported. Unlabelled icons are decorative.
+
+Only statically imported glyphs used by a view are bundled. Icon components
+retain the upstream MIT notice even when remote view builders strip comments.
+Brand/plugin/tool marks, caller-provided icons, colored file illustrations,
+document geometry and third-party editor internals are not generic UI icons.
+
+After running the shadcn generator, redirect new icon imports to this package's
+shared provider. Build both shared UI packages, then run `test:ui-icons` at the
+repository root to check rendering, the existing exports and source imports.
+
 ## Updating From shadcn
 
 Use the shadcn CLI from this package when adding upstream components:

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus } from '@xpert-ai/plugin-shadcn-ui'
 import { Button, SelectField, SelectOption } from './controls'
 import { translate } from './i18n'
 import { action } from './bridge'

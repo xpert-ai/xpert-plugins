@@ -24,7 +24,7 @@ export function injectStyles() {
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--crm20-panel); color: var(--crm20-text); }
     body, button, input, select, textarea { font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0; }
-    .crm20-icon { width: 16px; height: 16px; display: inline-block; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .crm20-icon { width: 16px; height: 16px; display: inline-block; flex: 0 0 auto; }
     .crm20-shell { min-height: 640px; display: grid; grid-template-columns: 260px minmax(0, 1fr); overflow: hidden; background: var(--crm20-panel); }
     .crm20-shell-loading { display: flex; align-items: center; justify-content: center; background: #f8fafc; }
     .crm20-sidebar { min-height: 640px; border-right: 1px solid var(--crm20-border); background: var(--crm20-sidebar); padding: 10px; display: flex; flex-direction: column; gap: 10px; }

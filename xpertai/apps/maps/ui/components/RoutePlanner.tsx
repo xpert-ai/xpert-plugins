@@ -1,5 +1,5 @@
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsList, TabsTrigger } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowDownUp, Car, Footprints, LoaderCircle, MapPin, Navigation } from 'lucide-react'
+import { ArrowDownUp, Car, Footprints, LoaderCircle, MapPin, Navigation } from '@xpert-ai/plugin-shadcn-ui'
 import type { MapsModel } from '../state'
 import { useMapsI18n } from '../i18n'
 export function RoutePlanner({ model }: { model: MapsModel }) {

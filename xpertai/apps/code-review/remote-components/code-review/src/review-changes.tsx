@@ -1,5 +1,5 @@
 import React from 'react'
-import { Check, FileCode2, MessageSquare } from 'lucide-react'
+import { Check, FileCode2, MessageSquare } from '@xpert-ai/plugin-shadcn-ui'
 import {
   Button,
   Badge,
