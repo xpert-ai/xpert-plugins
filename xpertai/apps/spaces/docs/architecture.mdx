@@ -5,13 +5,13 @@ description: "Project 存储与成员权限、插件资源和协作能力边界"
 
 ## 平台与插件边界
 
-协作空间使用内置 Project Type `platform / space`。Project 管理成员、角色、归档、多 Assistant 绑定和文件工作区；Spaces 插件提供资源树、来源信息、知识库启用入口及 Remote View。
+资料库面向所有 Project Type；`platform / space` 仅作为文档协作预设。Project 管理成员、角色、归档、多 Assistant 绑定和文件工作区；Spaces 插件提供资源树、来源信息、知识库启用入口及 Remote View。
 
 Space 必须绑定 Project，`(tenantId, organizationId, projectId)` 唯一索引保证并发初始化只有一个扩展记录。`SpaceItem.spaceId` 仅关联插件内部的 Space 记录，不是文件存储身份。模块按全新功能开发，不提供独立 Space 卷、Assistant 私有 Space 或旧空间迁移入口。
 
 平台提供 `platform.project.access`、`platform.project.files`、`platform.content.resources`、`platform.content.documents`、协作、知识库及 Artifact 能力。每次资源访问重新检查 Project 成员权限；通过 Assistant 打开时还检查 Assistant 与项目的绑定以及 `spaces` 能力。具有 Assistant 权限本身不授予项目内容权限。
 
-Remote View 使用共享 shadcn/ui 组件、Tailwind 和宿主主题变量。Markdown 由独立 Tiptap 插件编辑；通用审阅与 AI 交互属于 Assistant。当前选择可以传给聊天作为上下文，但不授予权限。
+Remote View 使用共享 shadcn/ui 组件、Tailwind 和宿主主题变量。Markdown 由独立 Tiptap 插件编辑；通用审阅与 AI 交互属于 Assistant。仅 Agent Host 将当前选择传给聊天作为上下文；Project Host 不构造 Assistant，也不显示 AI 生成或审阅入口。上下文不授予权限。
 
 ## 文件引用与权威状态
 
@@ -26,7 +26,7 @@ Artifact 以 `pluginName + resourceType + resourceId` 标识来源，`authorizat
 ## Runtime 能力边界
 
 - 执行身份共用 `RuntimeActor`；组织内内容要求 `OrganizationRuntimeActor`。`AssistantMiddlewareAccess.assertAccess` 使用显式 `scope`：独立 Assistant 检查发布目录访问权，项目内使用检查当前项目成员及 Assistant 绑定，不额外要求目录或创作工作区可见性；两者均检查有效组织成员和 `provider + requiredFeature`，并与平台 View Middleware Runtime 共用解析规则。
-- View 的组件加载、数据、动作、文件传输与工具调用在入口重新检查能力；空项目状态也需独立 Assistant 授权。身份和项目范围来自可信宿主上下文，不可由 iframe 或工具参数指定。资源授权及协作广播保留项目和操作权限，不逐文档检查功能开关；移除中间件不改变已有文件的项目归属。不存在跨调用授权缓存。
+- Agent View 的组件加载、数据、动作、文件传输与工具调用在入口重新检查能力；空项目状态也需独立 Assistant 授权。Project View 使用已认证的 Project Host，独立检查项目读写权限；项目 ID 来自 hostId，不能由 iframe 或参数覆盖。身份和项目范围来自可信宿主上下文，不可由 iframe 或工具参数指定。资源授权及协作广播保留项目和操作权限，不逐文档检查功能开关；移除中间件不改变已有文件的项目归属。不存在跨调用授权缓存。
 - `ContentResources.authorize` 负责资源授权，`identities` 子接口提供当前组织身份。Provider 按需组合 `references`、`pages`、`publication`、`locations`，没有对应扩展即可省略。平台文档输入的 `resourceId` 与扩展输入的 `sourceResourceId` 明确区分；子页面创建返回 `documentId`。
 - `ContentEditors`（`platform.content.editors`）负责通用编辑器发现、资源解析与带版本校验的文件读写；平台协议不包含表格、单元格或具体格式的修改指令。
 - `ProjectKnowledge.ensureBinding`（`platform.project.knowledge`）按 projectId 建立一个内置知识库，以平台 `platform.project` 资源策略继承项目权限；Space 表只缓存知识库 ID。已有知识库服务仍要求匹配 actor 的请求/任务上下文。
@@ -36,9 +36,15 @@ Artifact 以 `pluginName + resourceType + resourceId` 标识来源，`authorizat
 
 项目 owner/manager 管理资源，owner/manager/editor 编辑内容，member 只读；归档项目只读。实时会话及后台任务重新校验当前权限。跨项目引用不能通过传入目标项目身份绕过源项目的权限。
 
-交付需联合部署配套平台、SDK 和插件。使用最新实体初始化；本次代码收敛不操作已有开发数据库，不提供历史独立 Space 的升级脚本。
+交付需联合部署支持 `project.content` 和 NestJS peer 链接的平台与插件，复用现有公开 SDK 内容契约。`@nestjs/common`、`@nestjs/core` 由宿主按插件声明的兼容范围提供，插件不自行安装另一份 NestJS；旧宿主需先升级。使用平台 schema 生命周期初始化实体；已有 Project/Space 不需要改类型、移动文件或修改资源 ID。没有历史独立 Space 卷的通用升级脚本。
 
-自动化回归覆盖 Project 文件引用重放、跨项目拒绝、只读和撤权拒绝写入、Assistant 解绑，以及正文和版本快照使用相同项目身份。插件还需通过构建、类型检查、元数据检查和 lifecycle harness。浏览器、双用户协作和真实模型验收需要单独执行，不能以单元测试或构建成功代替。
+自动化回归覆盖 Project 文件引用重放、跨项目拒绝、只读和撤权拒绝写入、Assistant 解绑，以及正文和版本快照使用相同项目身份。插件还需通过构建、类型检查、元数据检查和 lifecycle harness。2026-12-12 在隔离环境实际完成无 Assistant 的 General/Space/插件项目资料库、Markdown 保存与浏览器下载、离线保存阻止离开、上传文件一致性、归档只读、撤权、两助理共享资料和关键词检索。原生 Dashboard/Office、完整双窗口协作、真实模型执行及生产正式包组合未在本轮验证。
+
+## Project Host
+
+平台 `/project/:id/library` 从 `project.content` 发现视图，按 manifest 命令要求过滤，按需打开编辑器。服务端 `content-files/resolve` 复用 Project guards 和 ContentEditors；Spaces 不硬编码 Markdown viewKey。项目链接包含组织提示和资源身份，接收者重新鉴权。
+
+当前容器实现 `workbench.content.resolve/status/close/link/copyLink` 与 `workbench.navigation.open`。切换、关闭及离开执行保存握手；回到资料库保留其 iframe，关闭按需编辑器会释放会话。其他原生编辑器需注册 Project slot，来源授权和格式语义继续由原 Provider 管理。
 
 ## 编辑器职责边界
 
