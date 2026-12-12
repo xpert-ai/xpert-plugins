@@ -22,6 +22,7 @@ export const itemSchema = z.object({
 })
 export type Item = z.infer<typeof itemSchema>
 export const listSchema = z.object({ meta: z.object({
+  assistantAvailable: z.boolean().default(false),
   root: itemSchema, items: z.array(itemSchema), role: z.string(), canWrite: z.boolean(), canManage: z.boolean(),
   hasMore: z.boolean().default(false), nextCursor: z.string().optional(),
   project: z.object({ id: z.string(), title: z.string() })

@@ -30,7 +30,8 @@ export const insertItems: Array<{ kind: InsertKind; labelKey: MessageKey; icon: 
   { kind: 'hint', labelKey: 'insert.hint', icon: MessageSquare },
   { kind: 'callout', labelKey: 'insert.callout', icon: Info }
 ]
-export function InsertMenu({ editor, writable, resourceId, title, flush, run, notify, math, child, canCreateChild }: {
+export function InsertMenu({ editor, writable, resourceId, title, flush, run, notify, math, child, canCreateChild, assistantAvailable }: {
+  assistantAvailable: boolean
   editor: Editor | null; writable: boolean; resourceId: string; title: string; flush: () => Promise<boolean>;
   run: Run; notify: (message: ViewMessageValue) => void
   math: (anchor: string) => void; child: () => void; canCreateChild: boolean
@@ -50,8 +51,8 @@ export function InsertMenu({ editor, writable, resourceId, title, flush, run, no
     <DropdownMenu onOpenChange={(open) => { if (open && editor) setAnchor(insertionAnchor(editor)) }}>
       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={!writable || !editor} aria-label={t('insert.title')} title={t('insert.title')}><Plus /></Button></DropdownMenuTrigger>
       <DropdownMenuContent className="insert-menu" align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
-        <DropdownMenuLabel>{t('insert.generateGroup')}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => void handoff()}><WandSparkles /><span>{t('insert.assistant')}<small>{t('insert.assistantDescription')}</small></span></DropdownMenuItem>
+        {assistantAvailable && <><DropdownMenuLabel>{t('insert.generateGroup')}</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => void handoff()}><WandSparkles /><span>{t('insert.assistant')}<small>{t('insert.assistantDescription')}</small></span></DropdownMenuItem></>}
         {canCreateChild && <><DropdownMenuSeparator /><DropdownMenuLabel>{t('insert.createGroup')}</DropdownMenuLabel>
           <DropdownMenuItem onSelect={child}><FileText /><span>{t('insert.childPage')}<small>{t('insert.childDescription')}</small></span></DropdownMenuItem></>}
         <DropdownMenuSeparator /><DropdownMenuLabel>{t('insert.mediaGroup')}</DropdownMenuLabel>

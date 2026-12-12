@@ -98,7 +98,7 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     if (event.resourceId === resourceId && event.kind === 'revealAnchor') locate(event.blockId)
   }), [editor, resourceId])
   useEffect(() => {
-    if (!editor) return
+    if (!editor || !state.assistantAvailable) return
     let timer: ReturnType<typeof setTimeout>
     const report = () => {
       clearTimeout(timer)
@@ -115,8 +115,8 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     }
     editor.on('selectionUpdate', report); editor.on('update', report); report()
     return () => { clearTimeout(timer); editor.off('selectionUpdate', report); editor.off('update', report) }
-  }, [editor, state.document.sequence, state.document.headRevisionId, document.dirty])
-  useEffect(() => () => { void setAssistantContext({ key: 'contentDocument', clear: true }).catch(() => undefined) }, [])
+  }, [editor, state.document.sequence, state.document.headRevisionId, document.dirty, state.assistantAvailable])
+  useEffect(() => () => { if (state.assistantAvailable) void setAssistantContext({ key: 'contentDocument', clear: true }).catch(() => undefined) }, [state.assistantAvailable])
   const run = async (work: () => Promise<unknown>) => { setError(''); try { await work() } catch (err) { setError(err instanceof Error ? err : i18n.message('common.actionFailed')) } }
   const navigatePage = (id: string) => void run(async () => {
     if (!await document.flush()) throw i18n.error('editor.savePageFirst')
@@ -161,7 +161,7 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
   return <div className="editor-shell">
-    <DocumentActions editor={editor} resourceId={resourceId} title={state.document.title} writable={writable}
+    <DocumentActions editor={editor} resourceId={resourceId} title={state.document.title} writable={writable} assistantAvailable={state.assistantAvailable}
       saved={!document.dirty && !state.externalChange} self={document.self} history={() => setHistory(true)} run={run} copy={() => copy()} prepareLeave={document.flush} notify={setNotice}
       math={(anchor) => setMath({ kind: 'new', anchor })} child={() => setNewChild(true)} canCreateChild={pages.value?.canCreate === true} />
     <SlashMenu editor={editor} writable={writable} resourceId={resourceId} math={(anchor) => setMath({ kind: 'new', anchor })} report={setError} />

@@ -8,7 +8,7 @@ import { LibraryPager } from './library-pager'
 export type LibraryQuery = { filter: string; search: string; folderId: string | null; trash: boolean }
 export function useLibraryData(query: LibraryQuery, scope: number, onError: (error: unknown) => void) {
   const [root, setRoot] = useState<Item | null>(null)
-  const [permissions, setPermissions] = useState({ canWrite: false, canManage: false })
+  const [permissions, setPermissions] = useState({ canWrite: false, canManage: false, assistantAvailable: false })
   const [requiresProject, setRequiresProject] = useState(false)
   const [visible, setVisible] = useState<Item[]>([])
   const [knownItems, setKnownItems] = useState<Item[]>([])

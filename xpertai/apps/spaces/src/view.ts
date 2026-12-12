@@ -32,14 +32,16 @@ const actions = ['library.sync', 'folder.list', 'artifact.reference.open', 'arti
 export class SpacesView implements IXpertViewExtensionProvider {
   constructor(private readonly artifactLibrary: SpaceArtifactLibrary, private readonly catalog: SpaceCatalog, private readonly imports: SpaceImports, private readonly content: SpaceContent, private readonly spaces: SpacesService, private readonly pages: SpacePages, private readonly ai: SpaceAi, private readonly files: SpaceFiles, private readonly editors: SpaceEditors, private readonly knowledge: SpaceKnowledge, private readonly access: SpaceAccess) {}
   supports(context: XpertResolvedViewHostContext) {
-    return context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
+    return context.hostType === 'project' ||
+      context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
   }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (!this.supports(context) || !['agent.workbench.main', 'agent.workbench.fixed'].includes(slot)) return []
+    const slots = context.hostType === 'project' ? ['project.content'] : ['agent.workbench.main', 'agent.workbench.fixed']
+    if (!this.supports(context) || !slots.includes(slot)) return []
     return [{ key: VIEW, title: label('Spaces', '协作空间'), icon: SPACES_VIEW_ICON, hostType: context.hostType, slot,
       source: { provider: 'spaces.views', plugin: PLUGIN }, refreshable: true,
-      activation: { requiredFeatures: ['spaces'] },
-      workbench: { ...{ projectType: { applicationKey: 'platform', projectTypeKey: 'space' } },
+      ...(context.hostType === 'agent' ? { activation: { requiredFeatures: ['spaces'] } } : {}),
+      workbench: {
         ...(slot === 'agent.workbench.fixed' ? { fixed: true, menu: { enabled: true, label: label('Spaces', '协作空间'), icon: SPACES_VIEW_ICON, order: 35 } } : {}) },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
         component: { isolation: 'iframe', entry: 'spaces' }, dataSource: { mode: 'platform' } },
@@ -72,7 +74,7 @@ export class SpacesView implements IXpertViewExtensionProvider {
     const tree = await this.spaces.listPage(actor, space.id, parsed.data, formats)
     return { items: [], meta: { ...tree, items: await this.editors.presentItems(actor, tree.items, formats),
       project: { id: space.projectId, title: space.title },
-      assistant: { id: context.hostId, title: space.title, dataScope: 'project' } } }
+      assistantAvailable: context.hostType === 'agent' } }
   }
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, action: string, request: XpertViewActionRequest) {
     try { return await this.runAction(context, viewKey, action, request) }
@@ -82,6 +84,12 @@ export class SpacesView implements IXpertViewExtensionProvider {
    * Resource services still enforce their own Project and operation ACLs. */
   private async actor(context: XpertResolvedViewHostContext, requireProject = true) {
     if (!this.supports(context)) throw denied()
+    if (context.hostType === 'project') {
+      if (context.runtimeScope?.projectId && context.runtimeScope.projectId !== context.hostId) throw denied()
+      const actor = actorSchema.parse({ ...context, assistantId: undefined, projectId: context.hostId })
+      await this.access.project(actor)
+      return actor
+    }
     const actor = actorSchema.extend({ assistantId: id }).parse({ ...context, assistantId: context.hostId, projectId: context.runtimeScope?.projectId ?? undefined })
     if (requireProject && !actor.projectId) throw denied()
     await this.access.assistant(actor)

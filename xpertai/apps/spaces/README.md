@@ -1,14 +1,10 @@
 # Xpert Spaces
 
-An **Assistant capability**, delivered by `@xpert-ai/plugin-spaces`. When creating an Assistant, enable **Collaborative space** under Assistant capabilities, then publish. Existing Assistants can enable it in **Settings → Capabilities**; Studio can still connect the `spaces` middleware manually. Its members then open **协作空间** in **Workbench → Views** and share documents, files and Artifacts. The remote view uses React, the repository's shared shadcn/Radix components, and Tailwind CSS.
+A **Project content library** delivered by `@xpert-ai/plugin-spaces`. Every project type can use **Project → Library** without configuring an Assistant. `platform/space` remains a writing-oriented preset; other projects keep their business type, files, members, and lifecycle. First authorized use creates one Space metadata record per Project, with no companion project or separate file volume.
 
-- Project membership and roles govern shared content. Entry points also verify the Assistant binding and published Spaces capability; resource access and broadcasts recheck the current Project permissions.
-- One idempotently provisioned Space metadata record per Project. Multiple bound Assistants share the same Project files; an Assistant's personal file isolation setting does not create a private copy of the Project.
-- Pages use platform Yjs collaboration, comments, checkpoints and human-reviewed AI proposals. Assistant tools can create documents, read, search and propose changes in their bound workspace.
-- Platform Workspace Files stores immutable versions; Artifacts keeps resource-bound exports and fixed source versions.
-- Optional XLSX editing comes from `@xpert-ai/plugin-office-editor` through the public content editor provider contract.
+For Agent use, enable **Collaborative space** in Assistant capabilities, publish, and bind the Assistant to the project. ChatKit and the Project page use the same content. Agent tools retain middleware, binding, and membership checks; human access uses Project permissions independently. AI actions are hidden when no Assistant host is present.
 
-Requires the **accompanying platform and SDK changes**; the currently published SDK alone does not contain these new capabilities. There is no standalone Cloud Spaces application or separate space sharing ACL. Every Space must bind a Project. Files and snapshots use the projects catalog and projectId; there is no independent Space volume or migration entry point.
+Install a matching platform with the `project.content` slot, content commands, and host-provided NestJS peers, plus `@xpert-ai/plugin-markdown-editor` for Markdown. The remote UI uses React, shared shadcn/Radix, Tailwind, and host theme tokens. Other editors must register Project-host views; a format provider alone does not guarantee its UI can open in this surface. Unavailable editors do not cause conversion or copying of native resources.
 
 Documentation: [overview](docs/index.mdx), [quickstart](docs/quickstart.mdx), [architecture and validation](docs/architecture.mdx), [formulas and child pages](docs/math-subpages.mdx), [live collaboration](docs/collaboration.mdx).
 
