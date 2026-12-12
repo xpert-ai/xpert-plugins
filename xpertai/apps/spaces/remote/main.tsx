@@ -54,7 +54,7 @@ function App() {
   const library = useLibraryData({ filter: compact ? 'page' : filter, search, folderId, trash }, scope, error => setError(errorText(error)))
   const { root, permissions, requiresProject, loading, visible } = library
   const items = library.knownItems
-  const { canWrite, canManage } = permissions
+  const { canWrite, canManage, assistantAvailable } = permissions
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true); setError('')
     try { await work() } catch (error) { setError(errorText(error)) } finally { setBusy(false) }
@@ -78,11 +78,11 @@ function App() {
     return () => { current++; disconnect() }
   }, [load])
   useEffect(() => {
-    if (!root) return
+    if (!root || !assistantAvailable) return
     void setAssistantContext({ key: 'spaces', context: { spaceId: root.id, itemId: selected?.id, filePath: selected?.filePath,
       title: selected?.title, kind: selected?.kind, saved } }).catch(() => undefined)
     return () => { void setAssistantContext({ key: 'spaces', clear: true }).catch(() => undefined) }
-  }, [root?.id, selected?.id, saved])
+  }, [root?.id, selected?.id, saved, assistantAvailable])
   function choose(item: Item | null) {
     if (item?.availability === 'provider-unavailable') { setUnavailableContent(item); return }
     if (!saved) { setError(i18n.message('navigation.waitForSave')); return }
@@ -207,7 +207,7 @@ function App() {
     {movingResource && <CatalogMoveDialog item={movingResource} items={items} onClose={() => setMovingResource(null)} onDone={reload} run={run} busy={busy} />}
     {duplicatingResource && <CatalogRenameDialog item={duplicatingResource} duplicate busy={busy} run={run} onClose={() => setDuplicatingResource(null)} onDone={reload} />}
     {renamingResource && <CatalogRenameDialog item={renamingResource} busy={busy} run={run} onClose={() => setRenamingResource(null)} onDone={reload} />}
-    {creatingResource && <CatalogCreateDialog implementations={implementations} items={items} initialParent={folderId} implementation={creatingResource} onClose={() => setCreatingResource(null)} onDone={reload} run={run} busy={busy} />}
+    {creatingResource && <CatalogCreateDialog assistantAvailable={assistantAvailable} implementations={implementations} items={items} initialParent={folderId} implementation={creatingResource} onClose={() => setCreatingResource(null)} onDone={reload} run={run} busy={busy} />}
     {root && modal && (modal === 'page' || modal === 'folder' || modal === 'edit' || editors.some((editor) => editor.key === modal)) && <CreateDialog root={root} items={items} initialParent={folderId ?? ''} kind={modal} editors={editors} editing={modal === 'edit' ? editingItem ?? undefined : undefined}
       onClose={() => setModal(null)} onDone={async (item) => { await reload(); choose(item) }} run={run} busy={busy} />}
     {root && modal === 'materials' && <MaterialsDialog root={root} items={items} parentId={folderId ?? ''} editors={editors} onClose={() => setModal(null)} onDone={reload} run={run} busy={busy} />}

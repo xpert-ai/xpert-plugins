@@ -26,7 +26,8 @@ function DocumentSwitcher({ resourceId, title, navigate }: { resourceId: string;
       <Button variant="outline" onClick={() => void navigate(() => command('workbench.navigation.open', { target: 'workbench.view', viewKey: 'spaces.views__spaces.workspace' }))}><Folder />{t('document.browse')}</Button>
     </DialogContent></Dialog></>
 }
-export function DocumentActions({ editor, resourceId, title, writable, saved, self, history, run, copy, prepareLeave, notify, math, child, canCreateChild }: {
+export function DocumentActions({ editor, resourceId, title, writable, saved, self, history, run, copy, prepareLeave, notify, math, child, canCreateChild, assistantAvailable }: {
+  assistantAvailable: boolean
   editor: Editor | null; resourceId: string; title: string; writable: boolean; saved: boolean
   self: { name: string; color: string }; history: () => void; run: Run; copy: () => Promise<void>
   prepareLeave: () => Promise<boolean>
@@ -56,13 +57,13 @@ export function DocumentActions({ editor, resourceId, title, writable, saved, se
           <DropdownMenuSeparator />{formats.map((format) => <DropdownMenuItem key={format.key} onSelect={() => edit((current, id) => formatBlock(current, id, format.key))}><format.icon />{t(format.labelKey)}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
-      <InsertMenu editor={editor} writable={writable} resourceId={resourceId} title={title} flush={prepareLeave} run={run} notify={notify} math={math} child={child} canCreateChild={canCreateChild} />
+      <InsertMenu editor={editor} writable={writable} resourceId={resourceId} title={title} flush={prepareLeave} run={run} notify={notify} math={math} child={child} canCreateChild={canCreateChild} assistantAvailable={assistantAvailable} />
       <Button variant="ghost" size="icon" disabled={!writable} aria-label={t('toolbar.undo')} title={t('toolbar.undo')} onClick={() => editor?.chain().focus().undo().run()}><Undo2 /></Button>
       <Button variant="ghost" size="icon" disabled={!writable} aria-label={t('toolbar.redo')} title={t('toolbar.redo')} onClick={() => editor?.chain().focus().redo().run()}><Redo2 /></Button>
     </div></div>
     <div className="topbar-right">
       <Button variant="outline" size="icon" className="round-action" aria-label={t('history.title')} title={t('history.title')} onClick={history}><History /></Button>
-      <Button variant="outline" size="icon" className="round-action" aria-label={t('document.review')} title={t('document.review')} onClick={() => void run(() => command('assistant.content.review', { resourceId, blockId: blockId() ?? null }))}><MessageSquare /></Button>
+      {assistantAvailable && <Button variant="outline" size="icon" className="round-action" aria-label={t('document.review')} title={t('document.review')} onClick={() => void run(() => command('assistant.content.review', { resourceId, blockId: blockId() ?? null }))}><MessageSquare /></Button>}
       <Button variant="outline" className="share-action" aria-label={t('document.shareLabel')} onClick={() => setShare(true)}><span className="avatar" style={{ backgroundColor: self.color }} aria-hidden="true">{self.name.slice(0, 1)}</span><span className="share-label">{t('document.share')}</span></Button>
       <Button variant="outline" size="icon" className="round-action" aria-label={t('document.close')} title={t('document.close')} onClick={() => void run(() => command('workbench.content.close', {}))}><X /></Button>
     </div>

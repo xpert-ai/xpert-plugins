@@ -1123,6 +1123,9 @@ importers:
       katex:
         specifier: 0.18.0
         version: 0.18.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
       tslib:
         specifier: ^2.8.1
         version: 2.8.1
@@ -1132,6 +1135,9 @@ importers:
       yjs:
         specifier: 13.6.31
         version: 13.6.31
+      zod:
+        specifier: 3.25.67
+        version: 3.25.67
     devDependencies:
       '@langchain/core':
         specifier: 0.3.72
@@ -1187,9 +1193,6 @@ importers:
       react-dom:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
-      reflect-metadata:
-        specifier: 0.2.2
-        version: 0.2.2
       socket.io-client:
         specifier: 4.8.1
         version: 4.8.1(supports-color@8.1.1)
@@ -1205,9 +1208,6 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
-      zod:
-        specifier: 3.25.67
-        version: 3.25.67
 
   apps/meetings:
     dependencies:
@@ -2099,16 +2099,22 @@ importers:
 
   apps/spaces:
     dependencies:
+      '@langchain/core':
+        specifier: 0.3.72
+        version: 0.3.72(@opentelemetry/api@1.9.1)(openai@5.12.2(ws@8.21.1)(zod@3.25.67))
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
       tslib:
         specifier: ^2.8.1
         version: 2.8.1
       yjs:
         specifier: 13.6.31
         version: 13.6.31
+      zod:
+        specifier: 3.25.67
+        version: 3.25.67
     devDependencies:
-      '@langchain/core':
-        specifier: 0.3.72
-        version: 0.3.72(@opentelemetry/api@1.9.1)(openai@5.12.2(ws@8.21.1)(zod@3.25.67))
       '@nestjs/common':
         specifier: 11.1.6
         version: 11.1.6(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -2154,9 +2160,6 @@ importers:
       react-markdown:
         specifier: 10.1.0
         version: 10.1.0(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1)
-      reflect-metadata:
-        specifier: 0.2.2
-        version: 0.2.2
       socket.io-client:
         specifier: 4.8.1
         version: 4.8.1(supports-color@8.1.1)
@@ -2172,9 +2175,6 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
-      zod:
-        specifier: 3.25.67
-        version: 3.25.67
 
   apps/story-studio:
     dependencies:

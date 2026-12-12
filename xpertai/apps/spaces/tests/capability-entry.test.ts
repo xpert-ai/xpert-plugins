@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import {
-  AssistantMiddlewareAccessRuntimeCapability, DefaultRuntimeCapabilityRegistry,
+  AssistantMiddlewareAccessRuntimeCapability, ProjectAccessRuntimeCapability, DefaultRuntimeCapabilityRegistry,
   type AssistantMiddlewareAccessApi
 } from '@xpert-ai/plugin-sdk'
 import type { FileContentEditorRegistration, XpertResolvedViewHostContext } from '@xpert-ai/contracts'
@@ -16,11 +16,20 @@ import type { ListQuery } from '../src/list-page.js'
 function fixture() {
   const actor = { tenantId: randomUUID(), organizationId: randomUUID(), userId: randomUUID(),
     assistantId: randomUUID(), projectId: randomUUID() }
-  let allowed = true, businessCalls = 0
+  let allowed = true, member = true, businessCalls = 0
+  const projectChecks: string[] = []
   const checks: Parameters<AssistantMiddlewareAccessApi['assertAccess']>[0][] = []
   const runtime = new DefaultRuntimeCapabilityRegistry().register(AssistantMiddlewareAccessRuntimeCapability, {
     async assertAccess(input) { checks.push(input); if (!allowed) throw new Error('capability revoked') }
   })
+  runtime.register(ProjectAccessRuntimeCapability, {
+    async listReadable(input) {
+      projectChecks.push(input.projectIds![0])
+      assert.equal(input.projectIds![0], actor.projectId)
+      return member ? [{ projectId: actor.projectId, title: 'General project', role: 'owner', canManage: true,
+        archived: false, applicationKey: 'platform', projectTypeKey: 'general' }] : []
+    }
+  } as never)
   const access = new SpaceAccess({} as never, {} as never, runtime)
   const space = { id: randomUUID(), projectId: actor.projectId, title: 'Space' }
   const listQueries: ListQuery[] = []
@@ -42,7 +51,7 @@ function fixture() {
         projectId: actor.projectId, scopeId: actor.projectId } } }
   const middleware = new SpacesMiddleware({} as never, spaces as never, {} as never, {} as never, access)
   return { actor, space, context, view, middleware, checks, listQueries, formatCalls, listedFormats, formats, businessCalls: () => businessCalls,
-    revoke: () => { allowed = false } }
+    revoke: () => { allowed = false }, projectChecks, revokeMember: () => { member = false } }
 }
 
 test('View checks once per request and rechecks revocation before accessing content', async () => {
@@ -122,9 +131,27 @@ test('tool instances recheck every invocation, using server context rather than 
   assert.equal(f.checks.length, 6)
 })
 
-test('View advertises the required Project type for host-side selection without changing authorization', () => {
+test('Agent View retains capability activation without forcing a Project type', () => {
   const f = fixture()
   const [manifest] = f.view.getViewManifests(f.context, 'agent.workbench.main')
-  assert.deepEqual(manifest.workbench, { projectType: { applicationKey: 'platform', projectTypeKey: 'space' } })
+  assert.equal(manifest.workbench?.projectType, undefined)
+  assert.deepEqual(manifest.activation, { requiredFeatures: ['spaces'] })
   assert.equal(f.businessCalls(), 0)
+})
+
+test('Project View works without an Assistant and rechecks Project membership', async () => {
+  const f = fixture()
+  f.revoke()
+  const context = { ...f.context, hostType: 'project', hostId: f.actor.projectId, capabilities: { features: [] } }
+  const [manifest] = f.view.getViewManifests(context, 'project.content')
+  assert.equal(manifest.activation, undefined)
+  assert.equal(f.view.getViewManifests(context, 'agent.workbench.main').length, 0)
+  const result = await f.view.getViewData(context, VIEW, {})
+  assert.equal('assistantAvailable' in result.meta && result.meta.assistantAvailable, false)
+  assert.equal(f.checks.length, 0)
+  assert.deepEqual(f.projectChecks, [f.actor.projectId])
+  f.revokeMember()
+  await assert.rejects(f.view.getViewData(context, VIEW, {}), /spaces.access_denied/)
+  assert.equal(f.businessCalls(), 2)
+  await assert.rejects(f.view.getViewData({ ...context, runtimeScope: { projectId: randomUUID() } }, VIEW, {}), /spaces.access_denied/)
 })

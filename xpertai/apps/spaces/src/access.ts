@@ -34,7 +34,7 @@ export class SpaceAccess {
     const access = actor.assistantId
       ? await api.assertAssistant({ actor, projectId, assistantId: actor.assistantId })
       : (await api.listReadable({ actor, projectIds: [projectId] }))[0]
-    if (!access || access.applicationKey !== 'platform' || access.projectTypeKey !== 'space') throw denied()
+    if (!access) throw denied()
     if (operation === 'manage') await api.assertManage({ actor, projectId })
     else if (operation !== 'read') await api.assertEdit({ actor, projectId })
     return access

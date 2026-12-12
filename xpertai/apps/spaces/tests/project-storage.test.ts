@@ -125,11 +125,14 @@ test('capability entry chooses trusted scope; resource checks do not repeat midd
   assert.equal(f.assistantChecks(), 2)
 })
 
-// The recovery UI must never weaken the resource policy.
-test('General Projects are rejected even after the host authorizes membership and Assistant binding', async () => {
+test('Project type does not limit a member library or change its file scope', async () => {
   const f = fixture()
-  f.setProjectType('general')
-  await assert.rejects(f.access.project(f.actor), /spaces.access_denied/)
-  f.setProjectType('space')
-  assert.equal((await f.access.project(f.actor)).projectTypeKey, 'space')
+  for (const type of ['general', 'dashboard', 'coding', 'space']) {
+    f.setProjectType(type)
+    assert.equal((await f.access.project(f.actor)).projectTypeKey, type)
+    await f.files.put(f.actor, f.item.id, Buffer.from(type), 'report.md', 'text/markdown')
+  }
+  assert.ok(f.scopes.every(scope => scope.projectId === f.actor.projectId))
+  f.revoke()
+  await assert.rejects(f.access.project(f.actor), /project denied/)
 })
