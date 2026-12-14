@@ -6,6 +6,12 @@ For Agent use, enable **Collaborative space** in Assistant capabilities, publish
 
 Install a matching platform with the `project.content` slot, content commands, and host-provided NestJS peers, plus `@xpert-ai/plugin-markdown-editor` for Markdown. The remote UI uses React, shared shadcn/Radix, Tailwind, and host theme tokens. Other editors must register Project-host views; a format provider alone does not guarantee its UI can open in this surface. Unavailable editors do not cause conversion or copying of native resources.
 
+## Public project libraries
+
+Upgrade the host to a version that understands manifest visitor access before installing this system plugin. Review changes to declarations and handlers on each upgrade. They can affect all existing and future public projects that use the View. The platform verifies the system installation and applies project policy and resource checks on each request. Removing a declaration takes effect when the updated provider is loaded.
+
+The Project manifest in [src/view.ts](src/view.ts) opts in the View, `folder.list` and `page.read`. The restricted reader lists folders and previews committed Markdown from the current project without initializing storage. Previews are bound to a single `itemId`, the plugin's registered content provider and the Markdown model. Drafts, history, trash, collaboration, configuration and mutations remain unavailable through the library. Attachments retain their separate Files permissions. Assistant hosts do not inherit these declarations.
+
 Documentation: [overview](docs/index.mdx), [quickstart](docs/quickstart.mdx), [architecture and validation](docs/architecture.mdx), [formulas and child pages](docs/math-subpages.mdx), [live collaboration](docs/collaboration.mdx).
 
 ```sh

@@ -112,7 +112,8 @@ test('a trusted locale-only init updates text without reloading data or cancelli
   const context = vm.createContext({ window: { parent, innerHeight: 800, addEventListener: (_: string, handler: typeof receive) => { receive = handler }, removeEventListener() {} }, document: { documentElement, getElementById: () => ({ textContent: '' }), head: { appendChild() {} } }, setTimeout, clearTimeout, DOMException })
   vm.runInContext(output.outputFiles[0].text, context)
   vm.runInContext('var initCount = 0; var disconnect = view.connect(() => initCount++)', context)
-  const send = (locale: string, source = parent) => receive?.({ source, data: { channel: 'xpertai.remote_component', protocolVersion: 1, type: 'init', instanceId: 'view', scopeRevision: 1, locale, initialQuery: { selectionId: 'unchanged-document' } } })
+  const send = (locale: string, source = parent) => receive?.({ source, data: { channel: 'xpertai.remote_component', protocolVersion: 1, type: 'init', instanceId: 'view', scopeRevision: 1, locale,
+    manifest: { actions: [{ key: 'test.read' }] }, initialQuery: { selectionId: 'unchanged-document' } } })
   send('zh-Hans')
   const pending = vm.runInContext("view.action('test.read', {})", context) as Promise<unknown>
   const request = sent.find(message => message.type === 'executeAction')!

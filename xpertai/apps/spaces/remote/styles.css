@@ -150,6 +150,9 @@
   .capability-list strong { @apply w-28; }
   .capability-list span { @apply text-muted-foreground; }
   .markdown-text { @apply whitespace-normal leading-8; }
+  .document-canvas .markdown-text { @apply mt-6 break-words; }
+  .document-canvas .markdown-text :is(h1, h2, h3, h4) { @apply mt-7 mb-3 text-lg font-semibold leading-snug; }
+  .document-canvas .markdown-text :is(h1, h2) { @apply text-xl; }
   .markdown-text p { @apply my-3; }
   .markdown-text ul { @apply my-3 list-disc pl-6; }
   .markdown-text ol { @apply my-3 list-decimal pl-6; }

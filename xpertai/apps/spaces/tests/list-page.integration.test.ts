@@ -86,6 +86,26 @@ test('Postgres paging preserves search, hierarchy isolation, suppression and cur
     await assert.rejects(listItems(repo, actor, spaceId, { ...typed, cursor: typedFirst.nextCursor }, coverage, ambiguous), /invalid_cursor/)
     assert.deepEqual((await listItems(repo, actor, spaceId, typed, coverage, ambiguous)).items.map(item => item.id), [bound.id])
     assert.deepEqual((await listItems(repo, actor, spaceId, typed, coverage, [])).items, [])
+
+    // Restricted requests use the same cursor and folder machinery. Only reachable,
+    // ready Markdown pages can be read, even with a known item ID.
+    const markdown = (name: string, patch: Partial<SpaceItem> = {}) =>
+      row(name, { kind: 'page', editorKey: 'markdown.tiptap', syncStatus: 'ready', filePath: name + '.md', ...patch })
+    const parent = markdown('Report', { parentId: folder.id })
+    const child = markdown('Summary', { parentPageId: parent.id })
+    const deleted = markdown('Removed', { deleted: true })
+    const denied = [deleted, markdown('Under deleted page', { parentPageId: deleted.id }),
+      markdown('Private', { parentId: hidden.id }), markdown('Foreign space', { spaceId: foreign.spaceId }),
+      markdown('Other organization', { organizationId: randomUUID() }), markdown('Missing parent', { parentPageId: randomUUID() }),
+      markdown('Pending', { syncStatus: 'pending' }), markdown('Unsupported', { editorKey: 'other' }),
+      markdown('Snapshot', { filePath: '.space-history/note.md' }), markdown('Loop', { parentId: cycleA.id })]
+    await repo.insert([parent, child, ...denied])
+    const restricted = (itemId?: string, search = '') => listItems(repo, actor, spaceId,
+      listQuery.parse({ kind: 'page', search }), [], [], { published: true, itemId })
+    assert.deepEqual(new Set((await restricted()).items.map(item => item.id)), new Set([parent.id, child.id]))
+    assert.deepEqual((await restricted(parent.id)).items.map(item => item.id), [parent.id])
+    assert.deepEqual((await restricted(undefined, '.md')).items, [])
+    for (const item of denied) assert.deepEqual((await restricted(item.id)).items, [])
   } finally {
     await runner.rollbackTransaction(); await runner.release(); await db.destroy()
   }
