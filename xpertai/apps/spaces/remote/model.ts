@@ -1,3 +1,4 @@
+import { spaceAppearance } from '../src/appearance'
 import { t, i18n } from './i18n'
 import { z } from 'zod/v3'
 import type { ArtifactTypeDescriptor, I18nObject } from '@xpert-ai/contracts'
@@ -21,9 +22,11 @@ export const itemSchema = z.object({
   syncStatus: z.string().optional(), knowledgebaseId: z.string().nullable().optional()
 })
 export type Item = z.infer<typeof itemSchema>
+const rootSchema = itemSchema.extend({ appearance: spaceAppearance.nullish() })
+export type SpaceRoot = z.infer<typeof rootSchema>
 export const listSchema = z.object({ meta: z.object({
   assistantAvailable: z.boolean().default(false),
-  root: itemSchema, items: z.array(itemSchema), role: z.string(), canWrite: z.boolean(), canManage: z.boolean(),
+  root: rootSchema, items: z.array(itemSchema), role: z.string(), canWrite: z.boolean(), canManage: z.boolean(),
   hasMore: z.boolean().default(false), nextCursor: z.string().optional(),
   project: z.object({ id: z.string(), title: z.string() })
 }) })
@@ -44,4 +47,4 @@ export const errorText = (error: unknown) => {
   return error instanceof Error ? error : i18n.message('error.retry')
 }
 export const kindName = (kind?: string) => ({ page: t('kind.page'), folder: t('kind.folder'), file: t('kind.file'), artifact: t('kind.artifact') })[kind ?? 'file'] ?? t('kind.file')
-export const dateText = (value?: string) => value ? i18n.date(value, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+export const dateText = (value?: string, month: 'short' | 'long' = 'long') => value ? i18n.date(value, { month, day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''

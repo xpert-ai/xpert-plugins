@@ -11,7 +11,7 @@ function fixture() {
     hostType: 'project', hostId: randomUUID(), tenantId: randomUUID(), organizationId: randomUUID(),
     userId: randomUUID(), slots: [], hostState: { restricted: true }
   }
-  const space = { id: randomUUID(), title: 'Project', ownerId: randomUUID() }
+  const space = { id: randomUUID(), title: 'Project', appearance: { icon: 'rocket', color: 'blue' }, ownerId: randomUUID() }
   const page = { id: randomUUID(), title: 'Page', kind: 'page', updatedAt: new Date(), version: 1,
     parentId: null, filePath: 'private', importOrigin: { url: 'private' }, file: 'private' }
   const calls: string[] = []
@@ -70,6 +70,8 @@ test('project actions declare host levels and preserve the independent Assistant
   assert.equal(actions.get('folder.list'), 'read')
   for (const key of ['item.edit', 'item.create', 'file.upload', 'library.sync', 'page.export', 'artifact.reference.version']) assert.equal(actions.get(key), 'edit')
   assert.equal(actions.get('knowledge.enable'), 'manage')
+  assert.equal(actions.get('space.update'), 'manage')
+  assert.equal(actions.get('space.initialize'), 'edit')
   const [agent] = view.getViewManifests({ ...context, hostState: undefined, hostType: 'agent',
     capabilities: { features: ['spaces'] } }, 'agent.workbench.main')
   assert.equal(agent.access, undefined)
@@ -81,6 +83,7 @@ test('restricted list and preview require the project scope and never open an ed
   const { meta } = await view.getViewData(context, VIEW, { parameters: { search: 'Page' } })
   assert.equal(meta.canWrite, false)
   assert.equal(meta.canManage, false)
+  assert.deepEqual(meta.root.appearance, { icon: 'rocket', color: 'blue' })
   assert.equal(JSON.stringify(meta).includes('private'), false)
   assert.equal(JSON.stringify(meta).includes('ownerId'), false)
   assert.deepEqual((await action('page.read', { itemId: page.id })).data, { markdown: 'Published' })
@@ -89,7 +92,7 @@ test('restricted list and preview require the project scope and never open an ed
 
 test('restricted scopes reject alternate projects, selectors, history, trash, writes and foreign pages', async () => {
   const { view, context, action, page, calls } = fixture()
-  for (const key of ['document.open', 'item.edit', 'item.create', 'library.sync', 'page.export', 'document.session', 'knowledge.search'])
+  for (const key of ['space.update', 'space.initialize', 'document.open', 'item.edit', 'item.create', 'library.sync', 'page.export', 'document.session', 'knowledge.search'])
     await assert.rejects(action(key, {}), /access_denied/)
   for (const query of [{ selectionId: randomUUID() }, { parameters: { trash: true } }, { parameters: { projectId: randomUUID() } }])
     await assert.rejects(view.getViewData(context, VIEW, query), /invalid_input/)

@@ -10,7 +10,7 @@ import type { XpertViewHostAccessLevel, XpertExtensionViewManifest, XpertResolve
   XpertViewActionRequest, XpertRemoteComponentViewSchema, XpertViewFileAccessRequest } from '@xpert-ai/contracts'
 import { ViewExtensionProvider, renderRemoteReactIframeHtml, type IXpertViewExtensionProvider, type XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
 import { actorSchema, denied, id, PLUGIN, VIEW } from './domain.js'
-import { createItemSchema, editItemSchema, SpacesService } from './spaces.js'
+import { createItemSchema, editItemSchema, initializeSpaceSchema, updateSpaceSchema, SpacesService } from './spaces.js'
 import { SpacePages } from './pages.js'
 import { SpaceAi } from './ai.js'
 import { SpaceEditors } from './editors.js'
@@ -27,6 +27,8 @@ const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 // Each project action must declare its host level. Resource ACLs still apply at execution.
 const projectActions = {
   'library.sync': 'edit',
+  'space.initialize': 'edit',
+  'space.update': 'manage',
   'folder.list': 'read',
   'artifact.reference.open': 'read',
   'artifact.reference.version': 'edit',
@@ -132,7 +134,7 @@ export class SpacesView implements IXpertViewExtensionProvider {
     const formats = parsed.data.typeId ? await this.editors.list(actor) : undefined
     const tree = await this.spaces.listPage(actor, space.id, parsed.data, formats)
     return { items: [], meta: { ...tree, items: await this.editors.presentItems(actor, tree.items, formats),
-      project: { id: space.projectId, title: space.title },
+      project: { id: space.projectId, title: space.projectTitle },
       assistantAvailable: context.hostType === 'agent' } }
   }
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, action: string, request: XpertViewActionRequest) {
@@ -165,6 +167,8 @@ export class SpacesView implements IXpertViewExtensionProvider {
     await this.spaces.workspace(actor)
     let result: object
     switch (action) {
+      case 'space.update': result = await this.spaces.updateSpace(actor, updateSpaceSchema.parse(input)); break
+      case 'space.initialize': result = await this.spaces.synchronize(actor, initializeSpaceSchema.parse(input)); break
       case 'library.sync': result = await this.spaces.synchronize(actor); break
       case 'folder.list': { const space = await this.spaces.workspace(actor); result = await this.spaces.listPage(actor, space.id, listQuery.parse({ ...z.object({ parentId: id.nullable(), cursor: z.string().optional() }).strict().parse(input), kind: 'folder' })); break }
       case 'source.list': result = await this.imports.sources(actor); break

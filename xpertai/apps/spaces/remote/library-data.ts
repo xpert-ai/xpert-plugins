@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod/v3'
 import { action, data, type ViewGrants } from './bridge'
 import { catalogItem, catalogPageSchema } from './catalog'
-import { listSchema, type Item } from './model'
+import { i18n } from './i18n'
+import { listSchema, type SpaceRoot, type Item } from './model'
 import { LibraryPager } from './library-pager'
 
 export type LibraryQuery = { filter: string; search: string; folderId: string | null; trash: boolean }
 export function useLibraryData(query: LibraryQuery, scope: number, grants: ViewGrants, onError: (error: unknown) => void) {
-  const [root, setRoot] = useState<Item | null>(null)
+  const [root, setRoot] = useState<SpaceRoot | null>(null)
   const [permissions, setPermissions] = useState({ canWrite: false, canManage: false, assistantAvailable: false })
   const [requiresProject, setRequiresProject] = useState(false)
   const [visible, setVisible] = useState<Item[]>([])
@@ -18,12 +19,16 @@ export function useLibraryData(query: LibraryQuery, scope: number, grants: ViewG
   const errorRef = useRef(onError); errorRef.current = onError; scopeRef.current = scope
   const remember = (items: Item[]) => setKnownItems(previous => [...new Map([...previous, ...items].map(item => [item.id, item])).values()])
   const reload = async () => { setRevision(value => value + 1) }
-  const synchronize = async () => {
+  const synchronize = async (emptySpaceId?: string) => {
     if (!grants.actions.has('library.sync')) return reload()
     const current = scopeRef.current
     if (syncingScope.current === current) return
     syncingScope.current = current; setSyncing(true)
-    try { await action('library.sync', {}); if (current === scopeRef.current) await reload() }
+    try {
+      if (emptySpaceId) await action('space.initialize', { spaceId: emptySpaceId, locale: i18n.getLocale() })
+      else await action('library.sync', {})
+      if (current === scopeRef.current) await reload()
+    }
     catch (error) { if (current === scopeRef.current) errorRef.current(error) }
     finally { if (syncingScope.current === current) { syncingScope.current = null; setSyncing(false) } }
   }
@@ -38,6 +43,7 @@ export function useLibraryData(query: LibraryQuery, scope: number, grants: ViewG
     setLoading(true); setVisible([]); setMore(false)
     const live = () => current === generation.current && scope === scopeRef.current
     const { filter, search, folderId, trash } = query
+    let writableSpaceId: string | undefined
     const reads: Array<(cursor?: string) => Promise<{ items: Item[]; hasMore: boolean; nextCursor?: string }>> = []
     // Native files and other providers use disjoint lanes. Both filter before paging;
     // the catalog excludes Spaces-owned items so the merge cannot duplicate files.
@@ -51,6 +57,7 @@ export function useLibraryData(query: LibraryQuery, scope: number, grants: ViewG
         return { items: [], hasMore: false }
       }
       const result = listSchema.parse(raw).meta
+      writableSpaceId = result.canWrite ? result.root.id : undefined
       if (live()) { setRoot(result.root); setPermissions(result); setRequiresProject(false); remember(result.items) }
       return result
     })
@@ -65,7 +72,12 @@ export function useLibraryData(query: LibraryQuery, scope: number, grants: ViewG
       void instance.next().then(page => {
         if (!live()) return
         setVisible(page.items); setMore(page.hasMore)
-        if (grants.actions.has('library.sync') && initialized.current !== scope) { initialized.current = scope; void synchronize() }
+        if (grants.actions.has('library.sync') && initialized.current !== scope) {
+          initialized.current = scope
+          const start = filter === 'all' && !search && !folderId && !trash && !page.items.length && !page.hasMore
+            && grants.actions.has('space.initialize') && grants.actions.has('item.create')
+          void synchronize(start ? writableSpaceId : undefined)
+        }
       }).catch(error => { if (live()) errorRef.current(error) }).finally(() => { if (live()) setLoading(false) })
     }, search ? 200 : 0)
     return () => { clearTimeout(timer); generation.current++ }

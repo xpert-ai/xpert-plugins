@@ -4,6 +4,7 @@ import { z } from 'zod/v3'
 import type { SpaceAccess } from './access.js'
 import type { SpaceContent } from './content.js'
 import { actorSchema, denied, id, scoped } from './domain.js'
+import { spaceAppearance } from './appearance.js'
 import { listItems, listQuery } from './list-page.js'
 
 const filters = listQuery.pick({ parentId: true, cursor: true, search: true }).extend({ kind: z.literal('page').optional() })
@@ -21,7 +22,7 @@ export function libraryReader(context: XpertResolvedViewHostContext, access: Spa
       { published: true, itemId }) : { items: [], hasMore: false }
     const title = root?.title ?? ''
     return {
-      root: { id: root?.id ?? actor.projectId, title, version: 1 }, project: { id: actor.projectId, title },
+      root: { id: root?.id ?? actor.projectId, title, appearance: spaceAppearance.safeParse(root?.appearance).data, version: 1 }, project: { id: actor.projectId, title },
       role: 'viewer', canWrite: false, canManage: false, assistantAvailable: false,
       ...page, items: page.items.map(({ id, title, kind, parentId, updatedAt, version }) =>
         ({ id, title, kind, parentId, updatedAt, version, canWrite: false }))
