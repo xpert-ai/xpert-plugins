@@ -27,6 +27,7 @@
   "create.templates": "页面模板",
   "create.blank": "空白页面",
   "create.blankDescription": "创建一份空白文档。",
+  "create.pageNamePaste": "这里只填写一行页面名称，最多 200 个字符。请先创建页面，再把正文粘贴到编辑器中。",
   "create.pageName": "页面名称",
   "common.name": "名称",
   "create.namePlaceholder": "为这份内容命名",

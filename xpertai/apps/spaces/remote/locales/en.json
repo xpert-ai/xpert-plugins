@@ -27,6 +27,7 @@
   "create.templates": "Page templates",
   "create.blank": "Blank page",
   "create.blankDescription": "Create a blank document.",
+  "create.pageNamePaste": "Enter a single-line page name of up to 200 characters. Create the page, then paste the body into the editor.",
   "create.pageName": "Page name",
   "common.name": "Name",
   "create.namePlaceholder": "Give this content a name",

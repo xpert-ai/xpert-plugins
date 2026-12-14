@@ -4,6 +4,13 @@ import React, { useState } from 'react'
 import { Button, Input, Label, Tabs, TabsList, TabsTrigger, TabsContent, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, LockKeyhole, Check, Popover, PopoverTrigger, PopoverContent, Folder, ChevronDown } from '@xpert-ai/plugin-shadcn-ui'
 import { action } from './bridge'
 import { itemSchema, type Item } from './model'
+
+// Single-line inputs silently strip newlines and truncate pasted document text.
+export function fitsPageName(text: string, input: Pick<HTMLInputElement, 'value' | 'maxLength' | 'selectionStart' | 'selectionEnd'>) {
+  const replaced = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0)
+  return !/[\r\n]/.test(text.trim()) && input.value.length - replaced + text.length <= input.maxLength
+}
+
 const getTemplates = () => [
   { title: t('templates.project.title'), description: t('templates.project.description'), content: t('templates.project.content') },
   { title: t('templates.meeting.title'), description: t('templates.meeting.description'), content: t('templates.meeting.content') },
@@ -33,6 +40,13 @@ export function CreateDialog({ root, items, initialParent, kind, editors, editin
   const [template, setTemplate] = useState(0), [blank, setBlank] = useState(false)
   const [title, setTitle] = useState(editing?.title ?? ''), [parent, setParent] = useState(editing?.parentId ?? initialParent)
   const isPage = kind === 'page' && !editing
+  const [pasteRejected, setPasteRejected] = useState(false)
+  const checkPageName = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    if (!fitsPageName(event.clipboardData.getData('text/plain'), event.currentTarget)) {
+      event.preventDefault()
+      setPasteRejected(true)
+    }
+  }
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}><DialogContent className={isPage ? 'space-dialog template-dialog' : 'space-dialog'}>
     <DialogHeader><DialogTitle>{editing ? t('create.renameMove') : isPage ? t('create.page') : kind === 'folder' ? t('create.folder') : t('create.document')}</DialogTitle>
       <DialogDescription>{isPage ? t('create.pageDescription') : t('library.storageNote')}</DialogDescription></DialogHeader>
@@ -50,8 +64,11 @@ export function CreateDialog({ root, items, initialParent, kind, editors, editin
           ...(editor ? { editorKey: editor.key } : { kind, ...(isPage ? { content: blank ? '' : templates[template].content } : {}) }) })
       await onDone(itemSchema.parse(raw)); onClose()
     }) }}>
-      <div className="form-columns"><Label>{isPage ? t('create.pageName') : t('common.name')}<Input required autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('create.namePlaceholder')} /></Label>
+      <div className="form-columns"><Label>{isPage ? t('create.pageName') : t('common.name')}<Input required autoFocus maxLength={200} value={title}
+          onPaste={isPage ? checkPageName : undefined}
+          onChange={(e) => { setTitle(e.target.value); setPasteRejected(false) }} placeholder={t('create.namePlaceholder')} /></Label>
         <FolderSelect excludedId={editing?.id} items={items.filter((item) => item.id !== editing?.id)} value={parent} onChange={setParent} /></div>
+      {isPage && pasteRejected && <p role="alert" className="text-sm text-destructive">{t('create.pageNamePaste')}</p>}
       <DialogFooter><span className="muted mr-auto flex items-center gap-2"><LockKeyhole />{t('create.permissions')}</span><Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={busy}>{editing ? t('common.save') : isPage ? t('create.createPage') : t('common.create')}</Button></DialogFooter>
     </form>
   </DialogContent></Dialog>

@@ -25,13 +25,13 @@ const mocks = {
     export const createCollaborationClient=options=>({remoteOrigin:'remote',connect(){options.onConnectionChange('connected')},disconnect(){options.onConnectionChange('disconnected')}});`
 }
 
-async function harness() {
+async function harness(access: 'read' | 'write' = 'write') {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example' })
   const previous = new Map(['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
   let epoch = 1, text = 'original', current: ReturnType<typeof useDocument> | undefined
   const calls: string[] = [], timers = new Map<() => void, number>()
-  const fixture: { sockets: Array<{ disconnect?: (reason: string) => void }>; context?: () => void; action: (key: string) => Promise<unknown> } = {
+  const fixture: { sockets: Array<{ disconnect?: (reason: string) => void; connect_error?: () => void }>; context?: () => void; action: (key: string) => Promise<unknown> } = {
     sockets: [], action: async key => {
       calls.push(key)
       if (key === 'document.update') return { materializationStatus: 'ready' }
@@ -39,7 +39,7 @@ async function harness() {
       const stateBase64 = Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64'); doc.destroy()
       return { document: { id: 'resource', projectId: 'project', path: 'page.md', title: 'Page', modelKey: 'markdown', schemaVersion: 1, epoch,
         headRevisionId: 'revision', fileHash: 'hash', sequence: 1, status: 'ready' }, stateBase64, markdown: text, blocks: [], canWrite: true, externalChange: false,
-        session: { sessionId: 'session', clientKey: 'key', documentId: 'document', namespace: 'test', connectionUrl: 'https://test.example', access: 'write',
+        session: { sessionId: 'session', clientKey: 'key', documentId: 'document', namespace: 'test', connectionUrl: 'https://test.example', access,
           expiresAt: Date.now() + 3600000, actor: { presenceId: 'actor', displayName: 'Tester', color: '#000000', actorType: 'user' } } }
     }
   }
@@ -145,6 +145,22 @@ test('scope changes reconnect clean documents and preserve dirty drafts without 
         assert.notEqual(h.value.doc, old)
         assert.equal(h.value.connection, 'connected')
       }
+    } finally { await h.close() }
+  }
+})
+
+test('editing needs a write session and a live connection, and a clean retry reconnects', async () => {
+  for (const access of ['read', 'write'] as const) {
+    const h = await harness(access)
+    try {
+      assert.equal(h.value.writable, access === 'write')
+      await h.act(() => h.fixture.sockets.at(-1)?.connect_error?.())
+      assert.equal(h.value.writable, false)
+      assert.equal(h.value.connection, 'disconnected')
+      await h.act(() => h.value.retry())
+      assert.equal(h.value.connection, 'connected')
+      assert.equal(h.value.writable, access === 'write')
+      assert.equal(h.calls.includes('document.update'), false)
     } finally { await h.close() }
   }
 })
