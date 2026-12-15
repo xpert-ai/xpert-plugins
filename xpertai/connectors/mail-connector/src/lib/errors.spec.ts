@@ -1,4 +1,41 @@
-import { isUncertainSmtpDelivery, normalizeMailProtocolError, normalizeMailSendError } from './errors.js'
+import {
+  isUncertainSmtpDelivery,
+  MailConnectorError,
+  type MailConnectorErrorCode,
+  normalizeMailProtocolError,
+  normalizeMailSendError
+} from './errors.js'
+
+describe('MailConnectorError action classifications', () => {
+  it.each<[MailConnectorErrorCode, string, string, boolean]>([
+    ['MAIL_QUERY_INVALID', 'invalid_input', 'not_applied', false],
+    ['MAIL_REFERENCE_INVALID', 'invalid_input', 'not_applied', false],
+    ['MAIL_REFERENCE_STALE', 'invalid_input', 'not_applied', false],
+    ['MAIL_MESSAGE_NOT_FOUND', 'invalid_input', 'not_applied', false],
+    ['MAIL_ATTACHMENT_NOT_FOUND', 'invalid_input', 'not_applied', false],
+    ['MAIL_ATTACHMENT_TOO_LARGE', 'invalid_input', 'not_applied', false],
+    ['MAIL_CONFIRMATION_INVALID', 'invalid_input', 'not_applied', false],
+    ['MAIL_CONFIRMATION_EXPIRED', 'invalid_input', 'not_applied', false],
+    ['MAIL_CREDENTIAL_INVALID', 'configuration', 'not_applied', false],
+    ['MAIL_TLS_MISMATCH', 'configuration', 'not_applied', false],
+    ['MAIL_TLS_CERTIFICATE_ERROR', 'configuration', 'not_applied', false],
+    ['MAIL_AUTH_FAILED', 'authentication', 'not_applied', false],
+    ['MAIL_SEND_REJECTED', 'rejected', 'not_applied', false],
+    ['MAIL_RECIPIENT_REJECTED', 'rejected', 'not_applied', false],
+    ['MAIL_CONNECTION_TIMEOUT', 'timeout', 'unknown', true],
+    ['MAIL_CONNECTION_REFUSED', 'unavailable', 'unknown', true],
+    ['MAIL_CONNECTION_FAILED', 'unavailable', 'unknown', true],
+    ['MAIL_RUNTIME_UNAVAILABLE', 'unavailable', 'unknown', true],
+    ['MAIL_DELIVERY_UNKNOWN', 'operation_failed', 'unknown', false],
+    ['MAIL_IDEMPOTENCY_CONFLICT', 'operation_failed', 'unknown', false]
+  ])('classifies %s independently of the diagnostic message', (code, reason, outcomeCertainty, retryable) => {
+    const cause = new Error('Underlying failure')
+    const error = new MailConnectorError(code, 'Mail action failed', { cause })
+    expect(error).toMatchObject({ code, reason, outcomeCertainty, retryable })
+    expect(error.message).toBe(`[${code}] Mail action failed`)
+    expect(error.cause).toBe(cause)
+  })
+})
 
 describe('mail protocol error diagnostics', () => {
   it('identifies IMAP vs SMTP auth failures', () => {

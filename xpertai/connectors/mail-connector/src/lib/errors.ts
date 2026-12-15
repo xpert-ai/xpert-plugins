@@ -30,6 +30,17 @@ export type MailProtocolErrorContext = {
 }
 
 export class MailConnectorError extends Error {
+  readonly reason:
+    | 'invalid_input'
+    | 'configuration'
+    | 'authentication'
+    | 'rejected'
+    | 'timeout'
+    | 'unavailable'
+    | 'operation_failed'
+  readonly outcomeCertainty: 'not_applied' | 'applied' | 'unknown'
+  readonly retryable: boolean
+
   constructor(
     readonly code: MailConnectorErrorCode,
     message: string,
@@ -37,7 +48,36 @@ export class MailConnectorError extends Error {
   ) {
     super(`[${code}] ${message}`, options)
     this.name = 'MailConnectorError'
+    const classification = MAIL_ERROR_CLASSIFICATIONS[code]
+    this.reason = classification.reason
+    this.outcomeCertainty = classification.outcomeCertainty
+    this.retryable = classification.retryable
   }
+}
+
+type MailErrorClassification = Pick<MailConnectorError, 'reason' | 'outcomeCertainty' | 'retryable'>
+
+const MAIL_ERROR_CLASSIFICATIONS: Record<MailConnectorErrorCode, MailErrorClassification> = {
+  MAIL_CREDENTIAL_INVALID: { reason: 'configuration', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_AUTH_FAILED: { reason: 'authentication', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_TLS_MISMATCH: { reason: 'configuration', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_TLS_CERTIFICATE_ERROR: { reason: 'configuration', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_CONNECTION_TIMEOUT: { reason: 'timeout', outcomeCertainty: 'unknown', retryable: true },
+  MAIL_CONNECTION_REFUSED: { reason: 'unavailable', outcomeCertainty: 'unknown', retryable: true },
+  MAIL_CONNECTION_FAILED: { reason: 'unavailable', outcomeCertainty: 'unknown', retryable: true },
+  MAIL_MESSAGE_NOT_FOUND: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_REFERENCE_INVALID: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_REFERENCE_STALE: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_QUERY_INVALID: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_ATTACHMENT_NOT_FOUND: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_ATTACHMENT_TOO_LARGE: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_SEND_REJECTED: { reason: 'rejected', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_RECIPIENT_REJECTED: { reason: 'rejected', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_DELIVERY_UNKNOWN: { reason: 'operation_failed', outcomeCertainty: 'unknown', retryable: false },
+  MAIL_CONFIRMATION_INVALID: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_CONFIRMATION_EXPIRED: { reason: 'invalid_input', outcomeCertainty: 'not_applied', retryable: false },
+  MAIL_IDEMPOTENCY_CONFLICT: { reason: 'operation_failed', outcomeCertainty: 'unknown', retryable: false },
+  MAIL_RUNTIME_UNAVAILABLE: { reason: 'unavailable', outcomeCertainty: 'unknown', retryable: true }
 }
 
 export function normalizeMailProtocolError(
