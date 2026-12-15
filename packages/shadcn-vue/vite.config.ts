@@ -18,7 +18,7 @@ export default defineConfig({
       cssFileName: 'style'
     },
     rollupOptions: {
-      external: ['vue', 'reka-ui', '@lucide/vue', '@vueuse/core']
+      external: ['vue', 'reka-ui', '@vueuse/core']
     },
     cssCodeSplit: false,
     emptyOutDir: true,

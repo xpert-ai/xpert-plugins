@@ -33,6 +33,13 @@ export class SpaceDocuments {
     return this.runtime.require(ContentResourcesRuntimeCapability).catalog.coverage({
       ...this.scope(actor, space), assistantId: actor.assistantId, excludedProviderKeys: ['spaces'] })
   }
+  async hasCatalogContent(actor: SpaceActor, space: Space) {
+    // A registered resource need not have a file path in the coverage map.
+    const page = await this.runtime.require(ContentResourcesRuntimeCapability).catalog.list({
+      ...this.scope(actor, space), assistantId: actor.assistantId, excludedProviderKeys: ['spaces'], discovery: 'indexed', limit: 1
+    })
+    return page.items.length > 0 || page.hasMore
+  }
   refreshResources(actor: SpaceActor, space: Space) {
     return this.runtime.require(ContentResourcesRuntimeCapability).catalog.refresh({
       ...this.scope(actor, space), assistantId: actor.assistantId, excludedProviderKeys: ['spaces'] })

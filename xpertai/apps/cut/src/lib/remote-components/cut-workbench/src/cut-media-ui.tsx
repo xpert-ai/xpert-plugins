@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Film, Image, Music2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Film, Image, Music2, Plus, Sparkles, Trash2 } from '@xpert-ai/plugin-shadcn-ui'
 import { cutMediaDrawRect, fitCutStage } from '../../../cut-media-layout'
 import {
   timelineVideoThumbnailSamples,

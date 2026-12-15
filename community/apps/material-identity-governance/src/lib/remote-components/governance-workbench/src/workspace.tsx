@@ -28,7 +28,7 @@ import {
   ArrowRight,
   FileText,
   CheckCircle2,
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import type { GovernanceCase, Candidate, ActionInput } from '../../../contracts'
 import { useI18n } from './i18n'
 import { Status } from './ui'

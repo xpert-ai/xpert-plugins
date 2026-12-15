@@ -14,7 +14,8 @@
     "check:release-dependencies": "node scripts/check-release-dependencies.mjs",
     "test:release-dependencies": "node --test scripts/check-release-dependencies.test.mjs",
     "remote-view:preview": "node tools/remote-view-preview/cli.mjs",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:ui-icons": "node --test scripts/check-ui-icon-imports.test.mjs packages/shadcn-ui/tests/icons.test.mjs packages/shadcn-vue/tests/icons.test.mjs"
   },
   "repository": {
     "type": "git",

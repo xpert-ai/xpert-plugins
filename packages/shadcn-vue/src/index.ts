@@ -1,5 +1,6 @@
 import './style.css'
 
+export * from './icons.js'
 export * from './components/ui/accordion/index.js'
 export * from './components/ui/alert/index.js'
 export * from './components/ui/alert-dialog/index.js'

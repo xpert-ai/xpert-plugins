@@ -11,7 +11,7 @@ import { MODEL_KEY, SCHEMA_VERSION } from './schema.js'
 
 const resource = z.object({ resourceId: z.string().uuid() }).strict()
 const scopeSchema = z.object({ actor: z.object({ tenantId: z.string().uuid(), organizationId: z.string().uuid(),
-  userId: z.string().uuid() }), projectId: z.string().uuid(), assistantId: z.string().uuid() })
+  userId: z.string().uuid() }), projectId: z.string().uuid(), assistantId: z.string().uuid().optional() })
 const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 const VIEW = 'markdown.editor'
 const actions = ['reference.list', 'reference.upload', 'document.hierarchy', 'document.createChild', 'document.list', 'document.session', 'document.read', 'document.update', 'document.history', 'document.preview', 'document.checkpoint']
@@ -22,18 +22,25 @@ export class MarkdownEditorView implements IXpertViewExtensionProvider {
   constructor(@Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry) {}
   api() { return this.runtime.require(ContentDocumentsRuntimeCapability) }
   supports(context: XpertResolvedViewHostContext) {
-    return context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
+    return context.hostType === 'project' ||
+      context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
   }
   scope(context: XpertResolvedViewHostContext) {
     if (!this.supports(context)) throw new BadRequestException('markdown.view_unavailable')
+    if (context.hostType === 'project') {
+      if (context.runtimeScope?.projectId && context.runtimeScope.projectId !== context.hostId)
+        throw new ForbiddenException('markdown.project_mismatch')
+      return scopeSchema.parse({ actor: context, projectId: context.hostId })
+    }
     if (!context.runtimeScope?.projectId) throw new BadRequestException('markdown.project_required')
     return scopeSchema.parse({ actor: context, projectId: context.runtimeScope?.projectId, assistantId: context.hostId })
   }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (!this.supports(context) || slot !== 'agent.workbench.main') return []
-    return [{ key: VIEW, title: label('Markdown document', 'Markdown 文档'), hostType: 'agent', slot,
+    const slots = context.hostType === 'project' ? ['project.content', 'project.files.editor'] : ['agent.workbench.main']
+    if (!this.supports(context) || !slots.includes(slot)) return []
+    return [{ key: VIEW, title: label('Markdown document', 'Markdown 文档'), hostType: context.hostType, slot,
       source: { provider: 'markdown.views', plugin: '@xpert-ai/plugin-markdown-editor' }, refreshable: false,
-      activation: { requiredFeatures: ['spaces'] },
+      ...(context.hostType === 'agent' ? { activation: { requiredFeatures: ['spaces'] } } : {}),
       workbench: { openMode: 'on-demand', menu: { enabled: false } },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
         component: { isolation: 'iframe', entry: 'markdown-editor' }, dataSource: { mode: 'platform' } },
@@ -56,11 +63,11 @@ export class MarkdownEditorView implements IXpertViewExtensionProvider {
   async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery) {
     if (viewKey !== VIEW) throw new Error('markdown.view_missing')
     if (!this.supports(context)) throw new BadRequestException('markdown.view_unavailable')
-    if (!context.runtimeScope?.projectId) return { items: [], meta: { requiresProject: true, requiresDocument: true } }
+    if (context.hostType !== 'project' && !context.runtimeScope?.projectId) return { items: [], meta: { requiresProject: true, requiresDocument: true } }
     if (!query.selectionId) return { items: [], meta: { requiresDocument: true } }
     const state = await this.api().get({ ...this.scope(context), resourceId: z.string().uuid().parse(query.selectionId) })
     if (state.document.modelKey !== MODEL_KEY) throw new Error('markdown.model_mismatch')
-    return { items: [], meta: state }
+    return { items: [], meta: { ...state, assistantAvailable: context.hostType === 'agent' } }
   }
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, key: string, request: XpertViewActionRequest) {
     if (viewKey !== VIEW) throw new Error('markdown.view_missing')
@@ -80,7 +87,7 @@ export class MarkdownEditorView implements IXpertViewExtensionProvider {
           const child = resource.extend({ title: z.string().trim().min(1).max(180), requestId: z.string().uuid() }).parse(request.input)
           data = await this.api().createChild({ ...base, title: child.title, requestId: child.requestId }); break
         }
-        case 'document.read': data = state; break
+        case 'document.read': data = { ...state, assistantAvailable: context.hostType === 'agent' }; break
         // The CLIENT must declare its schema. Inferring the new version on behalf of an old
         // iframe would let that iframe open nodes it cannot render after a plugin restart.
         case 'document.session': {

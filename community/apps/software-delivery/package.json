@@ -62,7 +62,6 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "esbuild": "^0.27.0",
-    "lucide-react": "1.24.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0"
   }

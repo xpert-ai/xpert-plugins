@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@xpert-ai/plugin-shadcn-ui'
-import { LocateFixed, MapPin, Minus, Plus, RefreshCw } from 'lucide-react'
+import { LocateFixed, MapPin, Minus, Plus, RefreshCw } from '@xpert-ai/plugin-shadcn-ui'
 import type { Coordinate, MapPlace, MapResult, MapRouteResult, MapViewportResult } from '../../src/lib/contracts'
 import type { MapsTransport } from '../transports/types'
 import { useMapsI18n } from '../i18n'

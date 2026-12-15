@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Textarea, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter,
   AlertDialogCancel, AlertDialogAction, Dialog, DialogContent, DialogTitle } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronDown, ChevronUp, PanelLeftClose, MoreHorizontal, Copy, Trash2, ArrowUp, ArrowDown } from 'lucide-react'
+import { ChevronDown, ChevronUp, PanelLeftClose, MoreHorizontal, Copy, Trash2, ArrowUp, ArrowDown } from '@xpert-ai/plugin-shadcn-ui'
 import { useDocument, type Source } from './use-document'
 import { Toolbar } from './toolbar'
 import { Properties } from './properties'

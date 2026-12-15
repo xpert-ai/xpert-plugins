@@ -1,5 +1,4 @@
 import { t, useLocale, i18n, useMessage } from './i18n'
-import { DialogFooter } from '@xpert-ai/plugin-shadcn-ui'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RemoteI18nProvider } from '@xpert-ai/plugin-shadcn-ui/i18n'
@@ -59,14 +58,19 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     CollaborationCaret.configure({ provider: { awareness: document.awareness }, user: document.self })],
     editable: false, editorProps: { attributes: { role: 'textbox', 'aria-label': t('editor.contentLabel'), 'aria-multiline': 'true', class: 'document-editor' } }
   }, [document.doc])
-  const writable = state.canWrite && !state.externalChange && document.connection === 'connected'
+  const { writable, connection, dirty } = document
   useEffect(() => { editor?.setEditable(writable) }, [editor, writable])
   useEffect(() => {
     if (!editor) return
     editor.view.dom.setAttribute('aria-label', t('editor.contentLabel'))
-    const decorate = () => editor.view.dom.querySelectorAll<HTMLElement>('[data-type="inline-math"], [data-type="block-math"]').forEach((element) => {
-      element.tabIndex = 0; element.setAttribute('role', 'button'); element.setAttribute('aria-label', t('math.editLabel', { latex: element.dataset.latex ?? '' }))
-    })
+    editor.view.dom.setAttribute('aria-placeholder', t('editor.contentPlaceholder'))
+    const decorate = () => {
+      const { doc } = editor.state
+      editor.view.dom.toggleAttribute('data-empty', doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph' && editor.isEmpty)
+      editor.view.dom.querySelectorAll<HTMLElement>('[data-type="inline-math"], [data-type="block-math"]').forEach((element) => {
+        element.tabIndex = 0; element.setAttribute('role', 'button'); element.setAttribute('aria-label', t('math.editLabel', { latex: element.dataset.latex ?? '' }))
+      })
+    }
     const key = (event: KeyboardEvent) => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement && event.target.matches('[data-type="inline-math"], [data-type="block-math"]')) {
         event.preventDefault(); event.target.click()
@@ -98,7 +102,7 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     if (event.resourceId === resourceId && event.kind === 'revealAnchor') locate(event.blockId)
   }), [editor, resourceId])
   useEffect(() => {
-    if (!editor) return
+    if (!editor || !state.assistantAvailable) return
     let timer: ReturnType<typeof setTimeout>
     const report = () => {
       clearTimeout(timer)
@@ -115,8 +119,8 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     }
     editor.on('selectionUpdate', report); editor.on('update', report); report()
     return () => { clearTimeout(timer); editor.off('selectionUpdate', report); editor.off('update', report) }
-  }, [editor, state.document.sequence, state.document.headRevisionId, document.dirty])
-  useEffect(() => () => { void setAssistantContext({ key: 'contentDocument', clear: true }).catch(() => undefined) }, [])
+  }, [editor, state.document.sequence, state.document.headRevisionId, document.dirty, state.assistantAvailable])
+  useEffect(() => () => { if (state.assistantAvailable) void setAssistantContext({ key: 'contentDocument', clear: true }).catch(() => undefined) }, [state.assistantAvailable])
   const run = async (work: () => Promise<unknown>) => { setError(''); try { await work() } catch (err) { setError(err instanceof Error ? err : i18n.message('common.actionFailed')) } }
   const navigatePage = (id: string) => void run(async () => {
     if (!await document.flush()) throw i18n.error('editor.savePageFirst')
@@ -160,19 +164,32 @@ function Surface({ document, resourceId, initialBlockId }: { document: ReturnTyp
     const link = window.document.createElement('a'); link.href = url; link.download = t('editor.draftName', { title: state.document.title }); link.click()
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
+  const disconnected = connection === 'disconnected'
+  const problem = error || document.error || (state.externalChange ? t('editor.externalConflict')
+    : disconnected && state.canWrite ? t('editor.editingPaused') : '')
+  const fileStatus = dirty ? (document.error ? t('editor.unsaved') : t('editor.saving'))
+    : state.externalChange ? t('editor.conflict') : state.document.status !== 'ready' ? t('editor.pendingWrite')
+    : writable ? t('editor.saved') : t('editor.readOnly')
+  const connectionStatus = connection === 'connected' ? t('editor.connected')
+    : disconnected ? t('editor.offline') : t('editor.connecting')
   return <div className="editor-shell">
-    <DocumentActions editor={editor} resourceId={resourceId} title={state.document.title} writable={writable}
+    <DocumentActions editor={editor} resourceId={resourceId} title={state.document.title} writable={writable} assistantAvailable={state.assistantAvailable}
       saved={!document.dirty && !state.externalChange} self={document.self} history={() => setHistory(true)} run={run} copy={() => copy()} prepareLeave={document.flush} notify={setNotice}
       math={(anchor) => setMath({ kind: 'new', anchor })} child={() => setNewChild(true)} canCreateChild={pages.value?.canCreate === true} />
     <SlashMenu editor={editor} writable={writable} resourceId={resourceId} math={(anchor) => setMath({ kind: 'new', anchor })} report={setError} />
     <TableActions editor={editor} writable={writable} report={setError} />
     {notice && <div className="toast" role="status">{notice}</div>}
-    {(document.error || error || state.externalChange) && <div className="notice" role="alert"><span>{error || document.error || t('editor.externalConflict')}</span>
-      <Button variant="outline" onClick={document.retry}>{t('common.retry')}</Button>{document.dirty && <Button variant="outline" onClick={saveDraft}>{t('editor.keepDraft')}</Button>}</div>}
+    {problem && <div className="notice" role="alert"><span>{problem}</span>
+      <Button variant="outline" onClick={document.retry}>{disconnected && !dirty ? t('editor.reconnect') : t('common.retry')}</Button>
+      {dirty && <Button variant="outline" onClick={saveDraft}>{t('editor.keepDraft')}</Button>}</div>}
     <div className="document-layout"><main className="paper"><ParentPage pages={pages} navigate={navigatePage} /><div className="editor-area">
       <EditorContent editor={editor} /><BlockMenus editor={editor} writable={writable} copy={copy} report={setError} />
     </div><ChildPages pages={pages} writable={writable} create={() => setNewChild(true)} navigate={navigatePage} /></main></div>
-    <DialogFooter className="statusbar" role="status">{document.dirty ? document.error ? t('editor.unsaved') : t('editor.saving') : state.externalChange ? t('editor.conflict') : state.document.status !== 'ready' ? t('editor.pendingWrite') : state.canWrite ? t('editor.saved') : t('editor.readOnly')}<span className="presence-status">{document.presence?.collaborators.length ? t('editor.presence', { count: document.presence.collaborators.length }) : ''}{document.connection === 'connected' ? t('editor.connected') : t('editor.offline')}</span></DialogFooter>
+    <footer className="statusbar shrink-0 border-t bg-muted/50" role="status">
+      <span>{fileStatus}</span>
+      <span className="presence-status">{connection === 'connected' && document.presence?.collaborators.length
+        ? t('editor.presence', { count: document.presence.collaborators.length }) : ''}{connectionStatus}</span>
+    </footer>
     <HistoryDialog open={history} close={() => setHistory(false)} resourceId={resourceId} />
     {math && editor && <MathDialog editor={editor} target={math} writable={writable} close={() => setMath(null)} />}
     {newChild && <CreateSubpageDialog resourceId={resourceId} writable={writable} flush={document.flush} refresh={pages.refresh} close={() => setNewChild(false)} />}

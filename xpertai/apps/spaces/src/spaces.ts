@@ -7,6 +7,9 @@ import { Repository } from 'typeorm'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod/v3'
 import { Space, SpaceItem } from './entities.js'
+import { spaceAppearance } from './appearance.js'
+import en from './locales/en.json' with { type: 'json' }
+import zh from './locales/zh-Hans.json' with { type: 'json' }
 import { SpaceAccess } from './access.js'
 import { denied, id, kindSchema, scoped, title } from './domain.js'
 import { isInternalSpacePath, SpaceDocuments } from './documents.js'
@@ -14,6 +17,11 @@ import { coveredByContent } from './content-coverage.js'
 import { SpaceKnowledge } from './knowledge.js'
 import { assertFolderHasNoResources } from './resource-folders.js'
 import { listItems, type ListQuery } from './list-page.js'
+
+const starters = { en, 'zh-Hans': zh satisfies typeof en }
+export const initializeSpaceSchema = z.object({ spaceId: id, locale: z.enum(['en', 'zh-Hans']).default('en') }).strict()
+export const updateSpaceSchema = z.object({ spaceId: id, expectedVersion: z.number().int().positive(),
+  title: title.regex(/^[^\r\n\u0000]+$/u), appearance: spaceAppearance }).strict()
 
 export const createItemSchema = z.object({ spaceId: id, parentId: id.nullable().default(null), title,
   kind: kindSchema, artifactId: id.optional(), artifactVersionId: id.optional(), content: z.string().max(100000).optional() }).strict()
@@ -31,12 +39,22 @@ export class SpacesService {
     const project = await this.access.project(actor)
     const where = { ...scoped(actor), projectId: project.projectId }
     await this.spaces.createQueryBuilder().insert().values({ ...where,
-      title: project.name ?? 'Space', ownerId: actor.userId, visibility: 'team'
+      title: project.name?.trim() || 'Space', ownerId: actor.userId, visibility: 'team'
     }).orIgnore().execute()
     const space = await this.spaces.findOneByOrFail(where)
     if (space.deleted) throw denied()
-    return { ...space, title: project.name ?? space.title }
+    return { ...space, projectTitle: project.name ?? space.title }
   }
+  async updateSpace(actor: SpaceActor, input: z.infer<typeof updateSpaceSchema>) {
+    const { space, item, canManage, canWrite } = await this.access.resource(actor, input.spaceId, 'manage')
+    if (item || !canManage || !canWrite || space.projectId !== actor.projectId) throw denied()
+    const version = input.expectedVersion + 1
+    const result = await this.spaces.update({ ...scoped(actor), projectId: space.projectId, id: space.id,
+      deleted: false, version: input.expectedVersion }, { title: input.title, appearance: input.appearance, version })
+    if (result.affected !== 1) throw new ConflictException('spaces.version_conflict')
+    return { version }
+  }
+
   async list(actor: SpaceActor) {
     const space = await this.workspace(actor)
     return this.tree(actor, space.id)
@@ -55,22 +73,31 @@ export class SpacesService {
   }
 
   /** Full reconciliation is an explicit action, never part of an indexed page read. */
-  async synchronize(actor: SpaceActor) {
+  async synchronize(actor: SpaceActor, initial?: z.infer<typeof initializeSpaceSchema>) {
     const space = await this.workspace(actor)
-    const access = await this.access.resource(actor, space.id, 'read')
-    const key = JSON.stringify(actor)
+    if (initial && initial.spaceId !== space.id) throw denied()
+    const access = await this.access.resource(actor, space.id, initial ? 'write' : 'read')
+    if (initial && !access.canWrite) throw denied()
+    const key = JSON.stringify([actor, initial?.spaceId])
     const pending = this.synchronizations.get(key)
     if (pending) return pending
-    const work = this.synchronizeFiles(actor, space, access.canWrite)
+    const work = this.synchronizeFiles(actor, space, access.canWrite, initial?.locale)
     this.synchronizations.set(key, work)
     try { return await work } finally { if (this.synchronizations.get(key) === work) this.synchronizations.delete(key) }
   }
-  private async synchronizeFiles(actor: SpaceActor, space: Space, canWrite: boolean) {
+  private async synchronizeFiles(actor: SpaceActor, space: Space, canWrite: boolean, starterLocale?: keyof typeof starters) {
     await this.documents.refreshResources(actor, space)
     const coverage = await this.documents.resourceCoverage(actor, space)
     await this.spaces.manager.transaction(async manager => {
-      await manager.getRepository(Space).findOneOrFail({ where: { ...scoped(actor), id: space.id }, lock: { mode: 'pessimistic_write' } })
-      await this.documents.discover(actor, space, canWrite, coverage)
+      const current = await manager.getRepository(Space).findOneOrFail({
+        where: { ...scoped(actor), projectId: space.projectId, id: space.id, deleted: false }, lock: { mode: 'pessimistic_write' }
+      })
+      await this.documents.discover(actor, current, canWrite, coverage)
+      // Inspect the whole space under the discovery lock, including trashed items. Never recreate a deleted welcome page.
+      if (!starterLocale || coverage.length || await this.access.items.existsBy({ ...scoped(actor), spaceId: current.id })
+        || await this.documents.hasCatalogContent(actor, current)) return
+      await this.createItem(actor, { spaceId: current.id, parentId: null, kind: 'page', title: current.title,
+        content: starters[starterLocale]['starter.content'] })
     })
     return { synchronized: true }
   }

@@ -30,6 +30,15 @@ test('legacy settings retain pipeline mode while new repositories default to Ass
   assert.equal(policySettingsSchema.parse(legacy).executionMode, 'pipeline')
   assert.equal(defaultPolicy.executionMode, 'assistant')
   const capability = new CodeReviewCapability()
+  assert.equal(capability.icon.type, 'svg')
+  assert.equal(capability.guide.category, 'development')
+  const { prompt, result } = capability.guide.examples[0]
+  for (const field of [prompt, result, capability.guide.usageNotes]) {
+    assert.ok(field.en_US.trim())
+    assert.ok(field.zh_Hans.trim())
+    assert.notEqual(field.en_US, field.zh_Hans)
+  }
+  assert.match(capability.icon.value, /^<svg\b/)
   assert.equal(capability.availableForBlankAssistant, true)
   assert.equal(capability.supportsQuickCreation, true)
 })

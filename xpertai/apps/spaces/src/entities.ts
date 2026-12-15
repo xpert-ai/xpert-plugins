@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm'
 import type { WorkspacePortableFileReference } from '@xpert-ai/plugin-sdk'
+import type { SpaceAppearance } from './appearance.js'
 import type { ItemKind } from './domain.js'
 
 export abstract class ScopedEntity {
@@ -17,6 +18,7 @@ export class Space extends ScopedEntity {
   @Column({ type: 'uuid' }) projectId!: string
   @Column({ type: 'uuid', nullable: true }) knowledgebaseId!: string | null
   @Column({ type: 'varchar', length: 200 }) title!: string
+  @Column({ type: 'jsonb', nullable: true }) appearance!: SpaceAppearance | null
   @Column({ type: 'uuid' }) ownerId!: string
   @Column({ type: 'varchar', length: 20 }) visibility!: 'personal' | 'team'
   @Column({ type: 'int', default: 1 }) version!: number

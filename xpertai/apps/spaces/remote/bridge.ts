@@ -6,6 +6,9 @@ const envelope = z.object({ channel: z.literal(channel), protocolVersion: z.lite
   instanceId: z.string().optional(), scopeRevision: z.number().optional(), requestId: z.string().optional(),
   data: z.unknown(), result: z.unknown(), message: z.string().optional(), code: z.string().optional(),
   event: z.object({ type: z.string(), data: z.object({ revision: z.number().int().nonnegative().optional() }).optional() }).optional(),
+  manifest: z.object({ actions: z.array(z.object({ key: z.string() })).optional(),
+    fileAccess: z.object({ purposes: z.array(z.string()) }).optional(),
+    clientCommands: z.array(z.object({ key: z.string() })).optional() }).optional(),
   locale: z.string().optional(), theme: z.object({ mode: z.enum(['light', 'dark']).optional(), tokens: z.record(z.string()).optional() }).optional() }).passthrough()
 let host: { instanceId?: string; scopeRevision?: number } | null = null
 let next = 0
@@ -13,7 +16,12 @@ const pending = new Map<string, { resolve: (value: unknown) => void; reject: (er
 function post(type: string, payload: object = {}) {
   window.parent.postMessage({ channel, protocolVersion: 1, ...host, type, ...payload }, '*')
 }
-export function connect(ready: (query: unknown) => void) {
+export type ViewGrants = { actions: ReadonlySet<string>; commands: ReadonlySet<string>; canDownload: boolean }
+export const noGrants: ViewGrants = { actions: new Set(), commands: new Set(), canDownload: false }
+let grants = noGrants
+export function connect(ready: (query: unknown, grants: ViewGrants) => void) {
+  grants = noGrants
+  let lastGrants: string | undefined
   let lastQuery: string | undefined
   let initialQuery: unknown
   let initialized = false, readyAttempts = 0
@@ -37,7 +45,14 @@ export function connect(ready: (query: unknown) => void) {
       initialized = true; clearTimeout(readyTimer)
       // Language-only init messages update text without reloading data or collaborative editor state.
       i18n.setLocale(message.locale)
-      const changed = !host || message.instanceId !== host.instanceId || message.scopeRevision !== host.scopeRevision
+      const fingerprint = JSON.stringify(message.manifest)
+      grants = {
+        actions: new Set(message.manifest?.actions?.map(action => action.key)),
+        commands: new Set(message.manifest?.clientCommands?.map(command => command.key)),
+        canDownload: message.manifest?.fileAccess?.purposes.includes('download') === true
+      }
+      const changed = fingerprint !== lastGrants || !host || message.instanceId !== host.instanceId || message.scopeRevision !== host.scopeRevision
+      lastGrants = fingerprint
       if (changed) {
         cancelPending()
         host = { instanceId: message.instanceId, scopeRevision: message.scopeRevision }
@@ -54,7 +69,7 @@ export function connect(ready: (query: unknown) => void) {
       document.documentElement.style.colorScheme = message.theme?.mode ?? 'light'
       const query = JSON.stringify(message.initialQuery)
       initialQuery = message.initialQuery
-      if (changed || query !== lastQuery) { lastQuery = query; ready(message.initialQuery) }
+      if (changed || query !== lastQuery) { lastQuery = query; ready(message.initialQuery, grants) }
       post('resize', { height: window.innerHeight, viewportBound: true }); return
     }
     // ChatKit updates a retained iframe's conversation scope without replacing
@@ -63,7 +78,7 @@ export function connect(ready: (query: unknown) => void) {
     if (host && message.instanceId === host.instanceId && message.type === 'hostEvent' && message.event?.type === 'view.context.changed') {
       const revision = message.event.data?.revision
       if (revision !== undefined && revision > (host.scopeRevision ?? -1)) {
-        cancelPending(); host = { ...host, scopeRevision: revision }; ready(initialQuery)
+        cancelPending(); host = { ...host, scopeRevision: revision }; ready(initialQuery, grants)
       }
       return
     }
@@ -79,11 +94,14 @@ export function connect(ready: (query: unknown) => void) {
     initialized = true; clearTimeout(readyTimer)
     window.removeEventListener('message', receive)
     for (const request of pending.values()) { clearTimeout(request.timer); request.reject(i18n.error('bridge.closed')) }
-    pending.clear(); host = null
+    pending.clear(); host = null; grants = noGrants
   }
 }
 function request(type: string, payload: object): Promise<unknown> {
   if (!host) return Promise.reject(i18n.error('bridge.notConnected'))
+  if (('actionKey' in payload && (typeof payload.actionKey !== 'string' || !grants.actions.has(payload.actionKey))) ||
+      ('commandKey' in payload && (typeof payload.commandKey !== 'string' || !grants.commands.has(payload.commandKey))) ||
+      (type === 'requestFileAccess' && !grants.canDownload)) return Promise.reject(i18n.error('error.denied'))
   const requestId = `spaces-${++next}`
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pending.delete(requestId); reject(i18n.error('bridge.timeout')) }, 120000)

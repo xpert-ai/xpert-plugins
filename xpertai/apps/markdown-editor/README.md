@@ -1,8 +1,8 @@
 # Markdown editor
 
-Independent Project Workbench editor using React, Tiptap 3.31.4, Yjs, shared shadcn/ui and Tailwind.
+Independent editor for Project Library and Assistant Workbench using React, Tiptap 3.31.4, Yjs, shared shadcn/ui and Tailwind.
 
-The plugin registers `markdown.tiptap` (schema 4) and `markdown.views` / `markdown.editor`. It depends on the platform `platform.content.documents` runtime capability. Spaces enables the entry and registers file resources; all authorization, publication, history and review data remain platform-owned. Assistant handles comments, AI requests and human decisions.
+The plugin registers `markdown.tiptap` (schema 4) and `markdown.views` / `markdown.editor`. It depends on the platform `platform.content.documents` runtime capability. Spaces enables the entry and registers file resources; all authorization, publication, history and review data remain platform-owned. Assistant handles comments, AI requests and human decisions. Human Project hosts register the editor in `project.content` and `project.files.editor`, authorize the canonical host Project, and do not require an Assistant. Review and AI insertion controls are hidden there; Agent hosts retain their Spaces middleware and binding checks.
 
 Supported Markdown: paragraphs, headings, emphasis, links, nested ordered/unordered/task lists, quotes, code blocks, rules, GFM tables, inline/display LaTeX formulas and authorized Project images. Tables have one header row, at most 30 columns/200 rows and one single-line paragraph per cell; merged cells, nested blocks, inconsistent column alignment and column widths are rejected. Raw HTML and arbitrary external image URLs remain unsupported; original files are preserved on import failure.
 
@@ -28,7 +28,7 @@ corepack pnpm exec nx run @xpert-ai/plugin-markdown-editor:test
 corepack pnpm exec nx run @xpert-ai/plugin-markdown-editor:build
 ```
 
-The platform contracts/SDK in this change must be built and deployed together. A plugin installation alone does not add the required server capability or database schema. Follow the repository lifecycle harness instructions before deployment.
+Deploy a platform supporting the content contracts, Project content host, and host-provided NestJS peers together with this plugin. A plugin installation alone does not add the required server capability or database schema. Follow the repository lifecycle harness instructions before deployment.
 
 ## Editor surface
 

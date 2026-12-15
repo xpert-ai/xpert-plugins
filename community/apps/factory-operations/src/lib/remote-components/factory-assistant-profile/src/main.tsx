@@ -1,7 +1,7 @@
 import { projectPipelineNavigation } from '../../pipeline-navigation'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from '@xpert-ai/plugin-shadcn-ui'
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Badge, Button, Progress } from '../../../ui'
 import { executeAction, invokeClientCommand, isObject, requestData, requireSuccess, startBridge, unwrap } from '../../shared/runtime'
 import { installShadcnThemeVars } from '../../shared/theme'

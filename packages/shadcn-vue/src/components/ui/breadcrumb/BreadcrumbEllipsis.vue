@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { MoreHorizontalIcon } from '@lucide/vue';
+import { MoreHorizontalIcon } from '../../../icons.js';
 
 import type { HTMLAttributes } from "vue"
 import { cn } from "@/lib/utils"

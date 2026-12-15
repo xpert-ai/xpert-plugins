@@ -1,3 +1,4 @@
+import { libraryReader } from './library-reader.js'
 import { listQuery } from './list-page.js'
 import { SpaceArtifactLibrary } from './artifact-library.js'
 import { SpaceCatalog, catalogQuery, catalogCreate, catalogRename, catalogDuplicate, catalogLifecycle, catalogMove } from './catalog.js'
@@ -5,11 +6,11 @@ import { SpaceImports, sourceSelection, importSelection } from './imports.js'
 import { BadRequestException, Injectable } from '@nestjs/common'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod/v3'
-import type { XpertExtensionViewManifest, XpertResolvedViewHostContext, XpertViewQuery,
+import type { XpertViewHostAccessLevel, XpertExtensionViewManifest, XpertResolvedViewHostContext, XpertViewQuery,
   XpertViewActionRequest, XpertRemoteComponentViewSchema, XpertViewFileAccessRequest } from '@xpert-ai/contracts'
 import { ViewExtensionProvider, renderRemoteReactIframeHtml, type IXpertViewExtensionProvider, type XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
 import { actorSchema, denied, id, PLUGIN, VIEW } from './domain.js'
-import { createItemSchema, editItemSchema, SpacesService } from './spaces.js'
+import { createItemSchema, editItemSchema, initializeSpaceSchema, updateSpaceSchema, SpacesService } from './spaces.js'
 import { SpacePages } from './pages.js'
 import { SpaceAi } from './ai.js'
 import { SpaceEditors } from './editors.js'
@@ -23,44 +24,106 @@ const selection = z.object({ itemId: id }).strict()
 const viewListQuery = listQuery.extend({ presentation: z.literal('navigation').optional() })
   .transform(({ presentation, ...input }) => input)
 const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
-const actions = ['library.sync', 'folder.list', 'artifact.reference.open', 'artifact.reference.version', 'artifact.reference.share', 'artifact.reference.revoke', 'catalog.duplicate', 'catalog.backup', 'catalog.preferences', 'catalog.preference.set', 'catalog.move', 'catalog.types', 'catalog.list', 'catalog.create', 'catalog.rename', 'catalog.lifecycle', 'source.list', 'source.search', 'source.preview', 'source.import', 'document.open', 'knowledge.enable',
-  'knowledge.status', 'knowledge.refresh', 'knowledge.search', 'item.create', 'item.edit', 'page.read', 'search',
-  'file.list', 'page.export', 'artifact.list', 'artifact.collect', 'artifact.open', 'editor.list', 'editor.create']
+// Each project action must declare its host level. Resource ACLs still apply at execution.
+const projectActions = {
+  'library.sync': 'edit',
+  'space.initialize': 'edit',
+  'space.update': 'manage',
+  'folder.list': 'read',
+  'artifact.reference.open': 'read',
+  'artifact.reference.version': 'edit',
+  'artifact.reference.share': 'edit',
+  'artifact.reference.revoke': 'edit',
+  'catalog.duplicate': 'edit',
+  'catalog.backup': 'edit',
+  'catalog.preferences': 'read',
+  'catalog.preference.set': 'edit',
+  'catalog.move': 'edit',
+  'catalog.types': 'read',
+  'catalog.list': 'read',
+  'catalog.create': 'edit',
+  'catalog.rename': 'edit',
+  'catalog.lifecycle': 'manage',
+  'source.list': 'read',
+  'source.search': 'read',
+  'source.preview': 'read',
+  'source.import': 'edit',
+  'document.open': 'read',
+  'knowledge.enable': 'manage',
+  'knowledge.status': 'read',
+  'knowledge.refresh': 'manage',
+  'knowledge.search': 'read',
+  'item.create': 'edit',
+  'item.edit': 'edit',
+  'page.read': 'read',
+  'search': 'read',
+  'file.list': 'read',
+  'page.export': 'edit',
+  'artifact.list': 'read',
+  'artifact.collect': 'edit',
+  'artifact.open': 'read',
+  'editor.list': 'read',
+  'editor.create': 'edit'
+} as const satisfies Record<string, XpertViewHostAccessLevel>
+
+// Only project hosts can expose the restricted reader. Member read levels alone do not opt in.
+const publicRead = { publicVisitor: 'allow' } as const
+function projectActionAccess(context: XpertResolvedViewHostContext, key: string) {
+  if (context.hostType !== 'project') return {}
+  if (key === 'folder.list') return { access: publicRead }
+  if (key === 'page.read') return {
+    access: {
+      ...publicRead,
+      resource: { kind: 'publishedDocument' as const, idField: 'itemId', sourceProvider: 'spaces', modelKey: 'markdown.tiptap' }
+    }
+  }
+  return {}
+}
+
+function hostAccess(context: XpertResolvedViewHostContext, level: XpertViewHostAccessLevel) {
+  return context.hostType === 'project' ? { requiredHostAccess: level } : {}
+}
 
 @Injectable()
 @ViewExtensionProvider('spaces.views')
 export class SpacesView implements IXpertViewExtensionProvider {
   constructor(private readonly artifactLibrary: SpaceArtifactLibrary, private readonly catalog: SpaceCatalog, private readonly imports: SpaceImports, private readonly content: SpaceContent, private readonly spaces: SpacesService, private readonly pages: SpacePages, private readonly ai: SpaceAi, private readonly files: SpaceFiles, private readonly editors: SpaceEditors, private readonly knowledge: SpaceKnowledge, private readonly access: SpaceAccess) {}
   supports(context: XpertResolvedViewHostContext) {
-    return context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
+    return context.hostType === 'project' ||
+      context.hostType === 'agent' && context.capabilities?.features?.includes('spaces') === true
   }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (!this.supports(context) || !['agent.workbench.main', 'agent.workbench.fixed'].includes(slot)) return []
+    const slots = context.hostType === 'project' ? ['project.content'] : ['agent.workbench.main', 'agent.workbench.fixed']
+    if (!this.supports(context) || !slots.includes(slot)) return []
     return [{ key: VIEW, title: label('Spaces', '协作空间'), icon: SPACES_VIEW_ICON, hostType: context.hostType, slot,
       source: { provider: 'spaces.views', plugin: PLUGIN }, refreshable: true,
-      activation: { requiredFeatures: ['spaces'] },
-      workbench: { ...{ projectType: { applicationKey: 'platform', projectTypeKey: 'space' } },
+      ...(context.hostType === 'agent' ? { activation: { requiredFeatures: ['spaces'] } } : { access: publicRead }),
+      workbench: {
         ...(slot === 'agent.workbench.fixed' ? { fixed: true, menu: { enabled: true, label: label('Spaces', '协作空间'), icon: SPACES_VIEW_ICON, order: 35 } } : {}) },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
         component: { isolation: 'iframe', entry: 'spaces' }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', cache: { enabled: false }, querySchema: { supportsSelection: true, supportsParameters: true, supportsPagination: true } },
       fileAccess: { purposes: ['download'] },
-      actions: [...actions.map((key) => ({ key, label: label(key, key), actionType: 'invoke' as const })),
-        { key: 'editor.import', label: label('Import document', '导入文档'), actionType: 'invoke', transport: 'file' },
-        { key: 'file.upload', label: label('Upload file', '上传文件'), actionType: 'invoke', transport: 'file' }],
+      actions: [...Object.entries(projectActions).map(([key, level]) => ({ key, ...hostAccess(context, level), ...projectActionAccess(context, key), label: label(key, key), actionType: 'invoke' as const })),
+        { key: 'editor.import', ...hostAccess(context, 'edit'), label: label('Import document', '导入文档'), actionType: 'invoke', transport: 'file' },
+        { key: 'file.upload', ...hostAccess(context, 'edit'), label: label('Upload file', '上传文件'), actionType: 'invoke', transport: 'file' }],
       // Declare both phases: platform resource resolution, then container-local navigation.
       clientCommands: ['assistant.chat.send_message', 'assistant.context.set', 'workbench.content.resolve', 'workbench.navigation.open', 'workbench.browser.open', 'workbench.clipboard.write'].map((key) => ({ key, required: key === 'workbench.content.resolve', label: label(key, key) }))
     }]
   }
   async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']) {
     if (viewKey !== VIEW || component.entry !== 'spaces') throw new Error('spaces.view_missing')
-    const actor = await this.actor(context, false)
-    if (actor.projectId) await this.spaces.workspace(actor)
+    if (context.hostState?.restricted === true) libraryReader(context, this.access, this.content)
+    else {
+      const actor = await this.actor(context, false)
+      if (actor.projectId) await this.spaces.workspace(actor)
+    }
     const [appScript, appCss] = await Promise.all(['app.js', 'app.css'].map((name) => readFile(new URL(`./remote/${name}`, import.meta.url), 'utf8')))
     return { html: renderRemoteReactIframeHtml({ title: 'Spaces', reactUmd: '', reactDomUmd: '', appScript, appCss }), contentType: 'text/html; charset=utf-8' as const }
   }
   async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery) {
     if (viewKey !== VIEW) throw new Error('spaces.view_missing')
+    if (context.hostState?.restricted === true) return libraryReader(context, this.access, this.content).data(query)
     const actor = await this.actor(context, false)
     if (!actor.projectId) return { items: [], meta: { requiresProject: true } }
     const space = await this.spaces.workspace(actor)
@@ -71,8 +134,8 @@ export class SpacesView implements IXpertViewExtensionProvider {
     const formats = parsed.data.typeId ? await this.editors.list(actor) : undefined
     const tree = await this.spaces.listPage(actor, space.id, parsed.data, formats)
     return { items: [], meta: { ...tree, items: await this.editors.presentItems(actor, tree.items, formats),
-      project: { id: space.projectId, title: space.title },
-      assistant: { id: context.hostId, title: space.title, dataScope: 'project' } } }
+      project: { id: space.projectId, title: space.projectTitle },
+      assistantAvailable: context.hostType === 'agent' } }
   }
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, action: string, request: XpertViewActionRequest) {
     try { return await this.runAction(context, viewKey, action, request) }
@@ -81,7 +144,13 @@ export class SpacesView implements IXpertViewExtensionProvider {
   /** Check once per View request, before accessing resources or serving the empty state.
    * Resource services still enforce their own Project and operation ACLs. */
   private async actor(context: XpertResolvedViewHostContext, requireProject = true) {
-    if (!this.supports(context)) throw denied()
+    if (!this.supports(context) || context.hostState?.restricted === true) throw denied()
+    if (context.hostType === 'project') {
+      if (context.runtimeScope?.projectId && context.runtimeScope.projectId !== context.hostId) throw denied()
+      const actor = actorSchema.parse({ ...context, assistantId: undefined, projectId: context.hostId })
+      await this.access.project(actor)
+      return actor
+    }
     const actor = actorSchema.extend({ assistantId: id }).parse({ ...context, assistantId: context.hostId, projectId: context.runtimeScope?.projectId ?? undefined })
     if (requireProject && !actor.projectId) throw denied()
     await this.access.assistant(actor)
@@ -89,11 +158,17 @@ export class SpacesView implements IXpertViewExtensionProvider {
   }
   private async runAction(context: XpertResolvedViewHostContext, viewKey: string, action: string, request: XpertViewActionRequest) {
     if (viewKey !== VIEW) throw new Error('spaces.view_missing')
-    if (!actions.includes(action)) throw new Error('spaces.action_unknown')
+    if (context.hostState?.restricted === true) {
+      const data = await libraryReader(context, this.access, this.content).action(action, request.input)
+      return { success: true, refresh: false, data }
+    }
+    if (!Object.hasOwn(projectActions, action)) throw new Error('spaces.action_unknown')
     const actor = await this.actor(context), input = request.input
     await this.spaces.workspace(actor)
     let result: object
     switch (action) {
+      case 'space.update': result = await this.spaces.updateSpace(actor, updateSpaceSchema.parse(input)); break
+      case 'space.initialize': result = await this.spaces.synchronize(actor, initializeSpaceSchema.parse(input)); break
       case 'library.sync': result = await this.spaces.synchronize(actor); break
       case 'folder.list': { const space = await this.spaces.workspace(actor); result = await this.spaces.listPage(actor, space.id, listQuery.parse({ ...z.object({ parentId: id.nullable(), cursor: z.string().optional() }).strict().parse(input), kind: 'folder' })); break }
       case 'source.list': result = await this.imports.sources(actor); break

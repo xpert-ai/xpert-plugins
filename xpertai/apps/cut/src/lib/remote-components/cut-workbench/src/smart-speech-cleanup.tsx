@@ -11,7 +11,7 @@ import {
   Slider,
   Switch
 } from '@xpert-ai/plugin-shadcn-ui'
-import { FileText, Search, Settings2, Sparkles, Trash2, WandSparkles } from 'lucide-react'
+import { FileText, Search, Settings2, Sparkles, Trash2, WandSparkles } from '@xpert-ai/plugin-shadcn-ui'
 import type { CutMessageKey } from './cut-i18n'
 import type { CutSpeechCleanupDeletion } from './cut-types'
 import { errorText, executeAction, isRemoteObject, notify, responsePayload, type RemoteValue } from './runtime'

@@ -15,6 +15,7 @@ export function useDocument(resourceId: string) {
   const createDocument = () => { const doc = new Y.Doc(); return { doc, awareness: new Awareness(doc) } }
   const [{ doc, awareness }, setDocument] = useState(createDocument)
   const [state, setState] = useState<DocumentState>(), [connection, setConnection] = useState('connecting')
+  const [sessionWritable, setSessionWritable] = useState(false)
   const [dirty, setDirty] = useState(false), [error, setError] = useMessage('')
   const [presence, setPresence] = useState<CollaborationPresenceStoreSnapshot>()
   const [self, setSelf] = useState({ name: '', color: '#6366f1' })
@@ -110,6 +111,7 @@ export function useDocument(resourceId: string) {
         }
         stop?.(); clearTimeout(renewal)
         epoch = response.document.epoch; canWrite = response.session.access === 'write'
+        setSessionWritable(canWrite)
         Y.applyUpdate(doc, base64ToBytes(response.stateBase64), 'initial')
         setState(response); setError(''); setSelf({ name: response.session.actor.displayName, color: response.session.actor.color })
         const socket = io(response.session.connectionUrl, { autoConnect: false, transports: ['websocket'],
@@ -157,6 +159,7 @@ export function useDocument(resourceId: string) {
       window.removeEventListener('beforeunload', guard); stopContext(); stop?.() }
   }, [resourceId, doc, awareness])
   // Never recreate a live hook with pending changes. Retry submits the exact buffered delta.
-  return { doc, awareness, state, connection, dirty, error, presence, self,
+  const writable = sessionWritable && state?.canWrite === true && !state.externalChange && connection === 'connected'
+  return { doc, awareness, state, connection, dirty, error, presence, self, writable,
     flush: () => flushRef.current(), retry: () => { if (dirtyRef.current) void flushRef.current(); else reloadRef.current() } }
 }

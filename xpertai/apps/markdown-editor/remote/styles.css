@@ -29,6 +29,14 @@ html:root { font-size: var(--xui-font-size, 14px); }
 .paper { width: min(100%, 62rem); margin: 0 auto; padding: calc(var(--spacing) * 10) calc(var(--spacing) * 16) calc(var(--spacing) * 28); min-width: 0; }
 .editor-area { position: relative; }
 .document-editor { min-height: 60vh; outline: none; font-size: var(--xui-font-size-lg, 1rem); line-height: 1.8; overflow-wrap: anywhere; }
+.document-editor[contenteditable="true"][data-empty]::before {
+  content: attr(aria-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  user-select: none;
+}
 .document-editor p { margin: calc(var(--spacing) * 4) 0; }
 .document-editor h1 { font-size: 2rem; line-height: 1.35; letter-spacing: -.025em; }
 .document-editor h2 { font-size: 1.5rem; line-height: 1.45; }.document-editor h3 { font-size: 1.25rem; line-height: 1.5; }

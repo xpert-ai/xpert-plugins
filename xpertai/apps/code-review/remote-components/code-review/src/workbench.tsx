@@ -24,7 +24,7 @@ import {
   Settings2,
   Star,
   UserRound
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import {
   Badge,
   Button,

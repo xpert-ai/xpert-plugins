@@ -8,6 +8,20 @@ const resourceId = 'f0f07e56-501c-4369-81f2-9377d8e5bb86'
 const context = { hostType: 'agent', hostId: resourceId, tenantId: resourceId, organizationId: resourceId,
   userId: resourceId, capabilities: { features: ['spaces'] }, runtimeScope: { projectId: resourceId } } as XpertResolvedViewHostContext
 
+test('Project editor uses current membership scope without inventing an Assistant', async () => {
+  const scopes: unknown[] = []
+  const view = new MarkdownEditorView({ require: () => ({ get: async (scope: unknown) => {
+    scopes.push(scope); return { document: { modelKey: 'markdown.tiptap' } }
+  } }) } as never)
+  const project = { ...context, hostType: 'project', capabilities: { features: [] } }
+  assert.equal(view.getViewManifests(project, 'project.content')[0].activation, undefined)
+  await view.getViewData(project, 'markdown.editor', { selectionId: resourceId })
+  assert.deepEqual(scopes, [{ actor: { tenantId: resourceId, organizationId: resourceId, userId: resourceId },
+    projectId: resourceId, resourceId }])
+  assert.throws(() => view.scope({ ...project, runtimeScope: { projectId: 'f0f07e56-501c-4369-81f2-9377d8e5bb87' } }), /project_mismatch/)
+  assert.equal(view.getViewManifests({ ...context, capabilities: { features: [] } }, 'agent.workbench.main').length, 0)
+})
+
 test('no Project renders an empty view but cannot open or mutate document data', async () => {
   let calls = 0
   const view = new MarkdownEditorView({ require: () => { calls++; throw Error('must not access documents') } } as never)

@@ -1,13 +1,21 @@
+import { MarkdownText } from './markdown'
 import { FolderTree } from './folder-tree'
 import { t, useLocale } from './i18n'
 import React, { useState } from 'react'
-import { Button, Input, Label, Tabs, TabsList, TabsTrigger, TabsContent, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, LockKeyhole, Check, Popover, PopoverTrigger, PopoverContent, Folder, ChevronDown } from '@xpert-ai/plugin-shadcn-ui'
+import { Button, Input, Label, Tabs, TabsList, TabsTrigger, TabsContent, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, LockKeyhole, Check, ClipboardList, Users, CalendarDays, Card, CardContent, Popover, PopoverTrigger, PopoverContent, Folder, ChevronDown } from '@xpert-ai/plugin-shadcn-ui'
 import { action } from './bridge'
 import { itemSchema, type Item } from './model'
+
+// Single-line inputs silently strip newlines and truncate pasted document text.
+export function fitsPageName(text: string, input: Pick<HTMLInputElement, 'value' | 'maxLength' | 'selectionStart' | 'selectionEnd'>) {
+  const replaced = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0)
+  return !/[\r\n]/.test(text.trim()) && input.value.length - replaced + text.length <= input.maxLength
+}
+
 const getTemplates = () => [
-  { title: t('templates.project.title'), description: t('templates.project.description'), content: t('templates.project.content') },
-  { title: t('templates.meeting.title'), description: t('templates.meeting.description'), content: t('templates.meeting.content') },
-  { title: t('templates.weekly.title'), description: t('templates.weekly.description'), content: t('templates.weekly.content') }
+  { icon: ClipboardList, title: t('templates.project.title'), description: t('templates.project.description'), content: t('templates.project.content') },
+  { icon: Users, title: t('templates.meeting.title'), description: t('templates.meeting.description'), content: t('templates.meeting.content') },
+  { icon: CalendarDays, title: t('templates.weekly.title'), description: t('templates.weekly.description'), content: t('templates.weekly.content') }
 ]
 export function FolderSelect({ items, value, onChange, disabled, excludedId }: { items: Item[]; disabled?: boolean; value: string; onChange: (value: string) => void; excludedId?: string }) {
   useLocale()
@@ -30,19 +38,42 @@ export function CreateDialog({ root, items, initialParent, kind, editors, editin
 }) {
   useLocale()
   const templates = getTemplates()
-  const [template, setTemplate] = useState(0), [blank, setBlank] = useState(false)
-  const [title, setTitle] = useState(editing?.title ?? ''), [parent, setParent] = useState(editing?.parentId ?? initialParent)
+  const [selection, setSelection] = useState<number>()
+  const template = selection ?? 0
+  const [blank, setBlank] = useState(false)
+  const [name, setName] = useState<string | undefined>(editing?.title)
+  const title = name ?? (selection !== undefined && !blank ? templates[template].title : '')
+  const [parent, setParent] = useState(editing?.parentId ?? initialParent)
   const isPage = kind === 'page' && !editing
+  const [pasteRejected, setPasteRejected] = useState(false)
+  const checkPageName = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    if (!fitsPageName(event.clipboardData.getData('text/plain'), event.currentTarget)) {
+      event.preventDefault()
+      setPasteRejected(true)
+    }
+  }
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}><DialogContent className={isPage ? 'space-dialog template-dialog' : 'space-dialog'}>
     <DialogHeader><DialogTitle>{editing ? t('create.renameMove') : isPage ? t('create.page') : kind === 'folder' ? t('create.folder') : t('create.document')}</DialogTitle>
       <DialogDescription>{isPage ? t('create.pageDescription') : t('library.storageNote')}</DialogDescription></DialogHeader>
     {isPage && <Tabs value={blank ? 'blank' : 'templates'} onValueChange={(value) => setBlank(value === 'blank')}>
       <TabsList aria-label={t('create.startingPoint')}><TabsTrigger value="templates">{t('create.templates')}</TabsTrigger><TabsTrigger value="blank">{t('create.blank')}</TabsTrigger></TabsList>
-      <TabsContent value="templates"><div className="template-grid">{templates.map((item, index) => <Button type="button" variant={template === index ? 'secondary' : 'outline'} key={item.title} className="template-option" aria-pressed={template === index} onClick={() => { setTemplate(index); if (!title) setTitle(item.title) }}>
-      <div className={`template-paper ${template === index ? 'chosen' : ''}`}>{template === index && <Check className="template-check" />}
-        <strong>{item.title}</strong>{item.content.split('\n\n').slice(0, 6).map((text, i) => text.startsWith('## ') ? <h4 key={i}>{text.slice(3)}</h4> : <p key={i}>{text}</p>)}
-      </div><h3>{item.title}</h3><p>{item.description}</p>
-    </Button>)}</div></TabsContent><TabsContent value="blank"><p className="muted">{t('create.blankDescription')}</p></TabsContent></Tabs>}
+      <TabsContent value="templates" className="template-picker">
+        <div className="template-grid">
+          {templates.map(({ icon: Icon, title }, index) => <Button key={index} type="button" variant={template === index ? 'default' : 'outline'}
+            aria-pressed={template === index} onClick={() => setSelection(index)}>
+            <Icon />{title}{template === index && <Check />}
+          </Button>)}
+        </div>
+        <Card size="sm">
+          <CardContent>
+            <p className="muted">{templates[template].description}</p>
+            <div className="template-preview">
+              <MarkdownText>{templates[template].content}</MarkdownText>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      <TabsContent value="blank"><p className="muted">{t('create.blankDescription')}</p></TabsContent></Tabs>}
     <form className="create-form" onSubmit={(event) => { event.preventDefault(); void run(async () => {
       const editor = editors.find((entry) => entry.key === kind)
       const raw = editing ? await action('item.edit', { itemId: editing.id, expectedVersion: editing.version, title, parentId: parent || null })
@@ -50,9 +81,12 @@ export function CreateDialog({ root, items, initialParent, kind, editors, editin
           ...(editor ? { editorKey: editor.key } : { kind, ...(isPage ? { content: blank ? '' : templates[template].content } : {}) }) })
       await onDone(itemSchema.parse(raw)); onClose()
     }) }}>
-      <div className="form-columns"><Label>{isPage ? t('create.pageName') : t('common.name')}<Input required autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('create.namePlaceholder')} /></Label>
+      <div className="form-columns"><Label>{isPage ? t('create.pageName') : t('common.name')}<Input required autoFocus maxLength={200} value={title}
+          onPaste={isPage ? checkPageName : undefined}
+          onChange={(e) => { setName(e.target.value); setPasteRejected(false) }} placeholder={t('create.namePlaceholder')} /></Label>
         <FolderSelect excludedId={editing?.id} items={items.filter((item) => item.id !== editing?.id)} value={parent} onChange={setParent} /></div>
-      <DialogFooter><span className="muted mr-auto flex items-center gap-2"><LockKeyhole />{t('create.permissions')}</span><Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={busy}>{editing ? t('common.save') : isPage ? t('create.createPage') : t('common.create')}</Button></DialogFooter>
+      {isPage && pasteRejected && <p role="alert" className="text-sm text-destructive">{t('create.pageNamePaste')}</p>}
+      <DialogFooter className="space-footer"><span className="inline-note muted"><LockKeyhole />{t('create.permissions')}</span><Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={busy}>{editing ? t('common.save') : isPage ? t('create.createPage') : t('common.create')}</Button></DialogFooter>
     </form>
   </DialogContent></Dialog>
 }

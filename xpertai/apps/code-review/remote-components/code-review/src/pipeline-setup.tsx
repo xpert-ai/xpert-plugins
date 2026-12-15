@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { z } from 'zod/v3'
-import { ChevronDown, LoaderCircle } from 'lucide-react'
+import { ChevronDown, LoaderCircle } from '@xpert-ai/plugin-shadcn-ui'
 import { Button, Checkbox, Collapsible, CollapsibleContent, CollapsibleTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@xpert-ai/plugin-shadcn-ui'
 import { action, type Host } from './bridge'
 import { errorMessage, i18n, platformText } from './i18n'

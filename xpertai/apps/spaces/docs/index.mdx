@@ -1,12 +1,12 @@
 ---
-title: "Assistant 协作空间"
-description: "通过插件给 Assistant 添加共享文档和成果空间"
+title: "项目资料库"
+description: "让所有类型的项目共享文件、文档和工作成果"
 ---
 
-给 Assistant 的主 Agent 配置 `spaces` 能力并发布后，成员即可在 Workbench 的 Views 中打开协作空间。空间中的页面、文件、评论、AI 修改提案和固定版本成果长期保存，独立于单次聊天。
+安装 Spaces 插件后，成员可在项目页面的“资料库”直接创建和整理内容，不需要 Assistant 或模型。General、Dashboard、Coding 及其他项目保留原类型；`platform/space` 继续作为文档协作优先的预设。
 
-空间基于类型为“协作空间”的 Project，成员和角色由 Project 统一管理。同项目的多个已绑定 Assistant 共享文件与协作内容；仅拥有 Assistant 权限不会自动获得项目访问权限。
+Project 统一管理成员、角色、归档和文件。一个项目只有一份 Space 扩展记录，没有独立空间文件盘或权限体系。按需为 Assistant 启用 Spaces 并连接项目后，多个助理使用同一份资料；Assistant 权限本身不授予项目访问权。
 
-平台提供身份、Assistant 权限与能力校验、协作、文件和 Artifact 基础服务。Spaces 插件提供文档树和资源视图，界面使用 React、shadcn/ui 和 Tailwind。Markdown、Office 等编辑器通过独立 Provider 扩展，通用审阅与 AI 交互属于 Assistant。
+平台提供内容、协作、文件和资源鉴权。Spaces 提供目录和内容入口；Markdown 等编辑器通过独立 Provider 扩展，AI 交互与通用审阅仍由 Assistant 承载。知识索引需要显式启用。
 
-开始使用请见 [快速开始](/quickstart)，边界与验收请见 [架构和验证](/architecture)。
+开始使用请见 [快速开始](/quickstart)，职责与验证请见 [架构和验证](/architecture)。

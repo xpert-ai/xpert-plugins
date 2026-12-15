@@ -1,0 +1,7 @@
+{
+  "capability.label": "代码审查",
+  "capability.description": "找出代码变更中的风险，排查 GitHub 工作流失败原因。",
+  "capability.prompt": "帮我看看这个 PR 有没有影响上线的问题，重点看下单流程。",
+  "capability.result": "发现一处风险。订单提交超时后重复点击，可能创建两笔订单。建议补充重复提交测试。",
+  "capability.notes": "访问私有仓库需要授权。要在提交 PR 后自动审查，还需在触发器中配置 GitHub 事件。"
+}

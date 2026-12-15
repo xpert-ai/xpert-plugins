@@ -1,0 +1,7 @@
+{
+  "capability.label": "Code review",
+  "capability.description": "Find risks in pull requests and diagnose failed GitHub workflows.",
+  "capability.prompt": "Review this pull request for release risks, especially in checkout.",
+  "capability.result": "Retrying a timed-out checkout could create a duplicate order. Add a test for repeated submissions.",
+  "capability.notes": "Private repositories require authorization. To start reviews automatically, configure GitHub events in Triggers."
+}

@@ -24,7 +24,7 @@ import {
   ArrowLeft,
   Layers3,
   AlertCircle,
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import '@xpert-ai/plugin-shadcn-ui/style.css'
 import './styles.css'
 import type {

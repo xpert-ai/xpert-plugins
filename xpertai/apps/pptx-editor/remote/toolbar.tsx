@@ -1,7 +1,7 @@
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@xpert-ai/plugin-shadcn-ui'
 import { PanelsTopLeft, PanelLeft, Grid2X2, Plus, Type, ImagePlus, Shapes, Table2, Undo2, Redo2, SlidersHorizontal,
-  Play, Download, Save, ChevronDown, RefreshCw } from 'lucide-react'
+  Play, Download, Save, ChevronDown, RefreshCw } from '@xpert-ai/plugin-shadcn-ui'
 import { t, type MessageKey } from './i18n'
 
 type ToolbarProps = {

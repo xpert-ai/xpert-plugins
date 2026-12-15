@@ -21,7 +21,8 @@ for (const entry of ['remote/bridge.ts', '../markdown-editor/remote/bridge.ts'])
     vm.runInContext(bundle.outputFiles[0].text, context)
     vm.runInContext('bridge.connect(() => undefined)', context)
     const send = (data: object) => receive({ source: parent, data: { channel: 'xpertai.remote_component', protocolVersion: 1,
-      instanceId: 'source-view', scopeRevision: 1, ...data } })
+      instanceId: 'source-view', scopeRevision: 1,
+      manifest: { clientCommands: [{ key: 'workbench.content.resolve' }, { key: 'workbench.navigation.open' }] }, ...data } })
     send({ type: 'init' })
     return { sent, send, open: (): Promise<unknown> => vm.runInContext(`bridge.openDocument('${resourceId}')`, context) }
   }

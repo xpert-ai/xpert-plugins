@@ -17,7 +17,7 @@ import {
   Check,
   LoaderCircle,
   Download,
-} from "lucide-react";
+} from "@xpert-ai/plugin-shadcn-ui";
 import { Button } from "@xpert-ai/plugin-shadcn-ui";
 import { useDocument, type DocumentHandle } from "./use-document";
 import type { DocumentKind } from "../../../src/domain";

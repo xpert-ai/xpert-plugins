@@ -8,7 +8,7 @@ import {
 import {
   ArrowLeft, CalendarDays, Clock3, Download, Info, MoreHorizontal,
   MessagesSquare, Pencil, Trash2, RefreshCw, LoaderCircle, CircleAlert,
-} from "lucide-react";
+} from "@xpert-ai/plugin-shadcn-ui";
 import type { MeetingDto } from "../../../src/domain";
 import { Status, date, time, type Capture, type T } from "./ui-common";
 import { errorText } from "./i18n";

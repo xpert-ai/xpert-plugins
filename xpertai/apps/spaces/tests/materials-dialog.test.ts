@@ -45,9 +45,11 @@ async function harness() {
   const root = createRoot(dom.window.document.getElementById('root'))
   const act = async (work: () => void) => React.act(async () => { work(); await Promise.resolve() })
   await act(() => root.render(React.createElement(Dialog, {
+    canUpload: true, canCollect: false,
     root: { id: 'space', title: 'Test', version: 1 }, items: [], parentId: '', editors: [], busy: false,
     onClose: () => { closed++ }, onDone: async () => { refreshed++ }, run: async work => { await work() }
   })))
+  assert.doesNotMatch(dom.window.document.body.textContent, new RegExp(i18n.t('materials.assistantArtifacts')))
   return {
     calls, fixture, i18n, get closed() { return closed }, get refreshed() { return refreshed },
     get alert() { return dom.window.document.querySelector('[role="alert"]')?.textContent },

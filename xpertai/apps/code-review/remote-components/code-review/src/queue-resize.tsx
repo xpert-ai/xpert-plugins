@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Columns2 } from 'lucide-react'
+import { Columns2 } from '@xpert-ai/plugin-shadcn-ui'
 import {
   buttonVariants,
   DropdownMenu,

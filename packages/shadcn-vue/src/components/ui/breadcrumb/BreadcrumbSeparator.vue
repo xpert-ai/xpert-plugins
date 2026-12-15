@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ChevronRightIcon } from '@lucide/vue';
+import { ChevronRightIcon } from '../../../icons.js';
 
 import type { HTMLAttributes } from "vue"
 import { cn } from "@/lib/utils"

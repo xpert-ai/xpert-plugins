@@ -21,6 +21,15 @@ test('registers a localized optional quick capability requiring tool calling', a
   assert.equal(provider.supportsQuickCreation, true)
   assert.deepEqual(provider.requiredModelFeatures, [ModelFeature.TOOL_CALL])
   assert.equal(provider.label.zh_Hans, '协作空间')
+  assert.equal(provider.icon.type, 'svg')
+  assert.equal(provider.guide.category, 'project')
+  const { prompt, result } = provider.guide.examples[0]
+  for (const field of [prompt, result, provider.guide.usageNotes]) {
+    assert.ok(field.en_US.trim())
+    assert.ok(field.zh_Hans.trim())
+    assert.notEqual(field.en_US, field.zh_Hans)
+  }
+  assert.match(provider.icon.value, /^<svg\b/)
   assert.equal(provider.isEnabled(context().draft), false)
   assert.deepEqual(await provider.check(), { available: true })
 })

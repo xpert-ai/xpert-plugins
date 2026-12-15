@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@xpert-ai/plugin-shadcn-ui";
-import { ArrowRight, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, FileText } from "@xpert-ai/plugin-shadcn-ui";
 import { z } from "zod/v3";
 import { itemSchema, Status, time, type Capture, type T } from "./ui-common";
 import { useMeetingListTransition } from "./use-meeting-list-transition";

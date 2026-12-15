@@ -21,7 +21,7 @@ import {
   LoaderCircle,
   CircleAlert,
   X,
-} from "lucide-react";
+} from "@xpert-ai/plugin-shadcn-ui";
 import type { MeetingDto } from "../../../src/domain";
 import { connect, data, command, type Host } from "./bridge";
 import { translator, errorText } from "./i18n";

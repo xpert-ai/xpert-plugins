@@ -27,7 +27,7 @@ import {
   Sparkles,
   ShieldCheck,
   X,
-} from 'lucide-react'
+} from '@xpert-ai/plugin-shadcn-ui'
 import {
   type DatabaseCapabilities,
   type DatabaseObjectRef,

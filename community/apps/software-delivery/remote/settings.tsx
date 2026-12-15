@@ -28,7 +28,7 @@ import {
 import { createRemoteI18n, RemoteI18nProvider, useRemoteLocale } from '@xpert-ai/plugin-shadcn-ui/i18n'
 import { installShadcnThemeVars } from '@xpert-ai/plugin-shadcn-ui/theme'
 import { connect, request } from '@xpert-ai/plugin-sdk/remote-component'
-import { GitBranch, RefreshCw, Plus } from 'lucide-react'
+import { GitBranch, RefreshCw, Plus } from '@xpert-ai/plugin-shadcn-ui'
 import en from './locales/en.json'
 import zh from './locales/zh-Hans.json'
 import './styles.css'

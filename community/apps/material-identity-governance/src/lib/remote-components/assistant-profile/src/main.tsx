@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import { Button, Badge, Input, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, Textarea } from '@xpert-ai/plugin-shadcn-ui'
-import { RefreshCw, ChevronLeft, ChevronRight, ArrowLeft, ExternalLink, Check, X, Info } from 'lucide-react'
+import { RefreshCw, ChevronLeft, ChevronRight, ArrowLeft, ExternalLink, Check, X, Info } from '@xpert-ai/plugin-shadcn-ui'
 import '@xpert-ai/plugin-shadcn-ui/style.css'
 import '../../governance-workbench/src/styles.css'
 import './styles.css'
