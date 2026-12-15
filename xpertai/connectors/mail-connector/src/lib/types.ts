@@ -1,30 +1,10 @@
-import type { JSONValue } from '@xpert-ai/contracts'
-import type {
-  ConnectorProviderScope,
-  RuntimeI18nText,
-  WorkspaceFileLocator,
-  WorkspacePortableFileReference
+import type { WorkspaceFileLocator, WorkspacePortableFileReference } from '@xpert-ai/plugin-sdk'
+
+export type {
+  ConnectorActionDescriptor as MailActionDescriptor,
+  ConnectorActionExecutionContext as MailActionExecutionContext,
+  ConnectorActionProvider as MailActionProvider
 } from '@xpert-ai/plugin-sdk'
-
-export interface MailActionDescriptor {
-  name: string
-  description?: RuntimeI18nText
-  inputSchema?: Record<string, JSONValue>
-}
-
-export interface MailActionExecutionContext {
-  scope: ConnectorProviderScope
-  bindingId: string
-  provider: string
-  authMethodId: string
-  credentials: Record<string, unknown>
-  signal?: AbortSignal
-}
-
-export interface MailActionProvider {
-  list(): MailActionDescriptor[]
-  invoke(action: string, input: Record<string, unknown>, context: MailActionExecutionContext): Promise<unknown>
-}
 
 export type MailActionName =
   | 'verifyConnection'

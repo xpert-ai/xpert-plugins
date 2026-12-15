@@ -1,3 +1,8 @@
+import type {
+  ConnectorActionDescriptor,
+  ConnectorActionExecutionContext,
+  ConnectorActionProvider
+} from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import {
   MAIL_MAX_ATTACHMENT_BYTES,
@@ -20,10 +25,7 @@ import {
 import type {
   DeterministicEmailAttachment,
   DownloadAttachmentActionOutput,
-  MailActionDescriptor,
-  MailActionExecutionContext,
   MailActionName,
-  MailActionProvider,
   MailImapCredential,
   VerifyMailConnectionOutput
 } from './types.js'
@@ -166,7 +168,7 @@ const sendEmailActionInputSchema = z
     }
   })
 
-export const MAIL_CONNECTOR_ACTION_DESCRIPTORS: readonly MailActionDescriptor[] = [
+export const MAIL_CONNECTOR_ACTION_DESCRIPTORS: readonly ConnectorActionDescriptor[] = [
   {
     name: 'verifyConnection',
     description: {
@@ -239,9 +241,9 @@ const SUPPORTED_ACTIONS = new Set<string>(
 export function createMailActions(
   mailService: MailProtocolService,
   references: MailReferenceService = new MailReferenceService()
-): MailActionProvider {
+) {
   return {
-    list(): MailActionDescriptor[] {
+    list(): ConnectorActionDescriptor[] {
       return MAIL_CONNECTOR_ACTION_DESCRIPTORS.map((descriptor) => ({
         ...descriptor,
         ...(typeof descriptor.description === 'object' ? { description: { ...descriptor.description } } : {})
@@ -251,7 +253,7 @@ export function createMailActions(
     async invoke(
       action: string,
       input: Record<string, unknown>,
-      context: MailActionExecutionContext
+      context: ConnectorActionExecutionContext
     ): Promise<unknown> {
       assertNotAborted(context?.signal, action)
 
@@ -367,7 +369,7 @@ export function createMailActions(
         }
       }
     }
-  }
+  } satisfies ConnectorActionProvider
 }
 
 function resolveAttachmentLocator(

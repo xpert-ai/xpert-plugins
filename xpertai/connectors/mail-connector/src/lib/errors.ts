@@ -1,3 +1,8 @@
+import type {
+  ConnectorActionErrorFields,
+  ConnectorActionErrorOutcome,
+  ConnectorActionErrorReason
+} from '@xpert-ai/plugin-sdk'
 import type { MailSecurityMode } from './types.js'
 
 export type MailConnectorErrorCode =
@@ -29,16 +34,9 @@ export type MailProtocolErrorContext = {
   security: MailSecurityMode
 }
 
-export class MailConnectorError extends Error {
-  readonly reason:
-    | 'invalid_input'
-    | 'configuration'
-    | 'authentication'
-    | 'rejected'
-    | 'timeout'
-    | 'unavailable'
-    | 'operation_failed'
-  readonly outcomeCertainty: 'not_applied' | 'applied' | 'unknown'
+export class MailConnectorError extends Error implements ConnectorActionErrorFields {
+  readonly reason: ConnectorActionErrorReason
+  readonly outcomeCertainty: ConnectorActionErrorOutcome
   readonly retryable: boolean
 
   constructor(

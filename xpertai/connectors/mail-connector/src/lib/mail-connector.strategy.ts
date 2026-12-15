@@ -3,6 +3,7 @@ import { createCredentialDriver } from '@xpert-ai/connector-runtime'
 import { Injectable } from '@nestjs/common'
 import {
   ConnectorStrategyKey,
+  type ConnectorActionProvider,
   type ConnectorConnectInput,
   type ConnectorConnectResult,
   type ConnectorCredential,
@@ -26,12 +27,11 @@ import { MailConnectorError } from './errors.js'
 import { createMailActions } from './mail-actions.js'
 import { MailProtocolService } from './mail-protocol.service.js'
 import { MailReferenceService } from './mail-reference.service.js'
-import type { MailActionProvider } from './types.js'
 
 @Injectable()
 @ConnectorStrategyKey(MAIL_CONNECTOR_PROVIDER)
 export class MailConnectorStrategy implements ConnectorMultiAuthStrategy {
-  readonly actions: MailActionProvider
+  readonly actions: ConnectorActionProvider
 
   constructor(
     private readonly mailService: MailProtocolService = new MailProtocolService(),
