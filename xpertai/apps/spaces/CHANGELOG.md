@@ -1,5 +1,22 @@
 # @xpert-ai/plugin-spaces
 
+## 0.6.0
+
+### Minor Changes
+
+- 0a8ca35: Make the project library available to every project type and allow project members to open and edit content without configuring an Assistant. Preserve project permissions, shared files and versions, while keeping Agent tools and AI actions behind the Assistant capability boundary.
+
+  Declare plugin-owned runtime dependencies explicitly; keep NestJS as host-provided peers so isolated installations share the host framework. Requires a host loader that supplies the declared @nestjs/common and @nestjs/core peers.
+
+### Patch Changes
+
+- 89e7225: Use the shared Hugeicons Free Stroke Rounded provider for generic remote-view
+  controls, including Pencil's toolbar. Preserve existing icon names, theme
+  inheritance, accessible labels and size/stroke overrides. Keep brand/plugin/tool
+  marks, custom icons, colored file illustrations, document geometry and
+  third-party editor internals unchanged. Retain the upstream MIT notice in
+  self-contained view bundles.
+
 ## 0.5.1
 
 ### Patch Changes

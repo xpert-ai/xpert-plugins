@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-valve-business-workbench",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Governed valve engineering object 360 workbench and Assistant tools backed by published data-xpert ontologies.",
   "author": {
     "name": "XpertAI",
