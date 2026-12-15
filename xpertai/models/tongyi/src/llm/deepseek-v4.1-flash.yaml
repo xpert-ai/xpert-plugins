@@ -1,4 +1,4 @@
-# Verified 2026-10-27: https://help.aliyun.com/zh/model-studio/deepseek-api
+# Verified 2026-12-15: https://help.aliyun.com/zh/model-studio/deepseek-api
 model: deepseek-v4.1-flash
 label:
   en_US: deepseek-v4.1-flash
@@ -111,7 +111,7 @@ pricing:
         start_time: "08:00"
         end_time: "22:00"
     - component: cache_read_input
-      unit_price: 0.2
+      unit_price: 0.04
       unit_size: 1000000
       region: cn
       daily_time_window:
@@ -135,7 +135,7 @@ pricing:
         start_time: "22:00"
         end_time: "08:00"
     - component: cache_read_input
-      unit_price: 0.1
+      unit_price: 0.02
       unit_size: 1000000
       region: cn
       daily_time_window:
@@ -159,7 +159,7 @@ pricing:
         start_time: "08:00"
         end_time: "22:00"
     - component: cache_read_input
-      unit_price: 0.219
+      unit_price: 0.04376
       unit_size: 1000000
       region: international
       daily_time_window:
@@ -183,7 +183,7 @@ pricing:
         start_time: "22:00"
         end_time: "08:00"
     - component: cache_read_input
-      unit_price: 0.109
+      unit_price: 0.02188
       unit_size: 1000000
       region: international
       daily_time_window:

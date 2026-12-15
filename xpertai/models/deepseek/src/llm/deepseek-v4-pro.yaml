@@ -1,3 +1,4 @@
+# Verified 2026-12-15: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (model version DeepSeek-V4-Pro-0813)
 model: deepseek-v4-pro
 label:
   zh_Hans: deepseek-v4-pro
@@ -10,7 +11,7 @@ features:
   - stream-tool-call
 model_properties:
   mode: chat
-  context_size: 1000000
+  context_size: 1048576
 parameter_rules:
   - name: temperature
     use_template: temperature
@@ -26,7 +27,7 @@ parameter_rules:
     type: int
     default: 4096
     min: 1
-    max: 384000
+    max: 393216
     help:
       zh_Hans: 指定生成结果长度的上限。如果生成结果截断，可以调大该参数。
       en_US: Specifies the upper limit on the length of generated results. If the generated results are truncated, you can increase this parameter.
@@ -57,11 +58,12 @@ parameter_rules:
     default: high
     required: false
     options:
+      - low
       - high
       - max
     help:
-      zh_Hans: 控制思考模式下的推理强度。官方文档当前支持 high 和 max。
-      en_US: Controls reasoning effort in thinking mode. The official docs currently support high and max.
+      zh_Hans: 控制思考模式下的推理强度。官方文档支持 low、high 和 max。
+      en_US: Controls reasoning effort in thinking mode. The official docs support low, high, and max.
   - name: response_format
     label:
       zh_Hans: 回复格式
@@ -79,6 +81,7 @@ pricing:
   output: "13.5"
   unit: "0.000001"
   currency: RMB
+  source_url: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
   rules:
     - component: input
       unit_price: 4.5

@@ -83,6 +83,9 @@ describe('Tongyi model catalog', () => {
     const deprecatedIds = catalog.filter((model) => model.deprecated).map((model) => model.model).sort()
     expect(deprecatedIds).toEqual([...RETIRED_MODEL_IDS].sort())
     for (const modelId of [
+      'deepseek-v4.1-flash-1214',
+      'deepseek-v4.1-flash-1017',
+      'deepseek-v4.1-flash',
       'qwen3.8-flash',
       'qwen-mt-flash',
       'qwen3.8-27b',
@@ -106,6 +109,7 @@ describe('Tongyi model catalog', () => {
     const position = readFileSync(join(SOURCE_DIRECTORY, 'llm/_position.yaml'), 'utf8')
     const positioned = position.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('- ')).map((line) => line.slice(2))
     const llmIds = new Set(catalog.filter((model) => model.text.includes('model_type: llm')).map((model) => model.model))
+    expect(positioned).toContain('deepseek-v4.1-flash-1214')
     expect(positioned).toContain('qwen-mt-flash')
     expect(new Set(positioned).size).toBe(positioned.length)
     expect(positioned.every((modelId) => llmIds.has(modelId))).toBe(true)
