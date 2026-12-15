@@ -17,7 +17,6 @@ import {
 } from './real-protocol-servers.spec-helper.js'
 import type {
   ConnectorOperationDescriptor,
-  ConnectorOperationEffect,
   DownloadAttachmentOperationOutput,
   FetchIncrementalMessagesInput,
   FetchIncrementalMessagesResult,
@@ -48,7 +47,7 @@ type StoredBindingRecord = {
 
 class HostGatewayError extends Error {
   constructor(
-    readonly code: 'BINDING_NOT_FOUND' | 'BINDING_NOT_SHARED' | 'EFFECT_FORBIDDEN' | 'OPERATION_UNSUPPORTED',
+    readonly code: 'BINDING_NOT_FOUND' | 'BINDING_NOT_SHARED' | 'OPERATION_UNSUPPORTED',
     message: string
   ) {
     super(`[${code}] ${message}`)
@@ -81,7 +80,6 @@ class SimulatedConnectorInvocationRuntimeService {
     bindingId: string
     operation: string
     input: Record<string, unknown>
-    allowedEffects: ConnectorOperationEffect[]
     signal?: AbortSignal
   }): Promise<TResult> {
     const binding = this.bindings.get(params.bindingId)
@@ -103,14 +101,6 @@ class SimulatedConnectorInvocationRuntimeService {
     const strategy = this.strategies.get(binding.provider)
     if (!strategy) {
       throw new HostGatewayError('BINDING_NOT_FOUND', `No strategy registered for provider '${binding.provider}'.`)
-    }
-
-    const descriptor = strategy.operations.list().find((item) => item.name === params.operation)
-    if (descriptor && !params.allowedEffects.includes(descriptor.effect)) {
-      throw new HostGatewayError(
-        'EFFECT_FORBIDDEN',
-        `Operation '${params.operation}' requires effect '${descriptor.effect}', which is not permitted.`
-      )
     }
 
     const resolvedCredential = strategy.resolveRuntimeCredential({
@@ -329,8 +319,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         scope,
         bindingId: 'binding-shared-mail',
         operation: 'fetchIncrementalMessages',
-        input,
-        allowedEffects: ['read']
+        input
       })
     return { imap, smtp, scope, gateway, fetchIncremental }
   }
@@ -449,26 +438,18 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     expect([...first.items, ...last.items].map(({ uid }) => uid)).toEqual(messages.map(({ uid }) => uid))
   })
 
-  it('executes all canonical operations end-to-end through the simulated host gateway with strict effect, binding, validation, and abort guards', async () => {
+  it('executes all canonical operations end-to-end through the simulated host gateway with binding, validation, and abort guards', async () => {
     const inlineNotice = buildInlineOnlyEmailFixture(1)
     const { message: resumeMessage, pdfBytes, docxBytes, zipBytes } = buildRecruitingEmailFixture(2)
     const { imap, smtp, scope, gateway, fetchIncremental } = await startMailGateway([inlineNotice, resumeMessage])
     const descriptors = gateway.listOperations(MAIL_CONNECTOR_PROVIDER)
     expect(descriptors).toHaveLength(9)
-    expect(descriptors.filter((item) => item.effect === 'read')).toHaveLength(7)
-    expect(descriptors.filter((item) => item.effect === 'write')).toHaveLength(1)
-    expect(descriptors.filter((item) => item.effect === 'external_send')).toHaveLength(1)
-    expect(descriptors.map((item) => ({ name: item.name, effect: item.effect }))).toEqual([
-      { name: 'verifyConnection', effect: 'read' },
-      { name: 'listFolders', effect: 'read' },
-      { name: 'searchEmails', effect: 'read' },
-      { name: 'getEmail', effect: 'read' },
-      { name: 'getMessage', effect: 'read' },
-      { name: 'fetchIncrementalMessages', effect: 'read' },
-      { name: 'downloadAttachment', effect: 'read' },
-      { name: 'setFlags', effect: 'write' },
-      { name: 'sendEmail', effect: 'external_send' }
-    ])
+    for (const descriptor of descriptors) {
+      expect(descriptor).toStrictEqual({
+        name: expect.any(String),
+        description: { en_US: expect.any(String), zh_Hans: expect.any(String) }
+      })
+    }
 
     const verified = await gateway.invoke<VerifyMailConnectionOutput>({
       scope,
@@ -480,8 +461,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
           greetingTimeoutMs: 5_000,
           socketTimeoutMs: 10_000
         }
-      },
-      allowedEffects: ['read']
+      }
     })
     expect(verified).toEqual({
       ok: true,
@@ -497,8 +477,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       scope,
       bindingId: 'binding-shared-mail',
       operation: 'listFolders',
-      input: { limit: 20 },
-      allowedEffects: ['read']
+      input: { limit: 20 }
     })
     expect(folders.truncated).toBe(false)
     expect(folders.items.find((folder) => folder.role === 'inbox')?.messageCount).toBe(2)
@@ -523,8 +502,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       scope,
       bindingId: 'binding-shared-mail',
       operation: 'searchEmails',
-      input: { folder: 'INBOX', hasAttachment: true, unreadOnly: true },
-      allowedEffects: ['read']
+      input: { folder: 'INBOX', hasAttachment: true, unreadOnly: true }
     })
     expect(searched.items).toHaveLength(1)
     expect(searched.items[0].messageRef).toBe(incremental.items[0].messageRef)
@@ -560,8 +538,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       scope,
       bindingId: 'binding-shared-mail',
       operation: 'getEmail',
-      input: { messageRef: incremental.items[0].messageRef },
-      allowedEffects: ['read']
+      input: { messageRef: incremental.items[0].messageRef }
     })
     expect(detail.text).toBe('您好，请查收简历。')
     expect(detail.replyTo).toEqual(incremental.items[0].replyTo)
@@ -583,8 +560,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
           messageRef,
           attachmentId: expected.attachmentId,
           encoding: 'base64'
-        },
-        allowedEffects: ['read']
+        }
       })
 
       expect(downloaded.buffer).toBeUndefined()
@@ -605,8 +581,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         uidValidity: 4004,
         uid: 2,
         attachmentId: '2'
-      },
-      allowedEffects: ['read']
+      }
     })
     expect(Buffer.isBuffer(downloadedWithBuffer.buffer)).toBe(true)
     expect(downloadedWithBuffer.buffer?.equals(pdfBytes)).toBe(true)
@@ -616,8 +591,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       scope,
       bindingId: 'binding-shared-mail',
       operation: 'setFlags',
-      input: { messageRef, read: true },
-      allowedEffects: ['read', 'write']
+      input: { messageRef, read: true }
     })
     expect(updatedFlags).toEqual({
       messageRef,
@@ -651,8 +625,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
             contentType: 'application/octet-stream'
           }
         ]
-      },
-      allowedEffects: ['read', 'write', 'external_send']
+      }
     })
     expect(sent.accepted).toEqual(['zhangsan@candidate.cn', 'hiring-manager@company.com'])
     expect(sent.rejected).toEqual([])
@@ -674,8 +647,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         bcc: 'audit@company.com',
         subject: 'Offer Confirmation',
         text: 'Welcome aboard!'
-      },
-      allowedEffects: ['external_send']
+      }
     })
     expect(sentSingleRecipient.accepted).toEqual(['candidate@example.com', 'lead@company.com', 'audit@company.com'])
     expect(sentSingleRecipient.rejected).toEqual([])
@@ -690,35 +662,9 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     await expect(
       gateway.invoke({
         scope,
-        bindingId: 'binding-shared-mail',
-        operation: 'sendEmail',
-        input: {
-          to: ['zhangsan@candidate.cn'],
-          subject: 'Blocked Send',
-          text: 'Should be blocked'
-        },
-        allowedEffects: ['read']
-      })
-    ).rejects.toMatchObject({ code: 'EFFECT_FORBIDDEN' })
-    expect(smtp.receivedMessages).toHaveLength(2)
-
-    await expect(
-      gateway.invoke({
-        scope,
-        bindingId: 'binding-shared-mail',
-        operation: 'setFlags',
-        input: { messageRef, starred: true },
-        allowedEffects: ['read']
-      })
-    ).rejects.toMatchObject({ code: 'EFFECT_FORBIDDEN' })
-
-    await expect(
-      gateway.invoke({
-        scope,
         bindingId: 'binding-personal-mail',
         operation: 'verifyConnection',
-        input: {},
-        allowedEffects: ['read']
+        input: {}
       })
     ).rejects.toMatchObject({ code: 'BINDING_NOT_SHARED' })
 
@@ -727,8 +673,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         scope,
         bindingId: 'binding-shared-mail',
         operation: 'deleteMailbox',
-        input: {},
-        allowedEffects: ['read', 'write', 'external_send']
+        input: {}
       })
     ).rejects.toMatchObject({
       name: 'MailConnectorError',
@@ -745,8 +690,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
           to: ['not-an-email'],
           subject: 'Invalid Recipient',
           text: 'Hello'
-        },
-        allowedEffects: ['external_send']
+        }
       })
     ).rejects.toThrow(MailConnectorError)
 
@@ -759,8 +703,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
           to: 'not-an-email',
           subject: 'Invalid Single Recipient',
           text: 'Hello'
-        },
-        allowedEffects: ['external_send']
+        }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
 
@@ -774,8 +717,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
           subject: 'Invalid Base64',
           text: 'Hello',
           attachments: [{ filename: 'bad.txt', contentBase64: '!!!invalid-base64!!!' }]
-        },
-        allowedEffects: ['external_send']
+        }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
 
@@ -793,8 +735,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
             { filename: 'part1.bin', content: Buffer.alloc(halfLimitPlusOne, 1) },
             { filename: 'part2.bin', content: Buffer.alloc(halfLimitPlusOne, 2) }
           ]
-        },
-        allowedEffects: ['external_send']
+        }
       })
     ).rejects.toMatchObject({ code: 'MAIL_ATTACHMENT_TOO_LARGE' })
 
@@ -803,8 +744,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         scope,
         bindingId: 'binding-shared-mail',
         operation: 'setFlags',
-        input: { messageRef },
-        allowedEffects: ['write']
+        input: { messageRef }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
 
@@ -813,8 +753,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         scope,
         bindingId: 'binding-shared-mail',
         operation: 'downloadAttachment',
-        input: { messageRef, folder: 'INBOX', uid: 2, attachmentId: '2' },
-        allowedEffects: ['read']
+        input: { messageRef, folder: 'INBOX', uid: 2, attachmentId: '2' }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
 
@@ -827,7 +766,6 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
         bindingId: 'binding-shared-mail',
         operation: 'listFolders',
         input: {},
-        allowedEffects: ['read'],
         signal: abortController.signal
       })
     ).rejects.toMatchObject({

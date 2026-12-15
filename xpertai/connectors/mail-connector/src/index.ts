@@ -105,7 +105,6 @@ export {
 } from './lib/constants.js'
 export type {
   ConnectorOperationDescriptor,
-  ConnectorOperationEffect,
   ConnectorOperationExecutionContext,
   ConnectorOperationProvider,
   DeterministicEmailAttachment,

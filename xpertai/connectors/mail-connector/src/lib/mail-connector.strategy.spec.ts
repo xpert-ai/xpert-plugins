@@ -112,17 +112,16 @@ describe('MailConnectorStrategy', () => {
     const defaultStrategy = new MailConnectorStrategy()
     const descriptors = defaultStrategy.operations.list()
 
-    expect(descriptors).toHaveLength(9)
-    expect(descriptors.map((item) => [item.name, item.effect])).toEqual([
-      ['verifyConnection', 'read'],
-      ['listFolders', 'read'],
-      ['searchEmails', 'read'],
-      ['getEmail', 'read'],
-      ['getMessage', 'read'],
-      ['fetchIncrementalMessages', 'read'],
-      ['downloadAttachment', 'read'],
-      ['setFlags', 'write'],
-      ['sendEmail', 'external_send']
+    expect(descriptors.map((item) => item.name)).toEqual([
+      'verifyConnection',
+      'listFolders',
+      'searchEmails',
+      'getEmail',
+      'getMessage',
+      'fetchIncrementalMessages',
+      'downloadAttachment',
+      'setFlags',
+      'sendEmail'
     ])
   })
 })

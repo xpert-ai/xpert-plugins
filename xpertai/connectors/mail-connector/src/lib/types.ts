@@ -1,10 +1,7 @@
 import type { WorkspaceFileLocator, WorkspacePortableFileReference } from '@xpert-ai/plugin-sdk'
 
-export type ConnectorOperationEffect = 'read' | 'write' | 'external_send'
-
 export interface ConnectorOperationDescriptor {
   name: string
-  effect: ConnectorOperationEffect
   description?: { en_US: string; zh_Hans: string } | string
 }
 

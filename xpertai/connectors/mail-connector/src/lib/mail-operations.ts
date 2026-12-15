@@ -169,7 +169,6 @@ const sendEmailOperationInputSchema = z
 export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDescriptor[] = [
   {
     name: 'verifyConnection',
-    effect: 'read',
     description: {
       en_US: 'Verify IMAP and SMTP connectivity and mailbox credentials.',
       zh_Hans: '校验 IMAP 与 SMTP 服务器连通性及邮箱凭证。'
@@ -177,7 +176,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'listFolders',
-    effect: 'read',
     description: {
       en_US: 'List mailbox folders with roles and unread counts.',
       zh_Hans: '列出邮箱文件夹及其角色与未读数量。'
@@ -185,7 +183,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'searchEmails',
-    effect: 'read',
     description: {
       en_US: 'Search emails by folder, sender, subject, date range, unread status, or attachments.',
       zh_Hans: '按文件夹、发件人、主题、日期范围、未读状态或附件条件检索邮件。'
@@ -193,7 +190,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'getEmail',
-    effect: 'read',
     description: {
       en_US: 'Fetch full email details, sanitized body, and attachment metadata by messageRef.',
       zh_Hans: '根据 messageRef 获取邮件详情、安全清洗后的正文与附件列表。'
@@ -201,7 +197,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'getMessage',
-    effect: 'read',
     description: {
       en_US: 'Read a message by messageRef, equivalent to getEmail.',
       zh_Hans: '根据 messageRef 读取邮件详情，与 getEmail 等价。'
@@ -209,7 +204,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'fetchIncrementalMessages',
-    effect: 'read',
     description: {
       en_US: 'Fetch new mailbox messages incrementally using a UIDVALIDITY/UID cursor.',
       zh_Hans: '基于 UIDVALIDITY/UID 游标增量拉取新到达的邮件及附件元数据。'
@@ -217,7 +211,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'downloadAttachment',
-    effect: 'read',
     description: {
       en_US: 'Download a specific email attachment as raw bytes and/or base64 with SHA-256 digest.',
       zh_Hans: '下载指定邮件附件并返回原始字节与/或 Base64 编码及 SHA-256 校验值。'
@@ -225,7 +218,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'setFlags',
-    effect: 'write',
     description: {
       en_US: 'Update read or starred flags on an email.',
       zh_Hans: '更新邮件的已读或星标状态。'
@@ -233,7 +225,6 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   },
   {
     name: 'sendEmail',
-    effect: 'external_send',
     description: {
       en_US: 'Send an email deterministically through SMTP with optional attachments.',
       zh_Hans: '通过 SMTP 确定性发送邮件并支持携带附件。'
