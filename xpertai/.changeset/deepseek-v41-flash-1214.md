@@ -1,5 +1,5 @@
 ---
-'@xpert-ai/plugin-tongyi': minor
+'@xpert-ai/plugin-tongyi': patch
 '@xpert-ai/plugin-deepseek': patch
 ---
 
