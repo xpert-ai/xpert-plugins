@@ -26,14 +26,18 @@ export function createCredentialDriver<T extends Record<string, unknown>, V = vo
       assertMethod(input.authMethodId)
       const data = options.parse(input.values)
       const verification = await options.verify(data)
-      const credential: ConnectorCredential = { data }
+      const credential: ConnectorCredential = { data: { ...data } }
       if (options.scopes) credential.scopes = [...options.scopes]
       if (options.profile) credential.profile = options.profile(data, verification)
       return { status: 'active', credential }
     },
     resolveRuntimeCredential(input: ConnectorRuntimeCredentialResolveInput): T {
       assertMethod(input.authMethodId)
-      return (options.parseStored ?? options.parse)(input.credential.data)
+      const storedData = input.credential?.data
+      if (!storedData || typeof storedData !== 'object' || Array.isArray(storedData)) {
+        throw new Error('Stored connector credential payload is missing or invalid')
+      }
+      return (options.parseStored ?? options.parse)({ ...storedData })
     }
   }
 }
