@@ -4,6 +4,15 @@ CRM is an Xpert native business app plugin inspired by Twenty's core CRM model. 
 
 The first version provides a metadata-driven CRM kernel, a Workbench view, Agent middleware tools, a CRM skill, and an Assistant template. It is intentionally scoped to a usable prototype: default objects, generic records, search, create, update, and a native CRM Workbench.
 
+## Distribution
+
+CRM is a private workspace package. Keep `"private": true` so Changesets skips npm publication. To create a local archive, run these commands from the repository root.
+
+```sh
+corepack pnpm -C community --filter @xpert-ai/plugin-crm build
+corepack pnpm -C community/apps/crm pack
+```
+
 ## Agent middleware tools
 
 - `crm_list_objects`: list CRM objects and fields.
