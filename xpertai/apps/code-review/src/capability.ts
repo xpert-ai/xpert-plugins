@@ -2,16 +2,29 @@ import { Injectable } from '@nestjs/common'
 import { ModelFeature, type TXpertTeamDraft } from '@xpert-ai/contracts'
 import { AssistantCapabilityProvider, applyAssistantMiddleware, hasAssistantMiddleware, type IAssistantCapabilityProvider, type AssistantCapabilityApplyContext } from '@xpert-ai/plugin-sdk'
 import { MIDDLEWARE } from './domain.js'
+import { icon } from './icon.js'
+import en from './locales/en.json' with { type: 'json' }
+import zh from './locales/zh-Hans.json' with { type: 'json' }
+
+function copy(key: keyof typeof en) {
+  return { en_US: en[key], zh_Hans: zh[key] }
+}
 
 @Injectable()
 @AssistantCapabilityProvider('code-review')
 export class CodeReviewCapability implements IAssistantCapabilityProvider {
   readonly key = 'code-review'
+  readonly icon = icon
   readonly availableForBlankAssistant = true
   readonly supportsQuickCreation = true
   readonly requiredModelFeatures = [ModelFeature.TOOL_CALL]
-  readonly label = { en_US: 'Code review', zh_Hans: '代码审查' }
-  readonly description = { en_US: 'Review pull requests and diagnose failed GitHub workflows. Configure GitHub events separately in Triggers.', zh_Hans: '审查 PR、诊断 GitHub 工作流失败；可在触发器中配置 GitHub 事件响应。' }
+  readonly label = copy('capability.label')
+  readonly description = copy('capability.description')
+  readonly guide = {
+    category: 'development' as const,
+    examples: [{ prompt: copy('capability.prompt'), result: copy('capability.result') }],
+    usageNotes: copy('capability.notes')
+  }
   isEnabled(draft: TXpertTeamDraft) { return hasAssistantMiddleware(draft, MIDDLEWARE) }
   async check() { return { available: true } }
   async apply({ draft }: AssistantCapabilityApplyContext) {

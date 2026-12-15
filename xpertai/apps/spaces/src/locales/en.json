@@ -1,3 +1,9 @@
 {
+  "capability.label": "Collaborative space",
+  "capability.description": "Turn a discussion into shared project documents that teammates and assistants can maintain together.",
+  "capability.prompt": "Turn our release plan into a checklist the team can update together.",
+  "capability.result": "The new release checklist in the shared space lists steps, owners and a rollback plan.",
+  "capability.notes": "The assistant needs access to the project's collaborative space. Review proposed changes to existing documents before accepting them.",
+  "capability.related": "Just looking for an existing document?",
   "starter.content": "## About this space\n\nDescribe what this space is for, who it helps, and where someone new should start.\n\n## Get started\n\n- Replace this introduction with your team's goals.\n- Add links to important pages and files.\n- Write down the next task and who will take it on.\n\nYou can ask your assistant to help with a first draft.\n\n> Ask me who this space is for and what we want to achieve. Use my answers to draft a short introduction for this page."
 }
