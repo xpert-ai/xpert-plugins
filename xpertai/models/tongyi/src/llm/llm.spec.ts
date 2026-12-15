@@ -30,16 +30,17 @@ function createCopilotModel(
 
 describe('Tongyi DeepSeek V4.1 Flash', () => {
   const manager = new TongyiLargeLanguageModel(new TongyiProviderStrategy())
+  const deepSeekV41FlashIds = ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash-1214'] as const
 
   it.each([
-    ['cn', '2026-10-27T07:59:59+08:00', 5.05],
-    ['cn', '2026-10-27T08:00:00+08:00', 10.1],
-    ['cn', '2026-10-27T22:00:00+08:00', 5.05],
-    ['cn', '2026-10-25T12:00:00+08:00', 10.1],
-    ['international', '2026-10-27T12:00:00+08:00', 11.0475],
-    ['international', '2026-10-27T23:00:00+08:00', 5.5235]
+    ['cn', '2026-12-15T07:59:59+08:00', 5.01],
+    ['cn', '2026-12-15T08:00:00+08:00', 10.02],
+    ['cn', '2026-12-15T22:00:00+08:00', 5.01],
+    ['cn', '2026-12-13T12:00:00+08:00', 10.02],
+    ['international', '2026-12-15T12:00:00+08:00', 10.95988],
+    ['international', '2026-12-15T23:00:00+08:00', 5.47994]
   ])('uses region %s and the tariff at %s', (region, pricingTime, expected) => {
-    for (const id of ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017']) {
+    for (const id of deepSeekV41FlashIds) {
       const model = manager.predefinedModels().find((entry) => entry.model === id)
       if (!model?.pricing || !('input' in model.pricing)) throw new Error('Missing DeepSeek token pricing')
       const charge = calculateLLMUsagePrice(model.pricing, {
@@ -51,31 +52,37 @@ describe('Tongyi DeepSeek V4.1 Flash', () => {
   })
 
   it('does not invent a price for an unknown custom endpoint region', () => {
-    const model = manager.predefinedModels().find((entry) => entry.model === 'deepseek-v4.1-flash-1017')
-    if (!model?.pricing || !('input' in model.pricing)) throw new Error('Missing DeepSeek token pricing')
-    expect(calculateLLMUsagePrice(model.pricing, { promptTokens: 10, completionTokens: 2, totalTokens: 12 }).pricingStatus)
-      .toBe('unpriced')
+    for (const id of deepSeekV41FlashIds) {
+      const model = manager.predefinedModels().find((entry) => entry.model === id)
+      if (!model?.pricing || !('input' in model.pricing)) throw new Error('Missing DeepSeek token pricing')
+      expect(calculateLLMUsagePrice(model.pricing, { promptTokens: 10, completionTokens: 2, totalTokens: 12 }).pricingStatus)
+        .toBe('unpriced')
+    }
   })
 
   it('exposes and forwards the documented reasoning levels', () => {
-    const schema = manager.predefinedModels().find((entry) => entry.model === 'deepseek-v4.1-flash-1017')
-    expect(schema?.parameter_rules).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: 'reasoning_effort', type: 'string', options: ['low', 'high', 'max'] })
-    ]))
-    const model = manager.getChatModel(createCopilotModel('deepseek-v4.1-flash-1017', {
-      reasoning_effort: 'high', enable_thinking: true, max_completion_tokens: 65536, response_format: 'json_object'
-    }))
-    expect(model.invocationParams()).toEqual(expect.objectContaining({
-      reasoning_effort: 'high', enable_thinking: true, max_tokens: 65536, response_format: { type: 'json_object' }
-    }))
+    for (const id of ['deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash-1214'] as const) {
+      const schema = manager.predefinedModels().find((entry) => entry.model === id)
+      expect(schema?.parameter_rules).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'reasoning_effort', type: 'string', options: ['low', 'high', 'max'] })
+      ]))
+      const model = manager.getChatModel(createCopilotModel(id, {
+        reasoning_effort: 'high', enable_thinking: true, max_completion_tokens: 65536, response_format: 'json_object'
+      }))
+      expect(model.invocationParams()).toEqual(expect.objectContaining({
+        reasoning_effort: 'high', enable_thinking: true, max_tokens: 65536, response_format: { type: 'json_object' }
+      }))
+    }
     const schemaBody = { name: 'receipt', schema: { type: 'object', properties: { id: { type: 'string' } } } }
-    for (const id of ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017']) {
+    for (const id of deepSeekV41FlashIds) {
       const chat = manager.getChatModel(createCopilotModel(id, { response_format: 'json_schema', json_schema: JSON.stringify(schemaBody) }))
       expect(chat.invocationParams().response_format).toEqual({ type: 'json_schema', json_schema: schemaBody })
     }
     const qwen = manager.getChatModel(createCopilotModel('qwen4-max', { enable_thinking: false, reasoning_effort: 'high' }))
     expect(qwen.invocationParams()['reasoning_effort']).toBe('none')
     expect(() => manager.getChatModel(createCopilotModel('deepseek-v4.1-flash', { reasoning_effort: 25 })))
+      .toThrow('reasoning_effort must be one of')
+    expect(() => manager.getChatModel(createCopilotModel('deepseek-v4.1-flash-1214', { reasoning_effort: 25 })))
       .toThrow('reasoning_effort must be one of')
   })
 })

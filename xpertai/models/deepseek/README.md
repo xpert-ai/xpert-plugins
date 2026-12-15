@@ -4,16 +4,17 @@ DeepSeek AI model provider plugin for XpertAI platform.
 
 ## Features
 
-- Support for DeepSeek Chat models
-- Support for DeepSeek Reasoner (R1) with advanced reasoning capabilities
+- Support for DeepSeek V4.1 Flash (`deepseek-flash`, backed by `DeepSeek-V4.1-Flash-1214`) with vision, hybrid thinking, and parallel tool calling
+- Support for DeepSeek V4 Pro (`deepseek-v4-pro`, backed by `DeepSeek-V4-Pro-0813`) with hybrid thinking and tool calling
 - OpenAI-compatible API
 - Streaming support
-- Tool calling support
+- Tool calling and multi-turn `reasoning_content` preservation
 
 ## Supported Models
 
-- `deepseek-chat` - General purpose chat model with 64K context
-- `deepseek-reasoner` - Advanced reasoning model (R1) with enhanced problem-solving
+- `deepseek-flash` - DeepSeek V4.1 Flash (`DeepSeek-V4.1-Flash-1214`), 1M (`1,048,576`) context, up to 384K (`393,216`) output tokens, native vision, hybrid thinking (`low` / `high` / `max`)
+- `deepseek-v4-pro` - DeepSeek V4 Pro (`DeepSeek-V4-Pro-0813`), 1M (`1,048,576`) context, up to 384K (`393,216`) output tokens, hybrid thinking (`low` / `high` / `max`)
+- Deprecated compatibility aliases (retained for saved configurations; routed by DeepSeek API to `DeepSeek-V4.1-Flash-1214` at Flash pricing): `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`
 
 ## Installation
 
