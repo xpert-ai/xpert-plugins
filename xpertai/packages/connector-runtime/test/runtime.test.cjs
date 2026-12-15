@@ -42,6 +42,34 @@ test('mail protocol verifies before exposing an account and preserves the existi
   await assert.rejects(driver.connect({ ...connect, authMethodId: 'imap', values: { email: 'test@example.com', authorizationCode: 'fixture' } }), /IMAP rejected/)
 })
 
+test('mail protocol driver preserves all custom IMAP/SMTP credential fields and rejects malformed stored payloads', async () => {
+  const customFields = {
+    email: 'hr@company.com',
+    username: 'hr-login@company.com',
+    password: 'secret-password',
+    senderName: 'HR Team',
+    imapHost: 'imap.company.com',
+    imapPort: 993,
+    imapSecurity: 'tls',
+    smtpHost: 'smtp.company.com',
+    smtpPort: 465,
+    smtpSecurity: 'tls',
+    allowSelfSignedCert: true
+  }
+  const driver = createCredentialDriver({
+    kind: 'mail_protocol',
+    authMethodId: 'imap_smtp',
+    parse: values => ({ ...values }),
+    verify: async () => undefined
+  })
+  const connected = await driver.connect({ ...connect, authMethodId: 'imap_smtp', values: customFields })
+  assert.deepEqual(connected.credential.data, customFields)
+  const resolved = driver.resolveRuntimeCredential({ authMethodId: 'imap_smtp', credential: connected.credential })
+  assert.deepEqual(resolved, customFields)
+  assert.throws(() => driver.resolveRuntimeCredential({ authMethodId: 'imap_smtp', credential: { data: null } }), /missing or invalid/)
+  assert.throws(() => driver.resolveRuntimeCredential({ authMethodId: 'imap_smtp', credential: { data: [] } }), /missing or invalid/)
+})
+
 test('polling refuses expired and malformed deadlines without calling the vendor', async () => {
   let calls = 0
   const driver = createPollingDriver({ kind: 'polling', assertAuthMethod: id => assert.equal(id, 'oauth'), readPending: metadata => metadata, expiresAt: pending => pending.expiresAt, intervalSeconds: 2, expiredMessage: 'expired', poll: async () => { calls++; return { status: 'pending' } } })
