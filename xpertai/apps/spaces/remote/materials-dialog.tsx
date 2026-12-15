@@ -5,6 +5,7 @@ import { Button, Input, Label, Checkbox, Tabs, TabsList, TabsTrigger, TabsConten
 import { action, upload } from './bridge'
 import { FolderSelect } from './create-dialog'
 import { type Item, errorText } from './model'
+import { fileSizeError } from '../src/file-size'
 const artifactsSchema = z.object({ items: z.array(z.object({
   id: z.string(), title: z.string().nullable().optional(), versions: z.array(z.object({ id: z.string(), version: z.number().optional(), fileName: z.string().nullable().optional() }))
 })), total: z.number() })
@@ -32,6 +33,26 @@ export function MaterialsDialog({ root, items, parentId, editors, onClose, onDon
     }).catch((error) => alive && setError(errorText(error))).finally(() => alive && setLoading(false))
     return () => { alive = false }
   }, [tab, page])
+  const submit = () => run(async () => {
+    setError('')
+    try {
+      if (tab === 'local') {
+        for (const file of files) {
+          const invalid = fileSizeError(file.size)
+          if (invalid) throw new Error(invalid)
+        }
+        for (const file of files) {
+          await upload({ spaceId: root.id, parentId: parent || null, ...(editor ? { editorKey: editor } : {}) }, file, editor ? 'editor.import' : 'file.upload')
+          setFiles(current => current.filter(entry => entry !== file))
+        }
+      } else {
+        for (const [artifactId, versionId] of Object.entries(chosen)) await action('artifact.collect', {
+          spaceId: root.id, parentId: parent || null, artifactId, versionId, mode, acknowledgeCopy: copyAcknowledged
+        })
+      }
+      await onDone(); onClose()
+    } catch (error) { setError(errorText(error)) }
+  })
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}><DialogContent className="space-dialog materials-dialog">
     <DialogHeader><DialogTitle>{t('materials.title')}</DialogTitle><DialogDescription>{t('materials.description')}</DialogDescription></DialogHeader>
     <Tabs value={tab} onValueChange={setTab}><TabsList aria-label={t('materials.source')}><TabsTrigger value="local">{t('materials.local')}</TabsTrigger><TabsTrigger value="artifacts">{t('materials.assistantArtifacts')}</TabsTrigger></TabsList>
@@ -39,7 +60,7 @@ export function MaterialsDialog({ root, items, parentId, editors, onClose, onDon
       {files.map((file) => <p key={file.name}>{file.name} <span className="muted">{t('materials.fileSize', { size: i18n.number(Math.ceil(file.size / 1024)) })}</span></p>)}
       {editors.length > 0 && <div className="form-field"><Label htmlFor="import-editor">{t('materials.editor')}</Label><Select value={editor || 'original'} onValueChange={(value) => setEditor(value === 'original' ? '' : value)}><SelectTrigger id="import-editor" className="w-full"><SelectValue /></SelectTrigger><SelectContent position="popper"><SelectItem value="original">{t('materials.keepOriginal')}</SelectItem>{editors.map((entry) => <SelectItem key={entry.key} value={entry.key}>{t('materials.importWith', { editor: entry.title })}</SelectItem>)}</SelectContent></Select></div>}
     </TabsContent><TabsContent value="artifacts"><div className="search-field"><Search /><Input aria-label={t('materials.search')} placeholder={t('materials.search')} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-      {error && <p role="alert">{error}</p>}{loading && <p role="status">{t('materials.loading')}</p>}<div className="artifact-list">{artifacts.filter((item) => (item.title ?? '').toLowerCase().includes(search.toLowerCase())).map((item) => <div className={`artifact-option ${chosen[item.id] ? 'checked' : ''}`} key={item.id}>
+      {loading && <p role="status">{t('materials.loading')}</p>}<div className="artifact-list">{artifacts.filter((item) => (item.title ?? '').toLowerCase().includes(search.toLowerCase())).map((item) => <div className={`artifact-option ${chosen[item.id] ? 'checked' : ''}`} key={item.id}>
         <Checkbox aria-label={t('materials.chooseArtifact', { title: item.title ?? t('materials.untitled') })} disabled={!item.versions.length} checked={!!chosen[item.id]} onCheckedChange={(checked) => setChosen((current) => {
           const next = { ...current }; if (checked === true) next[item.id] = item.versions[0].id; else delete next[item.id]; return next
         })} /><FileText /><span><strong>{item.title ?? t('materials.untitled')}</strong><small>{item.versions[0]?.fileName ?? t('materials.noFileVersion')}</small></span>
@@ -54,10 +75,7 @@ export function MaterialsDialog({ root, items, parentId, editors, onClose, onDon
       <p className="muted inline-note"><Info />{t(mode === 'reference' ? 'artifact.referenceNotice' : 'artifact.copyNotice')}</p>
       {mode === 'copy' && <Label className="flex items-start gap-2"><Checkbox checked={copyAcknowledged} onCheckedChange={value => setCopyAcknowledged(value === true)} />{t('artifact.copyAcknowledge')}</Label>}</TabsContent></Tabs>
     <FolderSelect items={items} value={parent} onChange={setParent} />
-    <DialogFooter><span className="muted mr-auto">{t('materials.selected', { count: tab === 'local' ? files.length : Object.keys(chosen).length })}</span><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={busy || (tab === 'artifacts' && mode === 'copy' && !copyAcknowledged) || !(tab === 'local' ? files.length : Object.keys(chosen).length)} onClick={() => void run(async () => {
-      if (tab === 'local') for (const file of files) await upload({ spaceId: root.id, parentId: parent || null, ...(editor ? { editorKey: editor } : {}) }, file, editor ? 'editor.import' : 'file.upload')
-      else for (const [artifactId, versionId] of Object.entries(chosen)) await action('artifact.collect', { spaceId: root.id, parentId: parent || null, artifactId, versionId, mode, acknowledgeCopy: copyAcknowledged })
-      await onDone(); onClose()
-    })}>{t('materials.add')}</Button></DialogFooter>
+    {error && <p role="alert">{error}</p>}
+    <DialogFooter><span className="muted mr-auto">{t('materials.selected', { count: tab === 'local' ? files.length : Object.keys(chosen).length })}</span><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={busy || (tab === 'artifacts' && mode === 'copy' && !copyAcknowledged) || !(tab === 'local' ? files.length : Object.keys(chosen).length)} onClick={() => void submit()}>{t('materials.add')}</Button></DialogFooter>
   </DialogContent></Dialog>
 }

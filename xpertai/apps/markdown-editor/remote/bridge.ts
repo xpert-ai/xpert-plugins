@@ -10,6 +10,9 @@ let host: { instanceId?: string; scopeRevision?: number } | null = null
 let next = 0
 type EditorEvent = { kind: 'prepareClose'; resourceId: string; requestId: string } | { kind: 'revealAnchor'; resourceId: string; blockId: string }
 const editorListeners = new Set<(event: EditorEvent) => void>()
+const contextListeners = new Set<() => void>()
+export const onContextChanged = (listener: () => void) => { contextListeners.add(listener); return () => { contextListeners.delete(listener) } }
+const contextEvent = z.object({ type: z.literal('view.context.changed'), data: z.object({ revision: z.number().int().nonnegative() }) })
 export const onEditorEvent = (listener: (event: EditorEvent) => void) => { editorListeners.add(listener); return () => { editorListeners.delete(listener) } }
 export const closePrepared = (requestId: string, ready: boolean) => post('closePrepared', { requestId, ready })
 const pending = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
@@ -18,6 +21,10 @@ function post(type: string, payload: object = {}) {
 }
 export function connect(ready: (query: unknown) => void) {
   let lastQuery: string | undefined
+  const cancelPending = () => {
+    for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new DOMException(t('bridge.contextChanged'), 'AbortError')) }
+    pending.clear()
+  }
   const receive = (event: MessageEvent<unknown>) => {
     if (event.source !== window.parent) return
     const checked = envelope.safeParse(event.data)
@@ -26,10 +33,10 @@ export function connect(ready: (query: unknown) => void) {
     if (message.type === 'init') {
       // Language-only init messages update text without reloading data or collaborative editor state.
       i18n.setLocale(message.locale)
-      const changed = !host || message.instanceId !== host.instanceId || message.scopeRevision !== host.scopeRevision
+      const previous = host
+      const changed = !previous || message.instanceId !== previous.instanceId || message.scopeRevision !== previous.scopeRevision
       if (changed) {
-        for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new DOMException(t('bridge.contextChanged'), 'AbortError')) }
-        pending.clear()
+        cancelPending()
         host = { instanceId: message.instanceId, scopeRevision: message.scopeRevision }
       }
       const tokens = message.theme?.tokens ?? {}
@@ -43,8 +50,19 @@ export function connect(ready: (query: unknown) => void) {
       for (const [key, property] of Object.entries(mapping)) if (tokens[key]) document.documentElement.style.setProperty(property, tokens[key])
       document.documentElement.style.colorScheme = message.theme?.mode ?? 'light'
       const query = JSON.stringify(message.initialQuery)
-      if (changed || query !== lastQuery) { lastQuery = query; ready(message.initialQuery) }
+      if (!previous || query !== lastQuery) { lastQuery = query; ready(message.initialQuery) }
+      else if (changed) contextListeners.forEach(listener => listener())
       post('resize', { height: window.innerHeight, viewportBound: true }); return
+    }
+    // Retained editors must adopt the host revision without remounting unsaved documents.
+    if (host && message.instanceId === host.instanceId && message.type === 'hostEvent') {
+      const parsed = contextEvent.safeParse(message.event)
+      if (parsed.success && parsed.data.data.revision > (host.scopeRevision ?? -1)) {
+        cancelPending()
+        host = { ...host, scopeRevision: parsed.data.data.revision }
+        contextListeners.forEach(listener => listener())
+      }
+      return
     }
     if (message.instanceId !== host?.instanceId || (message.scopeRevision !== host?.scopeRevision && message.type !== 'error')) return
     if (message.type === 'editorEvent') {

@@ -1,3 +1,5 @@
+import { CODEX_COMPUTER_PRESETS } from './lib/codex-computer.profiles.js'
+import { runtimeConfigSchema, type RuntimeConfig } from './lib/runtime-config.js'
 import type { XpertPlugin } from '@xpert-ai/plugin-sdk'
 import { readFileSync } from 'node:fs'
 import { AgentRuntimesModule } from './lib/agent-runtimes.module.js'
@@ -7,7 +9,7 @@ const packageJson: {
   xpert: { plugin: { level: XpertPlugin['meta']['level']; artifactNamespace: string } }
 } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
-const plugin: XpertPlugin = {
+const plugin: XpertPlugin<RuntimeConfig> = {
   meta: {
     author: 'XpertAI',
     name: '@xpert-ai/plugin-agent-runtimes',
@@ -19,8 +21,14 @@ const plugin: XpertPlugin = {
     description:
       'Governed coding runtimes with Computer support for OpenCode, Codex, Qwen Code, CodeBuddy, Kimi Code and Claude Code'
   },
-  register() {
-    return { module: AgentRuntimesModule, global: true }
+  config: { schema: runtimeConfigSchema },
+  register(ctx) {
+    const config = runtimeConfigSchema.parse(ctx.config ?? {})
+    return {
+      module: AgentRuntimesModule,
+      global: true,
+      providers: [{ provide: CODEX_COMPUTER_PRESETS, useValue: config.codexPresets }]
+    }
   }
 }
 export default plugin

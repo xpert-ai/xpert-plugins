@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "title": {
+    "en_US": "Video requirements",
+    "zh_Hans": "视频需求文档"
+  },
+  "directory": "video-briefs",
+  "template": "skills/release-video/assets/requirements-template.md"
+}

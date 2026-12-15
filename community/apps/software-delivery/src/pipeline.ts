@@ -1,3 +1,5 @@
+import { nodeTitle } from './presentation.js'
+import { text } from './i18n.js'
 import { Injectable } from '@nestjs/common'
 import { ProjectPipelineContributor } from '@xpert-ai/plugin-sdk'
 import {
@@ -15,22 +17,6 @@ import {
   lane,
   type Step,
 } from './domain.js'
-const names: Record<Step, string> = {
-  assess: '评估需求与决策边界',
-  develop: '开发、自测并更新 PR',
-  review: '独立审查',
-  advance: '携带审查意见进入下一轮',
-  develop1: '修改、测试并提交 PR',
-  review1: '独立审查 · 第一轮',
-  develop2: '修复并更新 PR',
-  review2: '独立审查 · 第二轮',
-  develop3: '最后一次修复',
-  review3: '独立审查 · 第三轮',
-  checks: '核对必需 CI',
-  merge: '合并已审查的提交',
-  release: '等待发布回执',
-  verify: '查询目标实际运行版本',
-}
 const stage = (s: Step) =>
   s === 'assess'
     ? 'intake'
@@ -38,6 +24,8 @@ const stage = (s: Step) =>
     ? 'implementation'
     : s
 const subjects = { subject: { from: 'subject' } }
+// Persisted definitions are immutable, including their display labels.
+export const definitionVersion = '2.0.1'
 const input = (key: string) => ({
   from: 'node_output',
   nodeKey: key,
@@ -52,7 +40,7 @@ const policy = (
   key,
   kind: 'router',
   stageKey,
-  label: key === 'risk' ? '需要负责人决定？' : '审查是否通过？',
+  label: key === 'risk' ? nodeTitle('risk') : nodeTitle('review_route'),
   policyRef: ref(key),
   outcomes,
   unmatched: 'block',
@@ -69,8 +57,8 @@ export function configuration(
     schemaVersion: 1,
     template: {
       key: ns + '.delivery',
-      version: '2.0.0',
-      title: '软件交付 · PR、CI 与运行版本',
+      version: definitionVersion,
+      title: 'Software delivery · PR, CI and running version',
       executionAuthority: 'platform',
       projectTypes: [type],
       topology: { source: 'definition' },
@@ -86,23 +74,23 @@ export function configuration(
       lanes: Object.entries({
         developer: roles.developer,
         reviewer: roles.reviewer,
-        service: 'CI 与发布',
-        owner: '需求发起人',
+        service: 'CI and release',
+        owner: 'Requester',
       }).map(([key, label], order) => ({ key, label, roleKey: key, order })),
       stages: Object.entries({
-        intake: '需求',
-        implementation: '开发与审查',
+        intake: 'Requirement',
+        implementation: 'Development and review',
         checks: 'CI',
-        merge: '合并',
-        release: '发布',
-        verify: '在线核实',
+        merge: 'Merge',
+        release: 'Release',
+        verify: 'Runtime verification',
       }).map(([key, label], order) => ({ key, label, order })),
       nodes: [
         ...steps
           .filter((key) => !/\d$/.test(key))
           .map((key) => ({
             key,
-            label: names[key],
+            label: nodeTitle(key),
             kind: 'work',
             stageKey: stage(key),
             laneKey: lane(key),
@@ -118,14 +106,14 @@ export function configuration(
         policy('risk', 'intake', 'assess', ['routine', 'decision']),
         {
           key: 'decision',
-          label: '确认需求中的例外操作',
+          label: nodeTitle('decision'),
           kind: 'human_gate',
           stageKey: 'intake',
           laneKey: 'owner',
           candidateRoleKey: 'owner',
           policyRef: ref('approval'),
           outcomes: ['approve', 'stop'],
-          outcomeLabels: { approve: '按此方案继续', stop: '终止本次需求' },
+          outcomeLabels: { approve: text('decisions.approve'), stop: text('decisions.stop') },
           inputBindings: { proposal: input('assess') },
           outputPorts: { decision: 'platform.human-decision@1' },
         },
@@ -133,7 +121,7 @@ export function configuration(
           key: 'entry',
           kind: 'router',
           stageKey: 'intake',
-          label: '选择本轮起点',
+          label: nodeTitle('entry'),
           policyRef: ref('entry'),
           outcomes: ['initial', 'repair'],
           unmatched: 'block',
@@ -148,27 +136,27 @@ export function configuration(
           key: 'rework',
           kind: 'terminal',
           stageKey: 'implementation',
-          label: '等待新一轮',
+          label: nodeTitle('rework'),
           outcome: 'rework',
           disposition: 'await_new_subject',
         },
         {
           key: 'attention',
-          label: '三轮仍有问题，结束或退回重新定义需求',
+          label: nodeTitle('attention'),
           kind: 'human_gate',
           stageKey: 'implementation',
           laneKey: 'owner',
           policyRef: ref('limit'),
           candidateRoleKey: 'owner',
           outcomes: ['rescope', 'stop'],
-          outcomeLabels: { rescope: limitChoices.rescope.zh_Hans, stop: limitChoices.stop.zh_Hans },
+          outcomeLabels: { rescope: limitChoices.rescope.en_US, stop: limitChoices.stop.en_US },
           inputBindings: { proposal: input('review') },
           outputPorts: { decision: 'platform.human-decision@1' },
         },
         ...[
-          ['done', 'verify', '已核实上线'],
-          ['stopped', 'intake', '已终止'],
-          ['rescope', 'implementation', '已退回重拟需求'],
+          ['done', 'verify', nodeTitle('done')],
+          ['stopped', 'intake', nodeTitle('stopped')],
+          ['rescope', 'implementation', nodeTitle('rescope')],
         ].map(([key, stageKey, label]) => ({
           key,
           stageKey,
@@ -216,7 +204,7 @@ export function configuration(
       },
     },
     binding: {
-      templateRef: ns + '.delivery@2.0.0',
+      templateRef: ns + '.delivery@' + definitionVersion,
       executorBindings: {
         developer: {
           kind: 'assistant',

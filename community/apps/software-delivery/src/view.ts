@@ -1,3 +1,5 @@
+import { localizedText, text, type MessageKey } from './i18n.js'
+import { nodeTitle } from './presentation.js'
 import { Injectable, ForbiddenException } from '@nestjs/common'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod/v3'
@@ -13,7 +15,7 @@ import {
   type XpertViewActionRequest,
 } from '@xpert-ai/contracts'
 import { Store, scope, uuid } from './store.js'
-import { label, pkg } from './domain.js'
+import { pkg } from './domain.js'
 const provider = 'software_delivery.views'
 @Injectable()
 @ViewExtensionProvider(provider)
@@ -30,7 +32,7 @@ export class Results implements IXpertViewExtensionProvider {
         key: 'results',
         slot,
         hostType: 'agent',
-        title: label('Delivery results', '交付结果'),
+        title: localizedText('results.title'),
         order: 1,
         refreshable: true,
         activation: { requiredFeatures: ['software_delivery.coordinator'] },
@@ -46,9 +48,9 @@ export class Results implements IXpertViewExtensionProvider {
         dataSource: { mode: 'platform', cache: { enabled: false } },
         actions: [{
           key: 'return-empty-pr', placement: 'row', actionType: 'invoke',
-          label: label('Return empty PR for completion', '退回空 PR 补齐交付'),
-          inputSchema: { type: 'object', properties: { reason: { type: 'string', title: label('Acceptance gap and required work', '验收遗漏及补齐要求'), minLength: 10, maxLength: 3000 } }, required: ['reason'] },
-          confirm: { message: label('Keep the original review and continue development on the same PR in the next review round.', '保留原审查记录，在同一 PR 上补齐交付后进入下一轮独立审查。') },
+          label: localizedText('results.return'),
+          inputSchema: { type: 'object', properties: { reason: { type: 'string', title: localizedText('results.reason'), minLength: 10, maxLength: 3000 } }, required: ['reason'] },
+          confirm: { message: localizedText('results.confirmReturn') },
         }],
       },
     ]
@@ -56,6 +58,7 @@ export class Results implements IXpertViewExtensionProvider {
   async getViewData(c: View, key: string) {
     if (key !== 'results' || c.hostType !== 'agent' || !c.userId)
       throw new ForbiddenException()
+    const t = (key: MessageKey, values?: Record<string, string | number>) => text(key, c.locale, values)
     const ctx = {
       actor: {
         userId: c.userId,
@@ -74,9 +77,9 @@ export class Results implements IXpertViewExtensionProvider {
         items.push({
           caseKey: r.id,
           title: r.brief,
-          stage: '已发起',
+          stage: t('results.initiated'),
           candidate: '',
-          summary: '等待平台调度',
+          summary: t('results.scheduled'),
         })
         continue
       }
@@ -97,15 +100,14 @@ export class Results implements IXpertViewExtensionProvider {
         items.push({
           caseKey: r.id,
           title: r.brief,
-          stage: opinion.origin === 'acceptance'
-            ? '第 ' + (index + 1) + ' 轮通过后 · 验收退回'
-            : '独立审查 · 第 ' + (index + 1) + ' 轮 · 退回',
+          stage: t(opinion.origin === 'acceptance' ? 'results.acceptanceReturn' : 'results.reviewReturn', { round: index + 1 }),
           candidate: '#' + opinion.number + ' · ' + opinion.head,
           summary: opinion.summary,
         })
       }
       for (const node of graph.nodes) {
-        const { state, title, kind } = node.projection
+        const { state, title: originalTitle, kind } = node.projection
+        const title = nodeTitle(node.projection.nodeKey, originalTitle, c.locale)
         if (
           state.applicability !== 'selected' ||
           (state.lifecycle === 'pending' && state.readiness !== 'blocked')
@@ -118,20 +120,20 @@ export class Results implements IXpertViewExtensionProvider {
         )
         const detail =
           attention?.kind === 'human'
-            ? '等待需求发起人决定'
+            ? t('results.awaitingDecision')
             : state.lifecycle === 'failed'
-            ? '执行失败，请在项目任务中查看运行记录'
+            ? t('results.failed')
             : state.lifecycle === 'cancelled'
-            ? '执行已取消'
+            ? t('results.cancelled')
             : attention
-            ? '流程受阻 · ' + attention.reasonCode
+            ? t('results.blocked', { reason: attention.reasonCode })
             : state.lifecycle === 'completed'
             ? kind === 'terminal'
               ? title
-              : '已完成'
+              : t('results.completed')
             : state.runtime === 'waiting'
-            ? '等待执行回执'
-            : '执行中'
+            ? t('results.awaitingReceipt')
+            : t('results.running')
         items.push({
           caseKey: r.id,
           ...(node.projection.nodeKey === 'review' && result?.kind === 'review' && result.verdict === 'pass'
@@ -139,11 +141,7 @@ export class Results implements IXpertViewExtensionProvider {
           title: r.brief,
           stage:
             node.projection.nodeKey === 'review' && result?.kind === 'review'
-              ? title +
-                ' · 第 ' +
-                graph.round.sequence +
-                ' 轮 · ' +
-                (result.verdict === 'pass' ? '通过' : '退回')
+              ? t(result.verdict === 'pass' ? 'results.reviewPass' : 'results.reviewRevise', { title, round: graph.round.sequence })
               : title,
           candidate:
             result && 'number' in result

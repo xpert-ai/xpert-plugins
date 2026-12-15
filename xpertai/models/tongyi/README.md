@@ -76,9 +76,10 @@ Requires Xpert AI host, SDK, and contracts 3.30.0 or newer for embedding usage r
 
 | Setting | Purpose |
 | --- | --- |
-| **API Key** (`dashscope_api_key`) | Authenticates requests to Model Studio. |
-| **API Host** (`api_host`) | Uses the host supplied for your account or workspace. Enter the host only, optionally prefixed with `https://`, without an API path. An explicit host takes precedence over the international endpoint setting. |
-| **Use International Endpoint** (`use_international_endpoint`) | When API Host is empty, selects the plugin's international DashScope endpoint instead of its default China endpoint. |
+| **Access Mode** (`credential_mode`) | Chooses between standard pay-as-you-go `api_key` mode (default, `/compatible-mode/v1` on DashScope), `token_plan` subscription mode (`https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1` or `https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`), and legacy `coding_plan` mode (`https://coding.dashscope.aliyuncs.com/v1` or `https://coding-intl.dashscope.aliyuncs.com/v1`). |
+| **API Key** (`dashscope_api_key`) | Authenticates requests to Model Studio (`sk-...` for pay-as-you-go, `sk-sp-...` for Token Plan / Coding Plan). |
+| **API Host** (`api_host`) | Uses the host supplied for your account or workspace. In `api_key` mode, enter the host only (optionally prefixed with `https://`) without an API path. In `token_plan` and `coding_plan` modes, URLs ending in `/v1` are used as provided; otherwise `/compatible-mode/v1` (`token_plan`) or `/v1` (`coding_plan`) is appended. An explicit host takes precedence over the international endpoint setting. |
+| **Use International Endpoint** (`use_international_endpoint`) | When API Host is empty, selects the international DashScope, Token Plan, or Coding Plan endpoint instead of the default China endpoint. |
 
 Use credentials for the region and workspace that serve your chosen model. Alibaba Cloud documents the regional API key requirements in its [API key guide](https://www.alibabacloud.com/help/en/model-studio/get-api-key).
 

@@ -28,14 +28,34 @@ configurate_methods:
   - customizable-model
 provider_credential_schema:
   credential_form_schemas:
+    - variable: credential_mode
+      label:
+        zh_Hans: 接入模式
+        en_US: Access Mode
+      type: radio
+      required: false
+      default: 'api_key'
+      options:
+        - value: 'api_key'
+          label:
+            zh_Hans: API Key（按量付费）
+            en_US: API Key (Pay-as-you-go)
+        - value: 'token_plan'
+          label:
+            zh_Hans: Token Plan（套餐）
+            en_US: Token Plan (Subscription)
+        - value: 'coding_plan'
+          label:
+            zh_Hans: Coding Plan（旧版套餐）
+            en_US: Coding Plan (Legacy)
     - variable: dashscope_api_key
       label:
         en_US: API Key
       type: secret-input
       required: true
       placeholder:
-        zh_Hans: 在此输入您的 API Key
-        en_US: Enter your API Key
+        zh_Hans: 输入 API Key（按量付费 sk-xxx，套餐订阅 sk-sp-xxx）
+        en_US: Enter your API Key (sk-xxx for pay-per-use, sk-sp-xxx for Token/Coding Plan)
     - variable: api_host
       label:
         zh_Hans: API Host
@@ -70,14 +90,34 @@ model_credential_schema:
       en_US: Enter your model name
       zh_Hans: 输入模型名称
   credential_form_schemas:
+    - variable: credential_mode
+      label:
+        zh_Hans: 接入模式
+        en_US: Access Mode
+      type: radio
+      required: false
+      default: 'api_key'
+      options:
+        - value: 'api_key'
+          label:
+            zh_Hans: API Key（按量付费）
+            en_US: API Key (Pay-as-you-go)
+        - value: 'token_plan'
+          label:
+            zh_Hans: Token Plan（套餐）
+            en_US: Token Plan (Subscription)
+        - value: 'coding_plan'
+          label:
+            zh_Hans: Coding Plan（旧版套餐）
+            en_US: Coding Plan (Legacy)
     - variable: dashscope_api_key
       label:
         en_US: API Key
       type: secret-input
       required: true
       placeholder:
-        zh_Hans: 在此输入您的 API Key
-        en_US: Enter your API Key
+        zh_Hans: 输入 API Key（按量付费 sk-xxx，套餐订阅 sk-sp-xxx）
+        en_US: Enter your API Key (sk-xxx for pay-per-use, sk-sp-xxx for Token/Coding Plan)
     - variable: api_host
       label:
         zh_Hans: API Host

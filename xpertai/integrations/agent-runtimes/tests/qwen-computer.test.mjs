@@ -4,12 +4,10 @@ import 'reflect-metadata'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { QwenComputerRuntimeStrategy } from '../dist/lib/qwen-computer.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 
 const workspaceId = '11111111-1111-4111-a111-111111111111'
 function fixture() {
-  const profiles = new RuntimeProfiles()
-  const strategy = new QwenComputerRuntimeStrategy(profiles)
+  const strategy = new QwenComputerRuntimeStrategy()
   const receipt = supervisedReceipt({
     invocationId: 'invocation',
     workingDirectory: '/workspace/isolated',

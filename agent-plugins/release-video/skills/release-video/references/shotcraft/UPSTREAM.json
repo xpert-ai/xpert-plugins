@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/Vincentwei1021/video-shotcraft",
+  "revision": "4f1fa2d735fae349f40500d9b77d4d478cc56609",
+  "license": "Apache-2.0",
+  "modifications": "Selected files copied unchanged; gallery-selection.json filters upstream gallery records. Pipeline guidance is separate.",
+  "files": {
+    "LICENSE": "b2ce9877a55547ada9b870150664d1468ff777e67cc9888806a73927d31c5771",
+    "references/shots/ATTRIBUTION.md": "cb1639407e36439d57ef5fbc2808199d1bf9b397f3ce88a42598ed94734015a5",
+    "references/shots/ui-entrance/card-stack.md": "3f6bdc5c5b10e4c9d6a6d844feecc3451d38d858abce893e8a3df56f51ac5a63",
+    "references/shots/data/timeline-travel.md": "724840cde4d7bd72374da2a943ac94aee0255a4d1bef055dda6ddf4a6764e227",
+    "references/shots/interaction/collab-cursor-moves.md": "2caf512d4b5aa2c938bd32f76206f401bad0c7dce68f789af951c17787c175d0",
+    "demos/ui-entrance/card-stack/CardStack.tsx": "c02e6c060cee3145384f151eaed89018a60275a1430bd34d31aecac9b33a5a7d",
+    "demos/data/timeline-travel/TimelineTravel.tsx": "2512f3702cafba6c6f10feee65639a78c612b67ef9d0253ca75c917b6bad0d73",
+    "demos/interaction/collab-cursor-moves/CursorCastEnsemble.tsx": "dee8daf6e0c01cf7d4e281f3616166efecac25d681f48ee9d83cefd3915276a3",
+    "demos/_fixtures/Fixtures.tsx": "e35c3ca4acaa29f745d46661d6e65fee7159eae32a3481649811c9e09317ce87",
+    "demos/_fixtures/Polish.tsx": "21dfe2f36325c07ccaa1a619007e24a2b5b3d6a82030d3c1772de902551c2842",
+    "demos/_fixtures/Brand.tsx": "7c2e412276a860605737952143050f2a316dfc95a5bd6ad4c517ebf52ee5adf4",
+    "demos/_fixtures/Look.tsx": "88b97d49a5489126eaaaff2269d02fd491ccbd7f13f3e1d6df764a592635ae28"
+  }
+}

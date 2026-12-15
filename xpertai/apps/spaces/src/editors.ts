@@ -7,6 +7,7 @@ import { denied, scoped, type SpaceActor } from './domain.js'
 import { fileFormat } from './file-format.js'
 import type { SpaceItem } from './entities.js'
 import type { FileContentEditorRegistration } from '@xpert-ai/contracts'
+import { assertFileSize } from './file-validation.js'
 
 /** Spaces creates navigation/resources; concrete models and editing belong to editor plugins. */
 @Injectable()
@@ -35,7 +36,9 @@ export class SpaceEditors {
   async create(actor: SpaceActor, spaceId: string, parentId: string | null, title: string, editorKey: string, buffer?: Buffer) {
     const access = await this.access.resource(actor, parentId ?? spaceId, 'write')
     if (access.space.id !== spaceId) throw denied()
+    if (buffer) assertFileSize(buffer.byteLength)
     const { registration, buffer: bytes } = await this.runtime.require(ContentEditorsRuntimeCapability).prepare({ ...this.scope(actor), editorKey, buffer })
+    assertFileSize(bytes.byteLength, { allowEmpty: true })
     const fileName = title.toLowerCase().endsWith(`.${registration.extension}`) ? title : `${title}.${registration.extension}`
     const item = await this.spaces.createItem(actor, { spaceId, parentId, title: fileName, kind: 'file' })
     try {

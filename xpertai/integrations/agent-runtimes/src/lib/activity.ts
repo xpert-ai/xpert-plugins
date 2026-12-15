@@ -1,6 +1,7 @@
 // Only public protocol fields cross this boundary. Reasoning/system/config events are never projected.
 import { z } from 'zod'
 import { kimiActivities } from './kimi-protocol.js'
+import { publicDiagnostic } from './computer-completion.js'
 export type JsonlActivityProtocol = 'qwen' | 'codex' | 'codebuddy' | 'claude' | 'kimi'
 import type { ExecutionActivityItem } from '@xpert-ai/contracts'
 import type { AgentRuntimeContext } from '@xpert-ai/plugin-sdk'
@@ -43,11 +44,14 @@ const qwen = z
 const codex = z
   .object({
     type: z.string(),
+    message: z.string().optional(),
+    error: z.object({ message: z.string().optional() }).optional(),
     item: z
       .object({
         id: z.string(),
         type: z.string(),
         text: z.string().optional(),
+        message: z.string().optional(),
         command: z.string().optional(),
         server: z.string().optional(),
         tool: z.string().optional(),
@@ -71,10 +75,31 @@ export function jsonlActivities(
   events.forEach((raw, index) => {
     if (provider === 'codex') {
       const parsed = codex.safeParse(raw)
-      if (!parsed.success || !['item.started', 'item.updated', 'item.completed'].includes(parsed.data.type)) return
+      if (!parsed.success) return
+      const event = parsed.data
+      if (event.type === 'error' || event.type === 'turn.failed') {
+        items.push({
+          id: `codex:diagnostic:${offset}:${index}`,
+          content: {
+            kind: 'diagnostic',
+            code: event.type === 'turn.failed' ? 'codex_turn_failed' : 'codex_error',
+            text: publicDiagnostic(event.error?.message || event.message || 'Codex reported an execution error.')
+          }
+        })
+        return
+      }
+      if (!['item.started', 'item.updated', 'item.completed'].includes(event.type)) return
       const item = parsed.data.item
       if (!item) return
       const id = `codex:${item.id}`
+      if (item.type === 'error')
+        items.push({
+          id,
+          content: {
+            kind: 'diagnostic', code: 'codex_item_error',
+            text: publicDiagnostic(item.message || item.text || 'Codex reported an item error.')
+          }
+        })
       if (item.type === 'agent_message' && item.text)
         items.push({ id, content: { kind: 'message', text: limit(item.text)! } })
       // MCP arguments/results may contain login credentials or session state.

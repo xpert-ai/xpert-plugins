@@ -1,3 +1,4 @@
+import { translate } from './i18n.js'
 import { privateDecisionContent, privateDecisionFeedback } from './private-decision.js'
 import { decisionButton } from './lark-event-ingress.js'
 import type { PrivateDecisionCard } from '@xpert-ai/plugin-sdk'
@@ -208,7 +209,7 @@ export class LarkChannelStrategy implements IChatChannel<TIntegrationLarkOptions
 					const value = (data.event ?? data)?.action?.value
 					if (decisionButton.safeParse(value).success) {
 						const captured = await this.eventIngress?.capture(integration,'card',data,this.getCardActionEventId(data),options?.verifiedDecisionChannel)
-						return {toast:{type:captured ? 'info' : 'error',content:captured ? '已收到，正在核对' : '请从采购工作台处理'}}
+						return {toast:{type:captured ? 'info' : 'error',content:captured ? translate('integration.Lark.ActionQueued') : translate('integration.Lark.ActionOpenWorkbench')}}
 					}
 					const action = this.parseCardAction(data, ctx)
 					if (action) {

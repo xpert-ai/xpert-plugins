@@ -25,6 +25,10 @@ label:
   en_US: Volcengine Ark
   zh_Hans: 火山方舟
 models:
+  text-embedding:
+    position: models/text-embedding/_position.yaml
+    predefined:
+    - models/text-embedding/*.yaml
   llm:
     position: models/llm/_position.yaml
     predefined:
@@ -60,6 +64,7 @@ provider_credential_schema:
     type: text-input
     variable: api_endpoint_host
 supported_model_types:
+- text-embedding
 - llm
 - image
 - video

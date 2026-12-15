@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,18 @@ const { load: yaml } = changesetsRequire('js-yaml');
 const json = async (path) => JSON.parse(await readFile(join(repo, path), 'utf8'));
 const text = (path) => readFile(join(repo, path), 'utf8');
 const artifactName = '@xpert-ai/artifact-tool';
+
+test('Office resolves the shared XLSX implementation from the locked workspace dependency', async () => {
+  const office = await json('xpertai/apps/office-editor/package.json');
+  const lock = yaml(await text('xpertai/pnpm-lock.yaml'));
+  assert.equal(office.dependencies[artifactName], 'workspace:^');
+  assert.deepEqual(lock.importers['apps/office-editor'].dependencies[artifactName], {
+    specifier: 'workspace:^', version: 'link:../../../packages/artifact-tool'
+  });
+  const officeRequire = createRequire(join(repo, 'xpertai/apps/office-editor/package.json'));
+  assert.equal(await realpath(officeRequire.resolve(`${artifactName}/xlsx`)),
+    await realpath(join(repo, 'packages/artifact-tool/src/xlsx.mjs')));
+});
 
 test('only the official workspace discovers artifact-tool for publication', async () => {
   const official = await getPackages(join(repo, 'xpertai'));
@@ -51,7 +63,7 @@ test('version PR includes the shared package version and changelog without chang
     git(['-c', 'user.name=Release Test', '-c', 'user.email=release@example.test',
       '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'fixture']);
     await writeFile(join(root, 'unrelated.txt'), 'must remain unstaged');
-    const result = spawnSync(process.execPath, [join(repo, 'xpertai/scripts/release-version.mjs')], {
+    const result = spawnSync(process.execPath, [join(repo, 'scripts/release-version.mjs')], {
       cwd: join(root, 'xpertai'), encoding: 'utf8', timeout: 30000
     });
     assert.equal(result.status, 0, result.stderr + result.stdout);
@@ -116,8 +128,9 @@ test('the release workflow has one version writer and publishes each workspace s
   assert.ok(publish.run.includes('package_paths+=("packages/artifact-tool")'));
   const setup = publication.steps.find((step) => step.uses === 'pnpm/action-setup@v4');
   assert.equal(setup.with.package_json_file, '${{ matrix.workspace }}/package.json');
-  assert.equal((await json('xpertai/package.json')).scripts['release:version'], 'node scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
-  assert.equal((await json('community/package.json')).scripts['release:version'], 'pnpm exec changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+  for (const workspace of ['xpertai', 'community']) {
+    assert.equal((await json(`${workspace}/package.json`)).scripts['release:version'], 'node ../scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+  }
 });
 
 test('a new Community changeset keeps the already pending xpertai versions in the shared PR', async () => {

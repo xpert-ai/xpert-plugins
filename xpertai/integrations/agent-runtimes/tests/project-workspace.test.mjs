@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { withProjectWorkspaceContext } from '../dist/lib/project-workspace.js'
 import { agentPrompt } from '../dist/lib/input.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 import { QwenComputerRuntimeStrategy } from '../dist/lib/qwen-computer.strategy.js'
 import { OpenCodeRuntimeStrategy } from '../dist/lib/opencode.strategy.js'
 import { managedTarget, directTarget, directCapabilities } from './managed-fixture.mjs'
@@ -86,7 +85,7 @@ for (const provider of ['qwen-computer', 'opencode']) {
       }
       const Strategy = provider === 'opencode' ? OpenCodeRuntimeStrategy : QwenComputerRuntimeStrategy
       const request = { operationId: owned.invocationId, target: managedTarget(provider), input }
-      await new Strategy(new RuntimeProfiles()).start(request, context)
+      await new Strategy().start(request, context)
       assert.deepEqual(events, ['start', 'checkpoint', 'checkpoint', 'prompt'])
       assert.equal(prompts.length, 1)
       assert.equal(prompts[0].includes('Assigned project working directory'), purpose === 'implementation')
@@ -110,7 +109,7 @@ test('remote OpenCode does not infer a local runner workspace from project scope
     capabilities: directCapabilities('opencode', workspaceId, '/remote/workspace', { serverUrl: 'http://runtime.invalid' }),
     checkpoint: async () => {}
   }
-  await new OpenCodeRuntimeStrategy(new RuntimeProfiles()).start({
+  await new OpenCodeRuntimeStrategy().start({
     operationId: 'invocation', target: directTarget('opencode'), input
   }, context)
   assert.deepEqual(prompts, [agentPrompt(input)])

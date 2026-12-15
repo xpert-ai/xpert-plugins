@@ -4,6 +4,8 @@ import type { XpertPlugin } from '@xpert-ai/plugin-sdk'
 import { PLUGIN_NAME, pluginIcon } from './lib/constants'
 import { XpertAIFinancialMarketsPluginModule } from './lib/role-plugin.module'
 
+const { version: PLUGIN_VERSION } = require('../package.json') as { version: string }
+
 const ConfigSchema = z.object({})
 const text = (en_US: string, zh_Hans: string): I18nObject => ({ en_US, zh_Hans })
 const workflowSkillDescription = (name: string) => text(`${name} workflow skill.`, `${name} 工作流技能。`)
@@ -167,7 +169,7 @@ const roleDraft = {
 const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: PLUGIN_NAME,
-    version: "0.1.27",
+    version: PLUGIN_VERSION,
     level: 'organization',
     category: "tools",
     icon: {

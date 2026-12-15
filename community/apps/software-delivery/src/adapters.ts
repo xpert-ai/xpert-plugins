@@ -1,7 +1,9 @@
+import { z } from 'zod/v3'
 import { Injectable } from '@nestjs/common'
 import {
   projectPipelineSubjectVersionSchema,
   type ProjectPipelineEvidenceRef,
+  type ProjectPipelineJsonValue,
   type ProjectPipelinePolicyReceipt,
   type ProjectPipelineSubjectVersion,
 } from '@xpert-ai/contracts'
@@ -30,8 +32,8 @@ class Subject {
   readonly kind = 'subject'
   readonly ref = ref('requirement')
   constructor(readonly store: Store) {}
-  async resolve(c: C, id: string) {
-    return this.store.version(await this.store.get(c, id))
+  async resolve(c: C, id: ProjectPipelineJsonValue) {
+    return this.store.version(await this.store.get(c, z.string().min(1).parse(id)))
   }
   async checkCurrent(c: C, s: ProjectPipelineSubjectVersion) {
     const row = await this.store.get(c, s.objectKey)

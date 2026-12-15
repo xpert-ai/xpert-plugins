@@ -1,0 +1,88 @@
+{
+  "source": "https://vincentwei1021.github.io/video-shotcraft/",
+  "cards": [
+    {
+      "name": "card-stack",
+      "summary": "一组模板卡（demo 9 张）从屏幕下方逐张 spring 弹入、越落越快叠成一摞，全员落位后整摞一次性展成扇面——每张按序号偏转 6.5°、横移 138px，最后中心卡被抽出",
+      "use": "需要交代\"我们有一组东西\"的产品段落；卡片墙/模板库/方案列表的建立镜头，也能当 logo 前的一拍蓄势",
+      "duration": "约 5.0s（150f@30fps）",
+      "energy": "中高（入场是连续小爆发，展开段收成一次平滑的整体动作）",
+      "intention": "一摞卡先聚成一个物体，再摊开成一组物体——顺序很关键：先给\"整体\"再给\"个体\"。 观众第一眼记住的是有分量的一摞（数量感），第二眼才看清每张不一样（多样性）。 展开动作留到最后一次性完成，是为了不和入场的节拍打架。",
+      "source": "references/shots/ui-entrance/card-stack.md",
+      "updatedAt": "2026-10-02T21:01:48.000Z",
+      "styles": [
+        {
+          "key": "card-stack",
+          "label": "card-stack",
+          "description": "一组模板卡（demo 9 张）从屏幕下方逐张 spring 弹入、越落越快叠成一摞，全员落位后整摞一次性展成扇面——每张按序号偏转 6.5°、横移 138px，最后中心卡被抽出",
+          "media": {
+            "url": "./media/card-stack.mp4?v=1790980736783",
+            "type": "mp4"
+          }
+        }
+      ],
+      "sourceUrl": "./source/card-stack.md",
+      "category": "ui-entrance",
+      "tags": [
+        "ui-entrance"
+      ],
+      "addedAt": "2026-08-07T04:03:34.000Z"
+    },
+    {
+      "name": "collab-cursor-moves",
+      "summary": "协作光标当演员——cast-ensemble 五光标群演氛围层（错峰飞入+正弦漂移+打字 cameo+聚拢围观）",
+      "use": "协作/多人主题的画布场景，给画面铺\"团队在场\"体温",
+      "duration": "A ~5.2s（156f）",
+      "energy": "A 低中（氛围层，可垫任何时长）",
+      "intention": "库内光标一直是\"操作工具\"（cursor-flyover 的光标 是单光标点击导览）。本卡把带身份名牌的协作光标升格成**演员**： 五枚光标错峰入场后持续漂移当氛围粒子，\"团队在场\"感全靠它，其中一枚 还能停下来打字（cameo 戏份）。SVG 光标+名牌 chip 成本极低、叙事密度 极高，是\"协作\"主题最便宜的视觉论证。",
+      "source": "references/shots/interaction/collab-cursor-moves.md",
+      "updatedAt": "2026-10-02T21:01:48.000Z",
+      "styles": [
+        {
+          "key": "cast-ensemble",
+          "label": "cast-ensemble",
+          "description": "协作光标当演员——cast-ensemble 五光标群演氛围层（错峰飞入+正弦漂移+打字 cameo+聚拢围观）",
+          "use": "画布/白板类产品全片氛围层；主内容之外需要\"别人也在\"的背景活性",
+          "media": {
+            "url": "./media/cast-ensemble.mp4?v=1790980736791",
+            "type": "mp4"
+          }
+        }
+      ],
+      "sourceUrl": "./source/collab-cursor-moves.md",
+      "category": "interaction",
+      "tags": [
+        "interaction"
+      ],
+      "addedAt": "2026-07-19T05:45:41.000Z"
+    },
+    {
+      "name": "timeline-travel",
+      "summary": "时间轴横移——镜头沿水平刻度轴加速掠过版本刻度，每过一格卡片弹立短停，末刻度急停推近",
+      "use": "changelog/里程碑/发展史段落（\"我们一直在发货\"的另一种拍法）；与 scroll-brake-moves 分工：那卡是纵向列表急刹，本卡是横向时间旅行",
+      "duration": "4–5s",
+      "energy": "中高（加速→急刹的节奏型镜头）",
+      "intention": "把产品的版本史拍成一次沿时间轴的旅行（《反恐王国》片头判例）： 镜头缓起→冲刺→急刹三段变速横移，v1.0/v2.0/v3.0 刻度依次掠过， 每过一格对应卡片从刻度线上 spring 弹立——历史在窗外闪过， 急停在\"今天\"并推近。速度本身讲\"发展快\"，急停讲\"现在最重要\"。",
+      "source": "references/shots/data/timeline-travel.md",
+      "updatedAt": "2026-10-02T21:01:48.000Z",
+      "styles": [
+        {
+          "key": "timeline-travel",
+          "label": "timeline-travel",
+          "description": "时间轴横移——镜头沿水平刻度轴加速掠过版本刻度，每过一格卡片弹立短停，末刻度急停推近",
+          "media": {
+            "url": "./media/timeline-travel.mp4?v=1790980736887",
+            "type": "mp4"
+          }
+        }
+      ],
+      "sourceUrl": "./source/timeline-travel.md",
+      "category": "data",
+      "tags": [
+        "data",
+        "camera"
+      ],
+      "addedAt": "2026-07-19T05:45:41.000Z"
+    }
+  ]
+}

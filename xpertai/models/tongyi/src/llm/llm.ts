@@ -2,7 +2,7 @@ import { HumanMessage } from '@langchain/core/messages'
 import { ClientOptions } from '@langchain/openai'
 import { AiModelTypeEnum, ICopilotModel, ParameterRule } from '@xpert-ai/contracts'
 import { Injectable, Logger } from '@nestjs/common'
-import { LargeLanguageModel, TChatModelOptions } from '@xpert-ai/plugin-sdk'
+import { CredentialsValidateFailedError, getErrorMessage, LargeLanguageModel, TChatModelOptions } from '@xpert-ai/plugin-sdk'
 import { isNil, omitBy } from 'lodash-es'
 import {
   isTongyiInternationalEndpointEnabled,
@@ -467,7 +467,14 @@ export class TongyiLargeLanguageModel extends LargeLanguageModel {
     })
 
     const messages = [new HumanMessage('Hello')]
-    await chatModel.invoke(messages)
+    try {
+      await chatModel.invoke(messages)
+    } catch (ex) {
+      if (ex instanceof CredentialsValidateFailedError) {
+        throw ex
+      }
+      throw new CredentialsValidateFailedError(getErrorMessage(ex))
+    }
   }
 
   override getChatModel(copilotModel: ICopilotModel, options?: TChatModelOptions) {

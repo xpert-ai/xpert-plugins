@@ -133,6 +133,7 @@ describe("evidence-based business routes", () => {
       ),
     );
     const context: ProjectPipelineOperationContext = {
+      context: {},
       actor: {
         tenantId: randomUUID(),
         organizationId: randomUUID(),

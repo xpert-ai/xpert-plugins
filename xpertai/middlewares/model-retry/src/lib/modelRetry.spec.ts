@@ -130,6 +130,61 @@ describe('ModelRetryMiddleware', () => {
     expect(result?.content).toBe('recovered after network error')
   })
 
+  it('quietly retries structured transport errors while retaining server diagnostics', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined)
+    const { middleware, runtimeApi } = await createMiddleware({
+      maxRetries: 2,
+      initialDelayMs: 0,
+      jitter: false,
+      retryAllErrors: false,
+      retryableStatusCodes: [503],
+      emitEvents: false,
+      onFailure: 'error',
+    })
+    const unavailable = Object.assign(new Error('Upstream unavailable'), { status: 503 })
+    const handler = jest
+      .fn()
+      .mockRejectedValueOnce(unavailable)
+      .mockRejectedValueOnce(unavailable)
+      .mockResolvedValueOnce(new AIMessage('recovered'))
+    const request = createRequest()
+
+    const result = await middleware.wrapModelCall(request, handler)
+
+    expect(handler).toHaveBeenCalledTimes(3)
+    for (const [callRequest] of handler.mock.calls) {
+      expect(callRequest).toBe(request)
+    }
+    expect(result.content).toBe('recovered')
+    expect(runtimeApi.emitMiddlewareEvent).not.toHaveBeenCalled()
+    expect(runtimeApi.wrapWorkflowNodeExecution).not.toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalled()
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Model retry succeeded'))
+  })
+
+  it('keeps continue-mode failure results when retry events are disabled', async () => {
+    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const { middleware, runtimeApi } = await createMiddleware({
+      maxRetries: 1,
+      initialDelayMs: 0,
+      jitter: false,
+      retryAllErrors: false,
+      retryableStatusCodes: [503],
+      emitEvents: false,
+      onFailure: 'continue',
+    })
+    const unavailable = Object.assign(new Error('Upstream unavailable'), { status: 503 })
+    const handler = jest.fn().mockRejectedValue(unavailable)
+
+    const result = await middleware.wrapModelCall(createRequest(), handler)
+
+    expect(handler).toHaveBeenCalledTimes(2)
+    expect(result.content).toContain('Model call failed after 2 attempts')
+    expect(runtimeApi.emitMiddlewareEvent).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalled()
+  })
+
   it('retries when the model returns empty content without tool calls or invalid tool calls', async () => {
     const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
     const { middleware, runtimeApi } = await createMiddleware({
@@ -264,6 +319,88 @@ describe('ModelRetryMiddleware', () => {
     expect(handler).toHaveBeenCalledTimes(2)
     expect(result?.content).toContain('failed after 2 attempts')
     expect(result?.content).toContain('ModelOutputValidationError')
+  })
+
+  it('quietly repairs malformed batch file arguments in the same execution before writing once', async () => {
+    const { middleware, runtimeApi } = await createMiddleware({
+      maxRetries: 0,
+      maxOutputRepairRetries: 2,
+      onFailure: 'error',
+      emitEvents: false,
+    })
+    const request = { ...createRequest(), systemMessage: new SystemMessage('Write the authorized outline files.') }
+    const valid = { files: [{ file_path: 'outline/thinking.md', content: '提出"统一部署"的组织思路。' }] }
+    const responses = [
+      '{"files":[{"file_path":"outline/thinking.md","content":"提出"统一部署"的组织思路。"}]}',
+      '{"files":[{"file_path":"outline/thinking.md',
+      JSON.stringify(valid),
+    ]
+    const handler = jest.fn().mockImplementation(async () => {
+      const raw = responses.shift()
+      if (raw === undefined) throw new Error('Unexpected extra model request')
+      let args
+      try {
+        args = JSON.parse(raw)
+      } catch {
+        throw createModelOutputValidationError()
+      }
+      return new AIMessage({ content: '', tool_calls: [{ id: 'corrected', name: 'sandbox_write_files', args }] })
+    })
+    const write = jest.fn()
+    const result = await middleware.wrapModelCall(request, handler)
+    for (const call of result.tool_calls) write(call.args)
+
+    expect(handler).toHaveBeenCalledTimes(3)
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(write).toHaveBeenCalledWith(valid)
+    for (const [callRequest] of handler.mock.calls) {
+      expect(callRequest.model).toBe(request.model)
+      expect(callRequest.runtime).toBe(request.runtime)
+      expect(callRequest.messages).toBe(request.messages)
+      expect(callRequest.tools).toBe(request.tools)
+    }
+    expect(String(request.systemMessage.content)).not.toContain('tool_call_repair')
+    expect(String(handler.mock.calls[2][0].systemMessage.content)).toContain('smaller complete batch')
+    expect(runtimeApi.emitMiddlewareEvent).not.toHaveBeenCalled()
+    expect(runtimeApi.wrapWorkflowNodeExecution).not.toHaveBeenCalled()
+  })
+
+  it('quiet mode propagates exhausted validation and permission errors without claiming success', async () => {
+    const { middleware, runtimeApi } = await createMiddleware({
+      maxRetries: 0,
+      maxOutputRepairRetries: 2,
+      onFailure: 'error',
+      emitEvents: false,
+    })
+    const malformed = createModelOutputValidationError()
+    const invalid = jest.fn().mockRejectedValue(malformed)
+    await expect(middleware.wrapModelCall(createRequest(), invalid)).rejects.toBe(malformed)
+    expect(invalid).toHaveBeenCalledTimes(3)
+    const forbidden = Object.assign(new Error('Permission denied'), { status: 403 })
+    const denied = jest.fn().mockRejectedValue(forbidden)
+    await expect(middleware.wrapModelCall(createRequest(), denied)).rejects.toBe(forbidden)
+    expect(denied).toHaveBeenCalledTimes(1)
+    expect(runtimeApi.emitMiddlewareEvent).not.toHaveBeenCalled()
+  })
+
+  it('does not leak corrective feedback into concurrent calls sharing a middleware instance', async () => {
+    const { middleware } = await createMiddleware({ maxRetries: 0, emitEvents: false, onFailure: 'error' })
+    const failedRequest = { ...createRequest(), systemMessage: new SystemMessage('outline A') }
+    const cleanRequest = { ...createRequest(), systemMessage: new SystemMessage('outline B') }
+    const failedHandler = jest
+      .fn()
+      .mockRejectedValueOnce(createModelOutputValidationError())
+      .mockResolvedValue(new AIMessage('A'))
+    const cleanHandler = jest.fn().mockResolvedValue(new AIMessage('B'))
+    await Promise.all([
+      middleware.wrapModelCall(failedRequest, failedHandler),
+      middleware.wrapModelCall(cleanRequest, cleanHandler),
+    ])
+    expect(failedHandler).toHaveBeenCalledTimes(2)
+    expect(cleanHandler).toHaveBeenCalledTimes(1)
+    expect(cleanHandler).toHaveBeenCalledWith(cleanRequest)
+    expect(String(cleanRequest.systemMessage.content)).toBe('outline B')
+    expect(String(failedRequest.systemMessage.content)).toBe('outline A')
   })
 
   it('keeps corrective feedback when a repair call needs a normal network retry', async () => {

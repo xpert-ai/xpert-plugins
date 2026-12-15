@@ -1,3 +1,4 @@
+import { RuntimeProfiles } from './managed-profiles.js'
 import { isDeepStrictEqual } from 'node:util'
 import { executionRuntimeTargetsEqual } from '@xpert-ai/contracts'
 import type { AgentRuntimeDeploymentSpec, AgentInvocationScope } from '@xpert-ai/plugin-sdk'
@@ -83,8 +84,18 @@ const Event = z
 @Injectable()
 @AgentRuntimeStrategy('claude-code')
 export class ClaudeCodeRuntimeStrategy implements IAgentRuntimeStrategy, OnModuleDestroy {
+  private readonly runtimeProfiles = new RuntimeProfiles('claude-code', [
+    {
+      reference: 'managed-claude-code',
+      version: '1',
+      title: 'Claude Code (SDK)',
+      toolName: 'delegate_claude_sdk',
+      environment: 'sdk',
+      description: 'Delegate a coding task to Claude Code (SDK) using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.profiles.managedProfiles('claude-code')
+    return this.runtimeProfiles.managedProfiles
   }
   async resolveManagedDeployment(
     reference: string,
@@ -103,13 +114,13 @@ export class ClaudeCodeRuntimeStrategy implements IAgentRuntimeStrategy, OnModul
     background: true
   }
   private readonly runs = new Map<string, ClaudeRun>()
-  constructor(private readonly profiles: ProcessRuntime, private readonly sdk: ClaudeSdkLoader) {}
+  constructor(private readonly processes: ProcessRuntime, private readonly sdk: ClaudeSdkLoader) {}
 
   async start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    const profile = await this.profiles.profile(request, context, 'claude-code')
+    const profile = await this.processes.profile(request, context, this.runtimeProfiles)
     const sdk = await this.sdk.load()
-    const cwd = await this.profiles.directory(profile, context)
+    const cwd = await this.processes.directory(profile, context)
     if (profile.type !== 'sdk') throw new Error('Claude SDK deployment is required')
     const env = profile.environment
     if (this.runs.has(context.invocationId)) throw new Error('Claude operation already exists')
@@ -242,7 +253,7 @@ export class ClaudeCodeRuntimeStrategy implements IAgentRuntimeStrategy, OnModul
   }
 
   private find(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
-    this.profiles.assertReceipt(handle, context, 'claude-code')
+    this.processes.assertReceipt(handle, context, this.runtimeProfiles)
     const run = this.runs.get(handle.runId)
     if (
       run &&

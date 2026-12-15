@@ -1,6 +1,7 @@
+import { z } from 'zod/v3'
 import { Injectable } from '@nestjs/common'
 import { ProjectPipelineRuntimeAdapterProvider as Adapter, type ProjectPipelineContext, type ProjectPipelineOperationContext, type ProjectPipelineAssistantContext } from '@xpert-ai/plugin-sdk'
-import type { ProjectPipelineEvidenceRef, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
+import type { ProjectPipelineEvidenceRef, ProjectPipelineJsonValue, ProjectPipelineSubjectVersion } from '@xpert-ai/contracts'
 import { MaterialPipelineService } from './service.js'
 import { refs, operationRef } from './configuration.js'
 import { resultSchema } from './entity.js'
@@ -10,7 +11,7 @@ export class MaterialResultSchema { readonly kind = 'schema'; readonly ref = ref
 export class MaterialSubjectAdapter {
   readonly kind = 'subject'; readonly ref = refs.subject
   constructor(private readonly service: MaterialPipelineService) {}
-  resolve(c: ProjectPipelineContext, id: string) { return this.service.subject(c, id) }
+  resolve(c: ProjectPipelineContext, id: ProjectPipelineJsonValue) { return this.service.subject(c, z.string().min(1).parse(id)) }
   checkCurrent(c: ProjectPipelineContext, v: ProjectPipelineSubjectVersion) { return this.service.current(c, v) }
   resolveEntry(c: ProjectPipelineContext, id: string) { return this.service.entry(c, id) }
 }

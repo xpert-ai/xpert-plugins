@@ -1,5 +1,5 @@
 import { runnerCompletion } from './runtime-completion.js'
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 import {
   AgentExecutionRunnerCapability,
   AgentRuntimeStrategy,
@@ -9,7 +9,13 @@ import {
   type AgentRuntimeStart,
   type IAgentRuntimeStrategy
 } from '@xpert-ai/plugin-sdk'
-import { RuntimeProfiles } from './managed-profiles.js'
+import {
+  CODEX_COMPUTER_PRESETS,
+  codexComputerProfiles,
+  validateCodexComputerOptions,
+  type CodexPresets
+} from './codex-computer.profiles.js'
+import type { RuntimeProfiles } from './managed-profiles.js'
 import { startComputerCodex, inspectComputerCodex, requireComputerProfile } from './codex-computer.js'
 
 /** Computer exec is a separate capability surface from the interactive App Server adapter. */
@@ -17,22 +23,29 @@ import { startComputerCodex, inspectComputerCodex, requireComputerProfile } from
 @AgentRuntimeStrategy('codex-computer')
 export class CodexComputerRuntimeStrategy implements IAgentRuntimeStrategy {
   get managedProfiles() {
-    return this.profiles.managedProfiles('codex-computer')
+    return this.profiles.managedProfiles
   }
   readonly capabilities = {
     completionEvidence: 2 as const,
     idempotentCancellation: true,
     activity: { version: 1 as const, presentation: 'coding' as const },
-    executionTools: [{ id: 'codex', versions: ['0.159.2'], environments: ['computer' as const] }],
+    executionTools: [
+      { id: 'codex', versions: ['>=0.159.2'], environments: ['computer' as const] }
+    ],
     recovery: 'session' as const,
     interactions: false,
     cancellation: true,
     background: true
   }
-  constructor(private readonly profiles: RuntimeProfiles) {}
+  private readonly profiles: RuntimeProfiles
+  constructor(@Optional() @Inject(CODEX_COMPUTER_PRESETS) presets?: CodexPresets) {
+    this.profiles = codexComputerProfiles(presets)
+  }
   start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    return startComputerCodex(request, context, this.profiles.profile(request, context, 'codex-computer'))
+    const profile = this.profiles.profile(request, context)
+    validateCodexComputerOptions(request, context)
+    return startComputerCodex(request, context, profile)
   }
   async inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
     requireComputerProfile(handle, context, this.profiles)
@@ -66,8 +79,10 @@ export class CodexComputerRuntimeStrategy implements IAgentRuntimeStrategy {
       : undefined
     return {
       ...observation,
+      // Cancellation cannot replace an outcome already saved before cleanup.
+      ...context.settlement,
       status: controlEvidence
-        ? observation.status
+        ? outcome
         : result.state === 'stopping' && observation.status === 'cancelled'
         ? ('cancelling' as const)
         : ('unknown' as const),

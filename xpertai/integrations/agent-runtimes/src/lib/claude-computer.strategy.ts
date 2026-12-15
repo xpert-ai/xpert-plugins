@@ -28,8 +28,18 @@ const adapter: ComputerJsonlAdapter = {
 @Injectable()
 @AgentRuntimeStrategy('claude-computer')
 export class ClaudeComputerRuntimeStrategy implements IAgentRuntimeStrategy {
+  private readonly profiles = new RuntimeProfiles('claude-computer', [
+    {
+      reference: 'managed-claude-computer',
+      version: '1',
+      title: 'Claude Code',
+      toolName: 'delegate_claude',
+      environment: 'computer',
+      description: 'Delegate a coding task to Claude Code using an authorized host-managed backend.'
+    }
+  ])
   get managedProfiles() {
-    return this.profiles.managedProfiles('claude-computer')
+    return this.profiles.managedProfiles
   }
   readonly capabilities = {
     completionEvidence: 2 as const,
@@ -41,10 +51,9 @@ export class ClaudeComputerRuntimeStrategy implements IAgentRuntimeStrategy {
     cancellation: true,
     background: true
   }
-  constructor(private readonly profiles: RuntimeProfiles) {}
   start(request: AgentRuntimeStart, context: AgentRuntimeContext) {
     if (request.previous) return this.inspect(request.previous, context)
-    return startComputerJsonl(request, context, this.profiles.profile(request, context, 'claude-computer'))
+    return startComputerJsonl(request, context, this.profiles.profile(request, context))
   }
   inspect(handle: AgentRuntimeHandle, context: AgentRuntimeContext) {
     return inspectComputerJsonl(handle, context, this.profiles, adapter)

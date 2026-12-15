@@ -26,13 +26,13 @@ const { createJiti } = require("jiti");
 const jiti = createJiti(import.meta.url, { fsCache: false, alias: { '@xpert-ai/contracts': join(platform, 'packages/contracts/src/index.ts') } });
 const hostSource = join(platform, "packages/server-ai/src/agent-plugin");
 const { parseAgentPlugin } = await jiti.import(
-  join(hostSource, "agent-plugin-parser.ts"),
+  join(hostSource, "packages", "agent-plugin-parser.ts"),
 );
 const { extractPortableZip, portablePackageDigest } = await jiti.import(
-  join(hostSource, "agent-plugin-source.ts"),
+  join(hostSource, "packages", "agent-plugin-source.ts"),
 );
 const { portableMcpSchema, connectorMcpAuth } = await jiti.import(
-  join(hostSource, "agent-plugin-mcp.ts"),
+  join(hostSource, "connectors", "agent-plugin-mcp.ts"),
 );
 const output = await mkdtemp(join(tmpdir(), "agent-plugin-lifecycle-"));
 try {
@@ -59,6 +59,8 @@ try {
       assert.deepEqual(plugin.skills, source.skills);
       assert.deepEqual(plugin.extension, source.extension);
       assert.deepEqual(plugin.templates, source.templates);
+      assert.deepEqual(plugin.projectApps, source.projectApps);
+      assert.equal(plugin.projectApps?.length || 0, plugin.extension?.projectApps?.length || 0);
       // Package role is explicit metadata; an Assistant template may also ship capabilities.
       assert.equal(plugin.extension?.role, source.extension?.role);
       assert.ok(plugin.skills.length + plugin.servers.length + (plugin.templates?.length || 0) > 0);

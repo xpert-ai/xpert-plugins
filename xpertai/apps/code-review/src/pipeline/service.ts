@@ -86,7 +86,7 @@ export class ReviewPipelineService {
     await assertOwned()
     const started = dispatch.kind === 'next'
       ? await commands.nextRound(context, { instanceId: dispatch.instanceId, requestId: root.id, expectedRevision: expectedRevision! })
-      : await commands.start(context, { bindingId, objectKey: binding.id, triggerKey: root.id, title: reviewLabel(root.ref) })
+      : await commands.start(context, { bindingId, context: binding.id, triggerKey: root.id, title: reviewLabel(root.ref) })
     await assertOwned()
     await this.bindings.update({ ...pipelineOwner(context), id: binding.id }, { instanceId: started.instanceId })
     return { projectId: context.projectId, ...started }
@@ -124,7 +124,10 @@ export class ReviewPipelineService {
     try {
       const latest = await this.subject(context, subject.objectKey)
       return subject.resolverRef === latest.resolverRef && latest.version === subject.version && latest.digest === subject.digest
-    } catch { return false }
+    } catch (error) {
+      if (error instanceof ReviewError && error.code === 'stale_revision') return false
+      throw error
+    }
   }
   async pinned(context: ProjectPipelineOperationContext) {
     if (context.subjects.length !== 1 || !(await this.current(context, context.subjects[0]))) throw new ReviewError('stale_revision')

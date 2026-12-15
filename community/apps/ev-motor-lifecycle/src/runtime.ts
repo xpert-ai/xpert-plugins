@@ -124,7 +124,7 @@ export class MotorRuntime {
     })
     const result = await api.start(c, {
       bindingId: b.bindingId,
-      objectKey: e.id,
+      context: e.id,
       triggerKey: e.id,
       title: e.data.code + ' · 驱动电机',
     })

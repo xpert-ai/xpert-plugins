@@ -22,7 +22,7 @@ describe('Volcengine provider credential validation', () => {
   })
 
   it('requires the host to test a user-selected model, never a fixed model or undocumented list API', async () => {
-    expect(provider.credentialValidation).toEqual({ mode: 'model', modelTypes: [AiModelTypeEnum.LLM] })
+    expect(provider.credentialValidation).toEqual({ mode: 'model', modelTypes: [AiModelTypeEnum.LLM, AiModelTypeEnum.TEXT_EMBEDDING] })
     expect('discoverModels' in provider).toBe(false)
     await provider.validateProviderCredentials({ ark_api_key: 'test-key', api_endpoint_host: 'https://proxy.example/api/v3' })
     expect(validateCredentials).not.toHaveBeenCalled()

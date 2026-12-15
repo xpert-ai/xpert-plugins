@@ -10,12 +10,10 @@ import { XpertServerPlugin } from '@xpert-ai/plugin-sdk'
 import { QwenComputerRuntimeStrategy } from './qwen-computer.strategy.js'
 import { CodexComputerRuntimeStrategy } from './codex-computer.strategy.js'
 import { OpenCodeRuntimeStrategy } from './opencode.strategy.js'
-import { RuntimeProfiles } from './managed-profiles.js'
 
 @XpertServerPlugin({
   providers: [
     AgentInvocationMiddleware,
-    RuntimeProfiles,
     ProcessRuntime,
     CodexRuntimeStrategy,
     PiRuntimeStrategy,

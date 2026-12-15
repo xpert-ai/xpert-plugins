@@ -4,6 +4,12 @@ This is the source code repository for plugins on the [XpertAI platform](https:/
 
 To publish typed events, display their results in the Event Inbox, and link back to a conversation, see the [Event Inbox plugin guide](docs/event-inbox.md).
 
+## Live Dashboard has moved
+
+Live Dashboard and the seven Analytics provider packages are now maintained in **[Xpert Data](https://github.com/xpert-ai/xpert-data)**. Start with its [English README](https://github.com/xpert-ai/xpert-data/blob/main/README.md) or [中文导读](https://github.com/xpert-ai/xpert-data/blob/main/README.zh-CN.md). Their npm names and platform integration remain unchanged; develop and release them from the new repository. The UI package here remains independently maintained for this repository.
+
+All eight packages have been released at `0.9.0` from Xpert Data. Future releases follow its [linked version policy](https://github.com/xpert-ai/xpert-data/blob/main/.changeset/README.md): only changed packages and affected dependents are published, using a coordinated new version. Do not restore these packages to this repository's release configuration.
+
 ## Repository Structure
 
 - `xpertai/`: Official plugin projects, managed with the Nx build tool for multiple plugin packages.

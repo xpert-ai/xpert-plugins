@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "key": "production",
+  "title": {
+    "en_US": "Release video",
+    "zh_Hans": "仓库更新宣传视频"
+  },
+  "projectType": {
+    "key": "release-video",
+    "title": {
+      "en_US": "Video project",
+      "zh_Hans": "视频项目"
+    },
+    "binding": {
+      "kind": "project"
+    }
+  },
+  "assistantTemplateKey": "release-video-assistant",
+  "pipeline": "xpertai/pipeline.json",
+  "form": "xpertai/form.json",
+  "document": "xpertai/document.json",
+  "skillKey": "release-video",
+  "stages": {
+    "plan": {
+      "instructions": "skills/release-video/references/stages/plan.md",
+      "files": [
+        "proposal.md",
+        "research.md",
+        "sources.md",
+        "storyboard.md"
+      ]
+    },
+    "produce": {
+      "instructions": "skills/release-video/references/stages/produce.md",
+      "files": [
+        "video.mp4",
+        "source.tar.gz",
+        "poster.png",
+        "media-check.json"
+      ],
+      "requireExecutionReview": true
+    }
+  }
+}

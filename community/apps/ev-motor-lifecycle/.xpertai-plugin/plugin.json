@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-ev-motor-lifecycle",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "level": "tenant",
   "artifactNamespace": "ev_motor",
   "displayName": "驱动电机制造全流程",

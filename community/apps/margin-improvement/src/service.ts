@@ -193,7 +193,7 @@ export class MarginService {
     );
     const started = await commands.start(c, {
       bindingId,
-      objectKey: e.id,
+      context: e.id,
       triggerKey: e.id,
       title: e.title,
     });

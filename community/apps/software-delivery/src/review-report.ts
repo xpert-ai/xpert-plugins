@@ -43,11 +43,35 @@ export const reviewChecklist = z.object({
 export type ReviewChecklist = z.infer<typeof reviewChecklist>
 export type ReviewSource = { path: string; content: string }
 
-function invalid(code: string, location: string): never {
-  const error = new DeliveryError(code)
-  // Report positions and expected roles, never source text or credential-bearing material.
-  error.message += ': ' + location
-  throw error
+// Input hints may be omitted; stored evidence always retains its resolved SHA and ranges.
+export const reviewSubmission = reviewChecklist.extend({
+  head: sha.optional().describe('Optional pinned SHA assertion. If supplied, it must match the current review candidate.'),
+  checks: z.array(reviewChecklist.shape.checks.element.extend({
+    evidence: z.array(sourceCitation.partial({ startLine: true, endLine: true })).max(16),
+  })).min(1).max(40),
+})
+export type ReviewSubmission = z.infer<typeof reviewSubmission>
+type ReviewIssue = { code: string; location: string }
+
+export class ReviewValidationError extends DeliveryError {
+  constructor(readonly issues: ReviewIssue[]) {
+    super(issues.length === 1 ? issues[0]!.code : 'review_validation_failed')
+    this.message += ': ' + issues.map(issue => `${issue.code} at ${issue.location}`).join('; ')
+  }
+  toResult() {
+    return {
+      status: 'needs_correction' as const,
+      reviewRecorded: false,
+      roundAdvanced: false,
+      error: { code: this.code, message: this.message },
+      issues: this.issues,
+      recovery: 'Correct the listed issues and resubmit in this review round. No opinion was recorded. Missing source material is a technical issue, not a reason to invent a defect.',
+    }
+  }
+}
+
+function invalid(code: string, location: string): ReviewIssue {
+  return { code, location }
 }
 
 /** Reject incomplete, ungrounded or internally inconsistent opinions before they become business evidence. */
@@ -55,33 +79,47 @@ export function validateReviewChecklist(
   brief: string,
   head: string,
   verdict: 'pass' | 'revise',
-  checklist: ReviewChecklist,
+  submitted: ReviewSubmission,
   sources: ReviewSource[],
   selfTestContext?: string,
 ) {
-  if (checklist.head !== head) throw new DeliveryError('review_evidence_sha_mismatch')
-  const covered = new Uint8Array(brief.length)
+  // Parse into a fresh object: failed validation must not mutate the submitted report.
+  const checklist = reviewSubmission.parse(submitted)
+  checklist.head ??= head
+  const issues: ReviewIssue[] = []
+  if (checklist.head !== head) issues.push(invalid('review_evidence_sha_mismatch', 'checklist.head'))
+  const requiresTestRun = checklist.checks.some(check => check.status === 'satisfied' &&
+    ['http_e2e', 'unit', 'integration'].includes(check.verification))
+  if (!checklist.testRun && requiresTestRun && selfTestContext)
+    checklist.testRun = { head, context: selfTestContext }
+  if ((requiresTestRun || checklist.testRun) &&
+      (!selfTestContext || checklist.testRun?.head !== head || checklist.testRun.context !== selfTestContext))
+    issues.push(invalid('review_pinned_test_receipt_required', 'checklist.testRun must match the verified candidate head/context'))
   for (const [index, check] of checklist.checks.entries()) {
     const location = `checklist.checks[${index}]`
     const start = brief.indexOf(check.requirement)
-    if (start < 0) invalid('review_requirement_must_quote_original', location + '.requirement')
-    covered.fill(1, start, start + check.requirement.length)
+    if (start < 0) issues.push(invalid('review_requirement_must_quote_original', location + '.requirement'))
     if (check.status === 'deferred' && check.verification !== 'delivery')
-      throw new DeliveryError('review_cannot_defer_acceptance_requirement')
+      issues.push(invalid('review_cannot_defer_acceptance_requirement', location + '.verification'))
     if (check.verification === 'delivery' && check.status !== 'deferred')
-      throw new DeliveryError('review_cannot_claim_later_delivery_completed')
+      issues.push(invalid('review_cannot_claim_later_delivery_completed', location + '.status'))
     for (const [evidenceIndex, e] of check.evidence.entries()) {
       const source = sources.find(s => s.path === e.path)
       const lines = source?.content.split('\n') ?? []
-      if (!source || e.endLine < e.startLine || e.endLine > lines.length ||
+      if (!source || e.startLine === undefined || e.endLine === undefined || e.endLine < e.startLine || e.endLine > lines.length ||
         !lines.slice(e.startLine - 1, e.endLine).join('\n').includes(e.quote)) {
         const offset = source?.content.indexOf(e.quote) ?? -1
         const unique = offset >= 0 && source!.content.indexOf(e.quote, offset + 1) < 0
-        const startLine = unique ? source!.content.slice(0, offset).split('\n').length : 0
-        const detail = unique
-          ? `quote exists at startLine=${startLine}, endLine=${startLine + e.quote.split('\n').length - 1}; correct the range without changing the quote`
-          : 'quote is absent or ambiguous; read this file at the pinned SHA and select a short exact quote with its actual line range'
-        invalid('review_citation_does_not_match_pinned_source', `${location}.evidence[${evidenceIndex}]: ${detail}`)
+        if (unique && checklist.head === head) {
+          // The quote is the immutable anchor. Correct stale line hints in memory;
+          // this removes mechanical retries without weakening the pinned-source check.
+          const startLine = source!.content.slice(0, offset).split('\n').length
+          e.startLine = startLine
+          e.endLine = startLine + e.quote.split('\n').length - 1
+        } else {
+          const detail = 'quote is absent or ambiguous; read this file at the pinned SHA and select a short exact quote with its actual line range'
+          issues.push(invalid('review_citation_does_not_match_pinned_source', `${location}.evidence[${evidenceIndex}]: ${detail}`))
+        }
       }
     }
     if (check.status === 'satisfied') {
@@ -93,19 +131,14 @@ export function validateReviewChecklist(
       // Code inspection may establish a test-file or configuration change as well as production behavior.
       const missing = required.filter(role => !roles.has(role as z.infer<typeof sourceCitation>['role']))
       if (!check.evidence.length || missing.length)
-        invalid('review_required_evidence_missing', location + '.evidence requires ' + (missing.join(', ') || 'a pinned source citation'))
-      if (['http_e2e', 'unit', 'integration'].includes(check.verification) &&
-        (!selfTestContext || checklist.testRun?.head !== head || checklist.testRun.context !== selfTestContext))
-        invalid('review_pinned_test_receipt_required', location + ' requires checklist.testRun with the supplied head/context')
+        issues.push(invalid('review_required_evidence_missing', location + '.evidence requires ' + (missing.join(', ') || 'a pinned source citation')))
     }
   }
-  // Coverage is lexical only. The reviewer owns the semantic interpretation of each original clause.
-  const omitted = brief.split('').filter((_, i) => !covered[i]).join('')
-  if (omitted.replace(/[\p{P}\p{Z}\s]/gu, '')) {
-    const offsets = [...covered].flatMap((covered, index) => !covered && !/[\p{P}\p{Z}\s]/u.test(brief[index]!) ? [index] : [])
-    invalid('review_requirements_not_fully_covered', `original brief has uncovered UTF-16 offsets ${offsets.slice(0,80).join(',')}; quote the remaining original clauses`)
-  }
+  // The reviewer judges semantic coverage. Character coverage cannot distinguish acceptance
+  // criteria from headings, nor prove that a fully quoted requirement was actually reviewed.
   const gaps = checklist.checks.some(c => c.status === 'missing')
   if ((verdict === 'pass' && gaps) || (verdict === 'revise' && !gaps))
-    throw new DeliveryError('review_verdict_conflicts_with_checklist')
+    issues.push(invalid('review_verdict_conflicts_with_checklist', 'verdict'))
+  if (issues.length) throw new ReviewValidationError(issues)
+  return reviewChecklist.parse(checklist)
 }

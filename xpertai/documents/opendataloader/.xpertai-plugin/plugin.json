@@ -1,5 +1,5 @@
 {
   "name": "@xpert-ai/plugin-opendataloader",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "sandboxActions": "./dist/sandbox-actions/convert/action.json"
 }

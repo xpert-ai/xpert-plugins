@@ -7,6 +7,7 @@ import { SpaceFiles } from './files.js'
 import { SpaceDocuments } from './documents.js'
 import type { SpaceItem } from './entities.js'
 import { denied, scoped } from './domain.js'
+import { assertFileSize } from './file-validation.js'
 
 /** Raster previews only. MIME supplied by a browser is not evidence of file content. */
 export function rasterMime(bytes: Uint8Array): string | null {
@@ -59,7 +60,7 @@ export class SpaceReferences implements ContentReferenceProvider {
   }
   uploadReference: NonNullable<ContentReferenceProvider['uploadReference']> = async (input) => {
     const { item, space } = await this.parent(input, true), actor = this.actor(input)
-    if (!input.buffer.length || input.buffer.length > 25 * 1024 * 1024) throw new BadRequestException('spaces.file_too_large')
+    assertFileSize(input.buffer.byteLength)
     const mime = input.kind === 'image' ? rasterMime(input.buffer) : 'application/octet-stream'
     if (!mime) throw new BadRequestException('spaces.image_format_unsupported')
     const name = z.string().trim().min(1).max(180).regex(/^[^/\\\u0000-\u001f]+$/u).parse(input.fileName)

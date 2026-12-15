@@ -75,7 +75,7 @@ test('local Git review import, scope, source access and approved atomic archive'
   const subject = await service.subject({ actor, projectId }, root.id)
   assert.equal(subject.resolverRef, refs.localSubject)
   const operationId = randomUUID(), inputDigest = digest([subject])
-  const c: ProjectPipelineOperationContext = { actor, projectId, idempotencyKey: operationId, subjects: [subject], parameters: {
+  const c: ProjectPipelineOperationContext = { context: root.id, actor, projectId, idempotencyKey: operationId, subjects: [subject], parameters: {
     requireChecks: false, requiredChecks: [], blockingPriorities: ['P0'] }, inputs: {}, work: { instanceId: randomUUID(), runId: randomUUID(),
     roundId: randomUUID(), nodeInstanceId: randomUUID(), operationId, inputDigest, generation: 1 } }
   const checked = await ops.checks(c)

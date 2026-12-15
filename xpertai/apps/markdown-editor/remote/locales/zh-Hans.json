@@ -189,5 +189,6 @@
   "editor.presence": "{{count}} 人在线 · ",
   "editor.presence_one": "{{count}} 人在线 · ",
   "editor.presence_other": "{{count}} 人在线 · ",
-  "math.constraints": "公式需为 1–4096 字符的 LaTeX，不含 $ 分隔符；行内公式不能换行。"
+  "math.constraints": "公式需为 1–4096 字符的 LaTeX，不含 $ 分隔符；行内公式不能换行。",
+  "editor.contextChanged": "对话上下文已变化。请保留本地草稿并重新打开文档，未保存的编辑不会发送到新上下文。"
 }

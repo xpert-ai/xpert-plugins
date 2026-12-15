@@ -58,7 +58,8 @@ export async function loadQuickstartPlugins() {
       const manifest = JSON.parse(
         await readFile(join(root, "plugin.json"), "utf8"),
       );
-      const displayName = manifest.extensions?.xpertai?.interface?.displayName;
+      const extension = manifest.extensions?.xpertai;
+      const displayName = extension?.interface?.displayName;
       return {
         ...entry,
         root,
@@ -68,7 +69,7 @@ export async function loadQuickstartPlugins() {
             : displayName?.en_US) || manifest.name,
         description: manifest.description,
         version: manifest.version,
-        connectorServers: manifest.extensions?.["xpertai"]?.connectors || {},
+        connectorServers: extension?.connectors || {},
       };
     }),
   );
@@ -82,7 +83,7 @@ export async function packQuickstartPlugin(plugin) {
       (a, b) => a.name.localeCompare(b.name),
     )) {
       const name = prefix + item.name;
-      const resource = /^(skills|assets|docs|templates)(\/|$)/.test(name);
+      const resource = /^(skills|assets|docs|templates|xpertai)(\/|$)/.test(name);
       const safe = !name
         .split("/")
         .some(
@@ -103,9 +104,9 @@ export async function packQuickstartPlugin(plugin) {
           "LICENSE.txt",
         ].includes(name) ||
           (resource &&
-            /\.(md|mdx|py|mjs|txt|json|yaml|yml|png|jpg|jpeg|svg|webp|css|ico)$/.test(
+            (/^LICENSE(?:\.txt)?$/.test(item.name) || /\.(md|mdx|py|mjs|ts|tsx|jsx|txt|json|yaml|yml|png|jpg|jpeg|svg|webp|css|ico)$/.test(
               name,
-            )))
+            ))))
       ) {
         const info = await lstat(join(directory, item.name));
         bytes += info.size;

@@ -1,9 +1,12 @@
 import { runnerCompletion } from './runtime-completion.js'
+import { createHash } from 'node:crypto'
+import { agentRuntimeAttentionSchema } from '@xpert-ai/contracts'
 import {
   AgentExecutionRunnerCapability,
   type AgentRuntimeContext,
   type AgentRuntimeHandle,
   type AgentRuntimeObservation,
+  type AgentRuntimeProgress,
   type AgentRuntimeStart
 } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod'
@@ -22,6 +25,7 @@ export interface ComputerJsonlAdapter {
   toolId: string
   activityProtocol: JsonlActivityProtocol
   completion(events: unknown[]): CompletionCheck
+  progress?(events: unknown[], attentionId: string): Pick<AgentRuntimeProgress, 'phase' | 'summary' | 'attention'>
 }
 const State = z
   .object({
@@ -113,11 +117,23 @@ export async function inspectComputerJsonl(
     }
   }
   const state = State.parse(await runner.request(handle.runner, { method: 'GET', path: '/task' }))
+  const priorAttention = agentRuntimeAttentionSchema.safeParse(handle.metadata?.progressAttention)
+  const lastAttentionId = z.string().max(128).safeParse(handle.metadata?.lastAttentionId)
+  // A stable episode survives repeated polling, preview truncation and process restart.
+  // Concurrent first observations derive the same ID; a clear observation ends the episode.
+  const attentionId = priorAttention.success ? priorAttention.data.id : createHash('sha256')
+    .update(JSON.stringify([context.invocationId, lastAttentionId.success ? lastAttentionId.data : null])).digest('hex')
   const progress = {
     source: 'executor' as const,
     observedAt: new Date().toISOString(),
     ...(state.startedAt ? { startedAt: state.startedAt } : {}),
-    phase: state.state === 'running' ? 'working' : state.state
+    phase: state.state === 'running' ? 'working' : state.state,
+    ...(state.state === 'running' ? adapter.progress?.(state.events, attentionId) : {})
+  }
+  if (progress.attention || priorAttention.success) handle = {
+    ...handle,
+    metadata: { ...handle.metadata, progressAttention: progress.attention ?? null,
+      lastAttentionId: progress.attention?.id ?? (priorAttention.success ? priorAttention.data.id : null) }
   }
   const terminal = state.state === 'exited' || state.state === 'failed'
   const activity = context.activity || (terminal && state.previewTruncated)
@@ -231,11 +247,12 @@ export function requireComputerProfile(
   profiles: RuntimeProfiles,
   adapter: ComputerJsonlAdapter
 ) {
-  const profile = profiles.receiptProfile(handle, context, adapter.provider)
+  const profile = profiles.receiptProfile(handle, context)
   if (
     !handle.runner ||
     handle.runner.tool.id !== adapter.toolId ||
     !profile ||
+    profile.provider !== adapter.provider ||
     profile.executionEnvironment !== 'computer' ||
     profile.version !== handle.metadata?.profileVersion ||
     !context.scope.workspaceId

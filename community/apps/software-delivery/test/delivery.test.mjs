@@ -141,7 +141,7 @@ test('an unchanged PR is reviewed against the complete pinned text snapshot', as
     return JSON.stringify({...pr, base: {...pr.base, sha: head}})
   })
   const snapshot = await f.snapshot(id, 1, head, head, true)
-  assert.match(snapshot, /无新增改动/)
+  assert.match(snapshot, /no new changes/)
   assert.match(snapshot, /server.mjs\ntest body/)
   assert.match(snapshot, /tests\/http.test.mjs\ntest body/)
   assert.ok(calls.at(-1).pathname.endsWith('/pulls/1'))

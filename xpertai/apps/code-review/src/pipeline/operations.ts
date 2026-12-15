@@ -22,8 +22,25 @@ export class ReviewPipelineOperations {
     @InjectRepository(ReviewPipelineDelivery) private readonly deliveries: Repository<ReviewPipelineDelivery>,
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly capabilities: RuntimeCapabilityRegistry) {}
 
-  async checks(context: ProjectPipelineOperationContext): Promise<ProjectPipelineOperationReceipt> {
-    const { record, scope } = await this.pipeline.pinned(context)
+  async checks(context: ProjectPipelineOperationContext, inspect = false): Promise<ProjectPipelineOperationReceipt> {
+    if (inspect && context.subjects.length === 1) {
+      const historical = await this.pipeline.saved(context, 'checks')
+      if (historical) {
+        // Reauthorize the original evidence without requiring its PR to remain open/current.
+        await this.pipeline.read(context, historical, context.subjects[0].objectKey)
+        return { status: 'succeeded', receiptKey: context.work.operationId, outputs: { checks: historical } }
+      }
+    }
+    let pinned: Awaited<ReturnType<ReviewPipelineService['pinned']>>
+    try { pinned = await this.pipeline.pinned(context) }
+    catch (error) {
+      // CI observation is read-only. Confirmed obsolescence can end it without guessing
+      // whether a publication or another side-effecting operation completed.
+      if (inspect && error instanceof ReviewError && error.code === 'stale_revision')
+        return { status: 'failed', receiptKey: context.work.operationId, code: error.code }
+      throw error
+    }
+    const { record, scope } = pinned
     const saved = await this.pipeline.saved(context, 'checks')
     if (saved) return { status: 'succeeded', receiptKey: context.work.operationId, outputs: { checks: saved } }
     const parameters = pipelineParametersSchema.parse(context.parameters)

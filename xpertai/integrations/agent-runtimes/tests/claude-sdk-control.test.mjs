@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ClaudeCodeRuntimeStrategy, ClaudeSdkLoader } from '../dist/lib/claude.strategy.js'
 import { ProcessRuntime } from '../dist/lib/process-runtime.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 import { directTarget, directCapabilities } from './managed-fixture.mjs'
 
 // Real pinned SDK transport, controlled CLI protocol; no model/network credentials or paid calls.
@@ -18,7 +17,7 @@ test('installed Claude SDK uses the supervised spawn hook and cannot settle from
     invocationId = randomUUID()
   const snapshots = []
   let spawns = 0
-  const profiles = new ProcessRuntime(new RuntimeProfiles())
+  const profiles = new ProcessRuntime()
   const source = `const readline=require('readline');readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(m.type==='control_request') console.log(JSON.stringify({type:'control_response',response:{subtype:'success',request_id:m.request_id,response:{commands:[],models:[],account:{}}}}));if(m.type==='user'){console.log(JSON.stringify({type:'system',subtype:'init',session_id:'fixture-session'}));console.log(JSON.stringify({type:'result',subtype:'success',session_id:'fixture-session',result:'sdk transport result',is_error:false,num_turns:1,total_cost_usd:0,duration_ms:1,duration_api_ms:1,usage:{},uuid:'fixture'}));}})`
   const strategy = new ClaudeCodeRuntimeStrategy(profiles, {
     load: async () => ({

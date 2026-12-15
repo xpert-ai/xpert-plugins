@@ -107,6 +107,10 @@ export class MySQLRunner<T extends MysqlAdapterOptions = MysqlAdapterOptions> ex
       debug: this.options.debug,
       trace: this.options.trace,
       charset: 'utf8',
+      // Keep exact numerics lossless and consistent with the declared wire type.
+      decimalNumbers: false,
+      supportBigNumbers: true,
+      bigNumberStrings: true,
       connectTimeout: 60000
     })
   }
@@ -129,11 +133,22 @@ export class MySQLRunner<T extends MysqlAdapterOptions = MysqlAdapterOptions> ex
         resolve({
           status: 'OK',
           data: results,
-          columns: fields?.map((field) => ({
-            name: field.name,
-            type: MySQLTypeMap[field.columnType],
-            dataType: mysql.Types[field.columnType]
-          }))
+          columns: fields?.map((field) => {
+            const column = {
+              name: field.name,
+              type: MySQLTypeMap[field.columnType],
+              dataType: mysql.Types[field.columnType]
+            }
+            switch (field.columnType) {
+              case mysql.Types.DECIMAL:
+              case mysql.Types.NEWDECIMAL:
+                return { ...column, type: 'string', logicalType: 'decimal' }
+              case mysql.Types.LONGLONG:
+                return { ...column, type: 'string', logicalType: 'int64' }
+              default:
+                return column
+            }
+          })
         })
       }
 

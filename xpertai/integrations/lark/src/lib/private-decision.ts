@@ -1,3 +1,4 @@
+import { localizedText, notificationText, translate } from './i18n.js'
 import type { PrivateDecisionFeedbackStatus } from '@xpert-ai/contracts'
 import type { PrivateDecisionCard, PrivateDecisionReply } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
@@ -11,8 +12,7 @@ export function decisionReply(isCard: boolean, snapshot: unknown): PrivateDecisi
     return {
       parentId: event.context.open_message_id,
       chatId: event.context.open_chat_id,
-      openId: event.operator.open_id,
-      unionId: event.operator.union_id ?? undefined,
+      sender: { recipientId: event.operator.open_id, subjectId: event.operator.union_id ?? undefined },
       input: { type: 'button', interactionId: value.data.interactionId, choice: value.data.choice }
     }
   }
@@ -35,8 +35,7 @@ export function decisionReply(isCard: boolean, snapshot: unknown): PrivateDecisi
   return {
     parentId: message.parent_id,
     chatId: message.chat_id,
-    openId: sender.sender_id.open_id,
-    unionId: sender.sender_id.union_id ?? undefined,
+    sender: { recipientId: sender.sender_id.open_id, subjectId: sender.sender_id.union_id ?? undefined },
     input: { type: 'quoted_text', text: parsed.data.text }
   }
 }
@@ -46,14 +45,17 @@ export function privateDecisionContent(card: PrivateDecisionCard, attemptId: str
   return {
     header: { title: plain(card.title) },
     elements: [
-      ...card.fields.map((f) => ({ tag: 'div', text: plain(f.label.zh_Hans + ' · ' + f.value) })),
+      ...(card.openUrl && URL.canParse(card.openUrl) && ['http:', 'https:'].includes(new URL(card.openUrl).protocol) && !new URL(card.openUrl).username && !new URL(card.openUrl).password
+        ? [{ tag: 'action', actions: [{ tag: 'button', text: plain(translate('integration.Lark.ReviewAction')), url: card.openUrl }] }] : []),
+      ...card.fields.map((f) => ({ tag: 'div', text: plain(localizedText(f.label) + ' · ' + f.value) })),
       ...(card.decision.choices.some((c) => c.replyCommand)
         ? [
             {
               tag: 'div',
               text: plain(
-                '请选择，或直接引用本卡回复：' +
-                  card.decision.choices.flatMap((c) => (c.replyCommand ? [c.replyCommand] : [])).join(' / ')
+                notificationText('ReplyInstructions', {
+                  commands: card.decision.choices.flatMap((c) => (c.replyCommand ? [c.replyCommand] : [])).join(' / ')
+                })
               )
             }
           ]
@@ -62,7 +64,7 @@ export function privateDecisionContent(card: PrivateDecisionCard, attemptId: str
         tag: 'action',
         actions: card.decision.choices.map((c) => ({
           tag: 'button',
-          text: plain(c.label.zh_Hans),
+          text: plain(localizedText(c.label)),
           value: { action: 'human_decision', interactionId: attemptId, choice: c.key }
         }))
       }
@@ -71,12 +73,12 @@ export function privateDecisionContent(card: PrivateDecisionCard, attemptId: str
 }
 
 export function privateDecisionFeedback(status: PrivateDecisionFeedbackStatus, label: string, clientBaseUrl?: string) {
-  const recorded = '已记录 · ' + label
+  const recorded = notificationText('Recorded', { label })
   const messages: Record<PrivateDecisionFeedbackStatus, string> = {
     recorded,
     already_recorded: recorded,
-    stale: '事项已更新，请在工作台重新确认。',
-    closed: '此请求已关闭。'
+    stale: notificationText('Stale'),
+    closed: notificationText('Closed')
   }
   const elements: object[] = [{ tag: 'div', text: { tag: 'plain_text', content: messages[status] } }]
   // Link to the signed-in workspace. The card carries no grant, case identifier or login token.
@@ -85,7 +87,7 @@ export function privateDecisionFeedback(status: PrivateDecisionFeedbackStatus, l
     if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password)
       elements.push({
         tag: 'action',
-        actions: [{ tag: 'button', text: { tag: 'plain_text', content: '打开工作台' }, url: new URL('/chat', url).href }]
+        actions: [{ tag: 'button', text: { tag: 'plain_text', content: notificationText('OpenWorkbench') }, url: new URL('/chat', url).href }]
       })
   }
   return { elements }

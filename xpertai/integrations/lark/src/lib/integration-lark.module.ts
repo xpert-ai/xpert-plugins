@@ -1,3 +1,4 @@
+import { LarkNotificationChannel } from './lark-notification.channel.js'
 import { LarkEventDispatch, LarkEventIngress } from './lark-event-ingress.js'
 import { LarkEventCardAccess } from './lark-event-card-access.service.js'
 import { LarkEventSource } from './lark-event-source.js'
@@ -61,6 +62,7 @@ import { LarkMessageHistorySchemaService } from './lark-message-history-schema.s
   entities: [LarkEventRoute, LarkEventFact, LarkEventDispatch, LarkConversationBindingEntity, LarkTriggerBindingEntity, LarkMessageLogEntity, LarkMessageFileEntity],
   controllers: [LarkHooksController],
   providers: [
+    LarkNotificationChannel,
     LarkEventIngress, LarkEventSource, LarkEventCardAccess,
     LarkConversationService,
     LarkConversationBindingSchemaService,

@@ -168,7 +168,7 @@ export class Forge {
     const diff = await this.call('pulls/' + n + '.diff', undefined, 64000)
     await check()
     if (!diff && head === base) {
-      const note = 'PR 与目标分支是同一提交，无新增改动。请核对固定提交中的现有实现和测试是否满足原需求；不得仅因 diff 为空批准。'
+      const note = 'The PR and target branch point to the same commit, with no new changes. Check whether the existing implementation and tests at the pinned commit satisfy the original requirement; an empty diff alone is not grounds for approval.'
       const context = withContext ? await this.unchangedContext(head) : ''
       await check()
       return note + context
@@ -210,7 +210,7 @@ export class Forge {
     return (
       diff +
       (context.length
-        ? '\n\n已固定提交的改动文件上下文（只读材料）\n' + context.join('\n\n')
+        ? '\n\nChanged-file context at the pinned commit (read-only material)\n' + context.join('\n\n')
         : '')
     )
   }
@@ -239,7 +239,7 @@ export class Forge {
         throw new DeliveryError('unchanged_snapshot_exceeds_review_limit')
       context.push(file.path + '\n' + body)
     }
-    return '\n\n固定提交的完整文本文件快照（只读材料）\n' + context.join('\n\n')
+    return '\n\nFull text-file snapshots at the pinned commit (read-only material)\n' + context.join('\n\n')
   }
   async check(commit: string, context: string, user: string) {
     for (let page = 1; page <= 50; page++) {

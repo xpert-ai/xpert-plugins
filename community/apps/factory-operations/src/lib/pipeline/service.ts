@@ -70,7 +70,7 @@ export class FactoryPipelineService {
     const commands = this.capabilities.require(ProjectPipelineCommandsRuntimeCapability)
     const bindingId = e.pipelineBindingId ?? (await commands.configure(c, { requestId: e.id, configuration: factoryConfiguration(e.roleAssistants) })).bindingId
     await this.db.getRepository(FactoryCaseEntity).update(caseWhere(s, { id: e.id }), { pipelineBindingId: bindingId })
-    const started = await commands.start(c, { bindingId, objectKey: e.id, triggerKey: e.id, title: `${e.caseKey} · ${e.snapshot.event.title}` })
+    const started = await commands.start(c, { bindingId, context: e.id, triggerKey: e.id, title: `${e.caseKey} · ${e.snapshot.event.title}` })
     await this.db.getRepository(FactoryCaseEntity).update(caseWhere(s, { id: e.id }), { pipelineInstanceId: started.instanceId })
     return { projectId: e.workspaceProjectId, ...started }
   }

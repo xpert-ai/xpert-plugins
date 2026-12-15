@@ -1,12 +1,19 @@
 import {
   getTongyiHttpBaseUrl,
   getTongyiRealtimeUrl,
+  isTongyiCodingPlanMode,
+  isTongyiPlanMode,
+  isTongyiTokenPlanMode,
   isTongyiWorkspaceApiHost,
   toCredentialKwargs,
+  TongyiCodingPlanBaseUrl,
+  TongyiCodingPlanIntlBaseUrl,
   TongyiDefaultBaseUrl,
   TongyiDefaultHttpBaseUrl,
   TongyiIntlBaseUrl,
-  TongyiIntlHttpBaseUrl
+  TongyiIntlHttpBaseUrl,
+  TongyiTokenPlanBaseUrl,
+  TongyiTokenPlanIntlBaseUrl
 } from './types.js'
 
 describe('Tongyi endpoint helpers', () => {
@@ -22,6 +29,75 @@ describe('Tongyi endpoint helpers', () => {
 
     expect(toCredentialKwargs(credentials).configuration.baseURL).toBe(TongyiIntlBaseUrl)
     expect(getTongyiHttpBaseUrl(credentials)).toBe(TongyiIntlHttpBaseUrl)
+  })
+
+  it('uses domestic and international Token Plan endpoints when credential_mode is token_plan', () => {
+    const domestic = { dashscope_api_key: 'sk-sp-test', credential_mode: 'token_plan' as const }
+    const intl = {
+      dashscope_api_key: 'sk-sp-test',
+      credential_mode: 'token_plan' as const,
+      use_international_endpoint: 'true'
+    }
+
+    expect(isTongyiTokenPlanMode(domestic)).toBe(true)
+    expect(isTongyiPlanMode(domestic)).toBe(true)
+    expect(toCredentialKwargs(domestic).configuration.baseURL).toBe(TongyiTokenPlanBaseUrl)
+    expect(toCredentialKwargs(intl).configuration.baseURL).toBe(TongyiTokenPlanIntlBaseUrl)
+    expect(
+      toCredentialKwargs({
+        dashscope_api_key: 'sk-sp-test',
+        credential_mode: 'token_plan',
+        api_host: 'token-plan.cn-beijing.maas.aliyuncs.com'
+      }).configuration.baseURL
+    ).toBe(TongyiTokenPlanBaseUrl)
+    expect(
+      toCredentialKwargs({
+        dashscope_api_key: 'sk-sp-test',
+        credential_mode: 'token_plan',
+        api_host: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/'
+      }).configuration.baseURL
+    ).toBe(TongyiTokenPlanBaseUrl)
+  })
+
+  it('uses domestic and international Coding Plan endpoints when credential_mode is coding_plan', () => {
+    const domestic = { dashscope_api_key: 'sk-sp-test', credential_mode: 'coding_plan' as const }
+    const intl = {
+      dashscope_api_key: 'sk-sp-test',
+      credential_mode: 'coding_plan' as const,
+      use_international_endpoint: 'true'
+    }
+
+    expect(isTongyiCodingPlanMode(domestic)).toBe(true)
+    expect(isTongyiPlanMode(domestic)).toBe(true)
+    expect(isTongyiPlanMode({ dashscope_api_key: 'sk-test' })).toBe(false)
+    expect(toCredentialKwargs(domestic).configuration.baseURL).toBe(TongyiCodingPlanBaseUrl)
+    expect(toCredentialKwargs(intl).configuration.baseURL).toBe(TongyiCodingPlanIntlBaseUrl)
+  })
+
+  it('uses /v1 without duplicating it when api_host is provided in coding_plan mode', () => {
+    expect(
+      toCredentialKwargs({
+        dashscope_api_key: 'sk-sp-test',
+        credential_mode: 'coding_plan',
+        api_host: 'coding.dashscope.aliyuncs.com'
+      }).configuration.baseURL
+    ).toBe('https://coding.dashscope.aliyuncs.com/v1')
+
+    expect(
+      toCredentialKwargs({
+        dashscope_api_key: 'sk-sp-test',
+        credential_mode: 'coding_plan',
+        api_host: 'https://coding.dashscope.aliyuncs.com/v1/'
+      }).configuration.baseURL
+    ).toBe('https://coding.dashscope.aliyuncs.com/v1')
+
+    expect(
+      toCredentialKwargs({
+        dashscope_api_key: 'sk-sp-test',
+        credential_mode: 'coding_plan',
+        api_host: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1'
+      }).configuration.baseURL
+    ).toBe('https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1')
   })
 
   it('uses an optional workspace API host for compatible and DashScope endpoints', () => {

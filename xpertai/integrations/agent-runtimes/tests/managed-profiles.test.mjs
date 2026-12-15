@@ -3,9 +3,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import plugin from '../dist/index.js'
 import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
-import { CodexComputerRuntimeStrategy } from '../dist/lib/codex-computer.strategy.js'
 import { AgentInvocationMiddleware } from '../dist/lib/invocation.middleware.js'
 
+const definition = {
+  reference: 'sample-preset',
+  version: '1',
+  title: 'Sample',
+  toolName: 'delegate_sample',
+  environment: 'computer'
+}
 const workspaceId = '11111111-1111-4111-a111-111111111111'
 const context = {
   scope: { workspaceId },
@@ -17,8 +23,8 @@ const context = {
 }
 const request = {
   target: {
-    provider: 'codex-computer',
-    reference: 'managed-codex-computer',
+    provider: 'sample-provider',
+    reference: definition.reference,
     configuration: {
       profileVersion: '1',
       executionEnvironment: { type: 'computer' },
@@ -28,16 +34,12 @@ const request = {
   input: { prompt: 'test' }
 }
 
-test('empty installation has an internal Computer preset and no generic configuration form', () => {
-  assert.equal(plugin.config, undefined)
-  const profiles = new RuntimeProfiles()
-  const strategy = new CodexComputerRuntimeStrategy(profiles)
-  assert.equal(strategy.managedProfiles[0].reference, 'managed-codex-computer')
-  assert.equal(profiles.profile(request, context, 'codex-computer').executionEnvironment, 'computer')
-  assert.throws(() =>
-    profiles.profile({ ...request, target: { ...request.target, configuration: {} } }, context, 'codex-computer')
-  )
-  assert.throws(() => profiles.profile(request, { ...context, scope: {} }, 'codex-computer'))
+test('provider-owned declarations resolve without a global provider registry', () => {
+  const profiles = new RuntimeProfiles('sample-provider', [definition])
+  assert.deepEqual(profiles.managedProfiles, [definition])
+  assert.equal(profiles.profile(request, context).executionEnvironment, 'computer')
+  assert.throws(() => profiles.profile({ ...request, target: { ...request.target, configuration: {} } }, context))
+  assert.throws(() => profiles.profile(request, { ...context, scope: {} }))
   assert.throws(() =>
     profiles.profile(
       {
@@ -50,21 +52,18 @@ test('empty installation has an internal Computer preset and no generic configur
           }
         }
       },
-      context,
-      'codex-computer'
+      context
     )
   )
 })
 
-test('plugin registration ignores old configuration and old targets are rejected', () => {
-  const registration = plugin.register({ config: { profiles: [{ id: 'old', command: 'untrusted' }] } })
-  assert.equal(registration.providers, undefined)
-  const profiles = new RuntimeProfiles()
+test('plugin registration rejects undeclared launch configuration and unknown targets', () => {
+  assert.throws(() => plugin.register({ config: { profiles: [{ id: 'old', command: 'untrusted' }] } }))
+  const profiles = new RuntimeProfiles('sample-provider', [definition])
   assert.throws(() =>
     profiles.profile(
       { ...request, target: { ...request.target, reference: 'old', configuration: { profileVersion: '7' } } },
-      context,
-      'codex-computer'
+      context
     )
   )
   assert.throws(() =>
@@ -79,14 +78,13 @@ test('plugin registration ignores old configuration and old targets are rejected
           }
         }
       },
-      context,
-      'codex-computer'
+      context
     )
   )
 })
 
 test('a persisted built-in receipt is recoverable only in its original workspace', () => {
-  const profiles = new RuntimeProfiles()
+  const profiles = new RuntimeProfiles('sample-provider', [definition])
   const handle = {
     metadata: {
       workspaceId,
@@ -95,10 +93,10 @@ test('a persisted built-in receipt is recoverable only in its original workspace
       managedRuntime: { type: 'builtin', version: '1' }
     }
   }
-  assert.equal(profiles.receiptProfile(handle, context, 'codex-computer').id, request.target.reference)
-  assert.equal(profiles.receiptProfile(handle, context, 'qwen-computer'), undefined)
+  assert.equal(profiles.receiptProfile(handle, context).id, request.target.reference)
+  assert.equal(profiles.receiptProfile(handle, { ...context, scope: { workspaceId: 'other' } }), undefined)
   assert.equal(
-    profiles.receiptProfile({ metadata: { ...handle.metadata, managedRuntime: undefined } }, context, 'codex-computer'),
+    profiles.receiptProfile({ metadata: { ...handle.metadata, managedRuntime: undefined } }, context),
     undefined
   )
 })
@@ -144,4 +142,18 @@ test('zero-option middleware discovers runtimes, then resolves a binding only wh
     /revoked/
   )
   assert.equal(calls.filter((call) => call === 'start').length, 1)
+})
+
+test('declarations cannot be mutated through discovery and target providers remain isolated', () => {
+  const declarations = [structuredClone(definition)]
+  const profiles = new RuntimeProfiles('sample-provider', declarations)
+  declarations[0].reference = 'mutated-input'
+  profiles.managedProfiles[0].reference = 'mutated-result'
+  assert.equal(profiles.profile(request, context).id, definition.reference)
+  const other = new RuntimeProfiles('other-provider', [definition])
+  assert.throws(() => other.profile(request, context), /unavailable/)
+  assert.equal(
+    other.profile({ ...request, target: { ...request.target, provider: 'other-provider' } }, context).provider,
+    'other-provider'
+  )
 })

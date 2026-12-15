@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import { CodeBuddyComputerRuntimeStrategy } from '../dist/lib/codebuddy-computer.strategy.js'
 import { ClaudeComputerRuntimeStrategy } from '../dist/lib/claude-computer.strategy.js'
 import { KimiComputerRuntimeStrategy } from '../dist/lib/kimi-computer.strategy.js'
-import { RuntimeProfiles } from '../dist/lib/managed-profiles.js'
 import { jsonlActivities } from '../dist/lib/activity.js'
 import { kimiCompletion } from '../dist/lib/kimi-protocol.js'
 
@@ -23,7 +22,7 @@ for (const [tool, Strategy, events] of [
 ]) {
   function fixture() {
     const provider = `${tool}-computer`
-    const strategy = new Strategy(new RuntimeProfiles())
+    const strategy = new Strategy()
     const receipt = supervisedReceipt({ tool: { id: tool }, workingDirectory: '/workspace/project' })
     const calls = []
     let output = { state: 'exited', exitCode: 0, events }

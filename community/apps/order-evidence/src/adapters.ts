@@ -1,3 +1,4 @@
+import { z } from "zod/v3";
 import { Injectable } from "@nestjs/common";
 import {
   ProjectPipelineRuntimeAdapterProvider as Adapter,
@@ -8,6 +9,7 @@ import {
 import type {
   ApprovalRule,
   ProjectPipelineEvidenceRef,
+  ProjectPipelineJsonValue,
   ProjectPipelineSubjectVersion,
 } from "@xpert-ai/contracts";
 import { OrderService } from "./service.js";
@@ -29,8 +31,8 @@ export class OrderSubject {
   readonly kind = "subject";
   readonly ref = refs.subject;
   constructor(private readonly service: OrderService) {}
-  resolve(c: ProjectPipelineContext, id: string) {
-    return this.service.subject(c, id);
+  resolve(c: ProjectPipelineContext, id: ProjectPipelineJsonValue) {
+    return this.service.subject(c, z.string().min(1).parse(id));
   }
   checkCurrent(c: ProjectPipelineContext, v: ProjectPipelineSubjectVersion) {
     return this.service.current(c, v);

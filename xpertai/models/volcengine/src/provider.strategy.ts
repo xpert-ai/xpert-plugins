@@ -8,7 +8,7 @@ import { Volcengine, VolcengineBaseUrl, VolcengineModelCredentials } from './typ
 export class VolcengineProviderStrategy extends ModelProvider {
   override logger = new Logger(VolcengineProviderStrategy.name)
   // Ark's documented model-list APIs require AK/SK, not an Ark API key.
-  readonly credentialValidation = { mode: 'model' as const, modelTypes: [AiModelTypeEnum.LLM] }
+  readonly credentialValidation = { mode: 'model' as const, modelTypes: [AiModelTypeEnum.LLM, AiModelTypeEnum.TEXT_EMBEDDING] }
 
   override async validateProviderCredentials(credentials: VolcengineModelCredentials): Promise<void> {
     if (!credentials.ark_api_key?.trim()) {
