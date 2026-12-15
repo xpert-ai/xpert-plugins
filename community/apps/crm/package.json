@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-crm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Xpert native CRM app plugin with metadata-driven records, Workbench views, Agent tools, skills, and Assistant templates.",
   "author": {
     "name": "XpertAI",

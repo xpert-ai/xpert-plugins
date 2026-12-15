@@ -2,5 +2,5 @@
   "name": "@xpert-ai/plugin-pdf-viewer",
   "artifactNamespace": "pdf_viewer",
   "level": "system",
-  "version": "0.2.0"
+  "version": "0.2.1"
 }
