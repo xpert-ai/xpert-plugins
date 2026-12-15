@@ -16,6 +16,12 @@ type ConfirmationEntry = {
   expiresAt: number
 }
 
+type SendOperation = {
+  connectorId: string
+  operationId: string
+  arguments: Record<string, unknown>
+}
+
 type IdempotencyEntry = {
   fingerprint: string
   receipt: MailSendReceipt
@@ -26,6 +32,7 @@ type IdempotencyEntry = {
 export class MailConfirmationStore {
   private readonly entries = new Map<string, ConfirmationEntry>()
   private readonly receipts = new Map<string, IdempotencyEntry>()
+  private readonly inFlight = new Set<string>()
 
   create(input: { connectorId: string; operation: 'send' | 'reply'; arguments: Record<string, unknown> }) {
     this.evictExpiredConfirmations()
@@ -57,17 +64,16 @@ export class MailConfirmationStore {
       entry.operation !== input.operation ||
       entry.fingerprint !== confirmationFingerprint(input.arguments)
     ) {
-      throw new MailConnectorError('MAIL_CONFIRMATION_INVALID', 'Email confirmation does not match this operation.')
+      throw new MailConnectorError('MAIL_CONFIRMATION_INVALID', 'Email or sending account changed. Request a new preview.')
     }
   }
 
-  getRecordedReceipt(input: {
-    connectorId: string
-    operationId: string
-    arguments: Record<string, unknown>
-  }): MailSendReceipt | undefined {
+  getRecordedReceipt(input: SendOperation): MailSendReceipt | undefined {
     this.evictExpiredReceipts()
     const key = idempotencyKey(input.connectorId, input.operationId)
+    if (this.inFlight.has(key)) {
+      throw new MailConnectorError('MAIL_IDEMPOTENCY_CONFLICT', 'This email operation is already in progress.')
+    }
     const entry = this.receipts.get(key)
     if (!entry) {
       return undefined
@@ -82,12 +88,23 @@ export class MailConfirmationStore {
     return entry.receipt
   }
 
-  recordReceipt(input: {
-    connectorId: string
-    operationId: string
-    arguments: Record<string, unknown>
-    receipt: MailSendReceipt
-  }): void {
+  async sendOnce(input: SendOperation, send: () => Promise<MailSendReceipt>): Promise<MailSendReceipt> {
+    const recorded = this.getRecordedReceipt(input)
+    if (recorded) return recorded
+
+    const key = idempotencyKey(input.connectorId, input.operationId)
+    this.inFlight.add(key)
+    try {
+      const receipt = await send()
+      // An unknown outcome can mean the server accepted the message but the acknowledgement was lost.
+      this.recordReceipt({ ...input, receipt })
+      return receipt
+    } finally {
+      this.inFlight.delete(key)
+    }
+  }
+
+  recordReceipt(input: SendOperation & { receipt: MailSendReceipt }): void {
     this.evictExpiredReceipts()
     const key = idempotencyKey(input.connectorId, input.operationId)
     this.receipts.set(key, {

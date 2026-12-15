@@ -53,4 +53,14 @@ describe('mail protocol error diagnostics', () => {
     expect(isUncertainSmtpDelivery({ command: 'DATA', code: 'ETIMEDOUT' })).toBe(true)
     expect(isUncertainSmtpDelivery({ command: 'RCPT TO', code: 'ETIMEDOUT' })).toBe(false)
   })
+
+  it('distinguishes ambiguous socket loss from explicit connection or SMTP rejection', () => {
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ECONNECTION' })).toBe(true)
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ECONNECTION', responseCode: 250 })).toBe(true)
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ETIMEDOUT' })).toBe(true)
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ESOCKET', syscall: 'read' })).toBe(true)
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ESOCKET', syscall: 'connect' })).toBe(false)
+    expect(isUncertainSmtpDelivery({ command: 'CONN', code: 'ECONNECTION', responseCode: 421 })).toBe(false)
+    expect(isUncertainSmtpDelivery({ command: 'AUTH', code: 'EAUTH' })).toBe(false)
+  })
 })

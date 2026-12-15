@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream'
-import type { FetchMessageObject } from 'imapflow'
-import { MAIL_MAX_DOWNLOAD_BYTES } from './constants.js'
+import type { FetchMessageObject, ImapFlow } from 'imapflow'
+import { MAIL_MAX_DOWNLOAD_BYTES, MAIL_MAX_SEARCH_MATCHES } from './constants.js'
 import { normalizeMailSettings, parseImapCredential, parseMailConnectorCredential } from './credential.js'
 import { normalizeMailProtocolError, normalizeMailSendError } from './errors.js'
 import { MailConnectorStrategy } from './mail-connector.strategy.js'
@@ -43,6 +43,45 @@ const context = {
 }
 
 describe('Mail Connector read and delivery contracts', () => {
+  it.each([false, true])('continues past a full search window with one match or none (newest matches: %s)', async (matchNewest) => {
+    const candidates = Array.from({ length: MAIL_MAX_SEARCH_MATCHES + 2 }, (_, index) => (index + 1) * 2)
+    const newest = candidates.at(-1)
+    const scanned: number[] = []
+    const client = {
+      connect: jest.fn(),
+      close: jest.fn(),
+      mailbox: { uidValidity: 42 },
+      getMailboxLock: async () => ({ release: jest.fn() }),
+      search: jest.fn().mockResolvedValue(candidates),
+      async *fetch(uids: number[]) {
+        for (const uid of uids) {
+          scanned.push(uid)
+          if (uid === 6) continue // Expunged between SEARCH and FETCH.
+          const matches = uid <= 4 || (matchNewest && uid === newest)
+          yield { uid, envelope: { subject: matches ? 'Wanted' : 'Other' } }
+        }
+      }
+    }
+    const service = new MailProtocolService({ create: () => client as unknown as ImapFlow })
+    const search = (cursor?: string) => service.searchEmails(credential, { subject: 'Wanted', limit: 1, cursor })
+    const first = await search()
+    expect(first.items.map((item) => item.uid)).toEqual(matchNewest ? [newest] : [])
+    expect(scanned).toHaveLength(MAIL_MAX_SEARCH_MATCHES)
+    expect(first.hasMore).toBe(true)
+    const references = new MailReferenceService()
+    expect(references.decodeCursor(first.nextCursor!, credential).beforeUid).toBe(6)
+
+    const second = await search(first.nextCursor)
+    expect(client.search).toHaveBeenLastCalledWith({ uid: '1:5' }, { uid: true })
+    expect(second.items.map((item) => item.uid)).toEqual([4])
+    expect(second.hasMore).toBe(true)
+    expect(references.decodeCursor(second.nextCursor!, credential).beforeUid).toBe(4)
+    const last = await search(second.nextCursor)
+    expect(last.items.map((item) => item.uid)).toEqual([2])
+    expect(last.hasMore).toBe(false)
+    expect(last.nextCursor).toBeUndefined()
+  })
+
   it('separates folded Base64 from decoded bytes and enforces the stream boundary across chunks', async () => {
     const decoded = 19 * 1024 * 1024
     const wire = 27_262_978

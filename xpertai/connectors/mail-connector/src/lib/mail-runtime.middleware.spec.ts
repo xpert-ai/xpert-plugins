@@ -8,6 +8,7 @@ import { MailConfirmationStore } from './confirmation-store.js'
 import { MAIL_AUTH_METHOD_ID, MAIL_RUNTIME_MIDDLEWARE_NAME } from './constants.js'
 import type { MailProtocolService } from './mail-protocol.service.js'
 import { MailRuntimeMiddleware } from './mail-runtime.middleware.js'
+import { createMailTools } from './mail-tools.js'
 
 jest.mock('@xpert-ai/plugin-sdk', () => ({
   AgentMiddlewareStrategy: () => (target: object) => target,
@@ -40,6 +41,108 @@ describe('MailRuntimeMiddleware', () => {
     smtpSecurity: 'tls',
     allowSelfSignedCert: false
   }
+
+  const operationId = '11111111-1111-4111-8111-111111111111'
+  const sendArgs = { operationId, to: ['alice@example.test'], subject: 'Interview', text: 'Hello' }
+  const replyArgs = { operationId, messageRef: 'ref-1', text: 'Hello' }
+  const accepted = { operationId, messageId: '<1@company.com>', deliveryState: 'accepted', accepted: sendArgs.to, rejected: [] }
+
+  function sendingTools() {
+    const credentials = { ...credentialData }
+    const sendEmailFromWorkspace = jest.fn().mockResolvedValue(accepted)
+    const mailService = {
+      getEmail: jest.fn().mockResolvedValue({
+        subject: 'Interview', from: [{ address: 'alice@example.test' }], replyTo: [], references: []
+      }),
+      sendEmailFromWorkspace
+    } as unknown as MailProtocolService
+    const tools = createMailTools({
+      mailService,
+      confirmationStore: new MailConfirmationStore(),
+      getConnection: async () => ({ connectorId: 'conn-1', credentials }),
+      getWorkspaceFiles: () => {
+        throw new Error('Workspace Files unavailable')
+      }
+    }) as unknown as MockTool[]
+    const invoke = (name: string, args: object) => tools.find((tool) => tool.name === name)!.invoke(args)
+    const prepare = async (name: string, args: object) => {
+      const preview = (await invoke(name, args)) as { confirmationHandle: string }
+      expect(preview.confirmationHandle).toBeDefined()
+      return () => invoke(name, { ...args, confirmed: true, confirmation_handle: preview.confirmationHandle })
+    }
+    return { credentials, sendEmailFromWorkspace, invoke, prepare }
+  }
+
+  it.each(['send_email', 'reply_email'])('reserves the operation before concurrent %s deliveries', async (name) => {
+    const { prepare, sendEmailFromWorkspace, invoke } = sendingTools()
+    const args = name === 'send_email' ? sendArgs : replyArgs
+    const first = await prepare(name, args)
+    const duplicate = await prepare(name, args)
+    sendEmailFromWorkspace.mockImplementation(async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      return accepted
+    })
+    const results = await Promise.allSettled([first(), duplicate()])
+    expect(sendEmailFromWorkspace).toHaveBeenCalledTimes(1)
+    expect(results).toEqual([
+      { status: 'fulfilled', value: accepted },
+      { status: 'rejected', reason: expect.objectContaining({ code: 'MAIL_IDEMPOTENCY_CONFLICT' }) }
+    ])
+    await expect(invoke(name, args)).resolves.toEqual(accepted)
+    expect(sendEmailFromWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it('shares the reservation across send and reply and retains unknown delivery receipts', async () => {
+    const { prepare, sendEmailFromWorkspace, invoke } = sendingTools()
+    const send = await prepare('send_email', sendArgs)
+    const reply = await prepare('reply_email', replyArgs)
+    const unknown = { ...accepted, deliveryState: 'unknown', accepted: [] }
+    sendEmailFromWorkspace.mockImplementation(async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      return unknown
+    })
+    const pending = send()
+    await expect(reply()).rejects.toMatchObject({ code: 'MAIL_IDEMPOTENCY_CONFLICT' })
+    await expect(pending).resolves.toEqual(unknown)
+    await expect(invoke('send_email', sendArgs)).resolves.toEqual(unknown)
+    expect(sendEmailFromWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows a fresh confirmation after a failure before SMTP submission', async () => {
+    const { prepare, sendEmailFromWorkspace } = sendingTools()
+    const send = await prepare('send_email', sendArgs)
+    sendEmailFromWorkspace.mockRejectedValueOnce(new Error('Workspace attachment unavailable'))
+    await expect(send()).rejects.toThrow('Workspace attachment unavailable')
+    const retry = await prepare('send_email', sendArgs)
+    await expect(retry()).resolves.toEqual(accepted)
+    expect(sendEmailFromWorkspace).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    { email: 'other@example.test' }, { username: 'other' }, { senderName: 'Other' },
+    { imapHost: 'other.example.test' }, { smtpHost: 'other.example.test' }, { smtpPort: 587 },
+    { smtpSecurity: 'starttls' }, { allowSelfSignedCert: true }
+  ])('invalidates the old preview when the sender changes to %j', async (change) => {
+    const { credentials, prepare, sendEmailFromWorkspace } = sendingTools()
+    const send = await prepare('send_email', sendArgs)
+    const reply = await prepare('reply_email', replyArgs)
+    Object.assign(credentials, change)
+    await expect(send()).rejects.toMatchObject({ code: 'MAIL_CONFIRMATION_INVALID' })
+    await expect(reply()).rejects.toMatchObject({ code: 'MAIL_CONFIRMATION_INVALID' })
+    expect(sendEmailFromWorkspace).not.toHaveBeenCalled()
+    const fresh = await prepare('send_email', sendArgs)
+    await expect(fresh()).resolves.toEqual(accepted)
+    expect(sendEmailFromWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it('permits password rotation alone but never replays receipts for a different sending identity', async () => {
+    const { credentials, prepare, invoke } = sendingTools()
+    const send = await prepare('send_email', sendArgs)
+    credentials.password = 'rotated'
+    await expect(send()).resolves.toEqual(accepted)
+    credentials.smtpHost = 'other.example.test'
+    await expect(invoke('send_email', sendArgs)).rejects.toMatchObject({ code: 'MAIL_IDEMPOTENCY_CONFLICT' })
+  })
 
   it('registers all 7 standard mail tools and resolves WorkspaceFilesApi freshly on every call', async () => {
     const mailService = {

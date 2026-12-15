@@ -102,7 +102,14 @@ export function normalizeMailSendError(
 export function isUncertainSmtpDelivery(error: unknown): boolean {
   const command = readErrorString(error, 'command').toUpperCase()
   const code = readErrorString(error, 'code').toUpperCase()
-  return command === 'DATA' && (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET')
+  const responseCode = readErrorNumber(error, 'responseCode')
+  if (responseCode !== undefined && responseCode >= 400) return false
+  if (command === 'DATA') return code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET'
+  // Nodemailer reports socket loss as CONN even while waiting for the final DATA acknowledgement.
+  const syscall = readErrorString(error, 'syscall')
+  if (command !== 'CONN' || syscall === 'connect') return false
+  return code === 'ECONNECTION' || code === 'ETIMEDOUT' ||
+    (code === 'ESOCKET' && (syscall === 'read' || syscall === 'write'))
 }
 
 function isAuthFailure(input: {

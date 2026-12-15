@@ -142,7 +142,7 @@ export class TestImapServer {
     }
 
     const capabilities = () => {
-      const caps = ['IMAP4rev1', 'ID', 'UIDPLUS', 'AUTH=PLAIN', 'AUTH=LOGIN']
+      const caps = ['IMAP4rev1', 'ID', 'UIDPLUS', 'SPECIAL-USE', 'AUTH=PLAIN', 'AUTH=LOGIN']
       if (this.options.mode === 'starttls' && !isTls) {
         caps.push('STARTTLS')
       }
@@ -284,8 +284,14 @@ export class TestImapServer {
       }
 
       if (commandName === 'LIST') {
-        write('* LIST (\\HasNoChildren \\Inbox) "/" "INBOX"\r\n')
-        write('* LIST (\\HasNoChildren \\Sent) "/" "Sent"\r\n')
+        if (rest === 'LIST "" ""') {
+          write('* LIST (\\Noselect) "/" ""\r\n')
+          write(tag + ' OK LIST completed\r\n')
+          return
+        }
+        write('* LIST (\\HasNoChildren) "/" "INBOX"\r\n')
+        write('* LIST (\\HasNoChildren \\Sent) "/" "Outgoing"\r\n')
+        write('* LIST (\\HasNoChildren) "/" "Archive"\r\n')
         write('* LIST (\\HasNoChildren \\Drafts) "/" "Drafts"\r\n')
         write('* LIST (\\HasNoChildren \\Trash) "/" "Trash"\r\n')
         write('* LIST (\\HasNoChildren \\Junk) "/" "Junk"\r\n')
@@ -454,6 +460,7 @@ export class TestSmtpServer {
       validUsername: string
       validPassword: string
       rejectAllRecipients?: boolean
+      disconnectAfterData?: boolean
       stallRecipients?: boolean
       stallGreeting?: boolean
       silentTlsPort?: boolean
@@ -526,6 +533,10 @@ export class TestSmtpServer {
             rcptTo: [...rcptTo],
             rawData: dataLines.join('\r\n')
           })
+          if (this.options.disconnectAfterData) {
+            socket.end()
+            return
+          }
           dataLines = []
           mailFrom = ''
           rcptTo = []

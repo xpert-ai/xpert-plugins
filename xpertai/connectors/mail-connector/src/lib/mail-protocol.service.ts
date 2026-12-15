@@ -128,12 +128,14 @@ export class MailProtocolService {
       })
       return {
         items: folders.slice(0, limit).map((folder) => {
-          const role = resolveFolderRole(folder.specialUse, folder.name, folder.path)
+          // ImapFlow also populates specialUse from localized names and client hints.
+          const specialUse = folder.specialUseSource === 'extension' ? folder.specialUse : undefined
+          const role = resolveFolderRole(specialUse, undefined, folder.path)
           return {
             path: folder.path,
             name: folder.name,
             ...(role ? { role } : {}),
-            ...(folder.specialUse ? { specialUse: folder.specialUse } : {}),
+            ...(specialUse ? { specialUse } : {}),
             subscribed: folder.subscribed,
             selectable: !folder.flags.has('\\Noselect'),
             ...(folder.status?.messages !== undefined ? { messageCount: folder.status.messages } : {}),
@@ -210,22 +212,21 @@ export class MailProtocolService {
       }
 
       const items = matchedItems.slice(0, limit)
-      const hasMore = matchedItems.length > limit
-      const lastUid = items.at(-1)?.uid
+      // A lookahead match must be revisited. A fully scanned window can skip every examined UID.
+      let beforeUid: number | undefined
+      if (matchedItems.length > limit) {
+        beforeUid = items.at(-1)?.uid
+      } else if (filteredMatches.length > orderedUids.length) {
+        beforeUid = orderedUids.at(-1)
+      }
 
       return {
         folder,
         uidValidity,
         items,
-        hasMore,
-        ...(hasMore && lastUid
-          ? {
-              nextCursor: this.references.encodeCursor({
-                folder,
-                uidValidity,
-                beforeUid: lastUid
-              }, credential)
-            }
+        hasMore: beforeUid !== undefined,
+        ...(beforeUid !== undefined
+          ? { nextCursor: this.references.encodeCursor({ folder, uidValidity, beforeUid }, credential) }
           : {})
       }
     })

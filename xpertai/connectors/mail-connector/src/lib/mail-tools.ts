@@ -4,6 +4,7 @@ import { defineMailAgentTool, type MailAgentTool } from './define-agent-tool.js'
 import { parseImapCredential, parseMailConnectorCredential } from './credential.js'
 import { MailConnectorError } from './errors.js'
 import { MailProtocolService } from './mail-protocol.service.js'
+import { mailAccountFingerprint } from './mail-reference.service.js'
 import {
   downloadEmailAttachmentSchema,
   getEmailSchema,
@@ -177,21 +178,31 @@ async function executeConfirmedSend(
   input: MailSendInput,
   confirmation: { confirmationHandle?: string; confirmed?: true }
 ) {
-  const argumentsForConfirmation = toConfirmationArguments(input)
-  const recorded = runtime.confirmationStore.getRecordedReceipt({
+  const { credential } = connection
+  const sendOperation = {
     connectorId: connection.connectorId,
     operationId: input.operationId,
-    arguments: argumentsForConfirmation
-  })
-  if (recorded) {
-    return recorded
+    arguments: {
+      operation,
+      sender: {
+        accountFingerprint: mailAccountFingerprint(credential),
+        senderName: credential.senderName,
+        smtpHost: credential.smtpHost,
+        smtpPort: credential.smtpPort,
+        smtpSecurity: credential.smtpSecurity,
+        allowSelfSignedCert: credential.allowSelfSignedCert
+      },
+      ...toConfirmationArguments(input)
+    }
   }
 
   if (!confirmation.confirmationHandle) {
+    const recorded = runtime.confirmationStore.getRecordedReceipt(sendOperation)
+    if (recorded) return recorded
     const created = runtime.confirmationStore.create({
       connectorId: connection.connectorId,
       operation,
-      arguments: argumentsForConfirmation
+      arguments: sendOperation.arguments
     })
     return {
       status: 'confirmation_required' as const,
@@ -215,31 +226,23 @@ async function executeConfirmedSend(
     throw new MailConnectorError('MAIL_CONFIRMATION_INVALID', 'Explicit structured user confirmation is required.')
   }
 
-  runtime.confirmationStore.take({
-    handle: confirmation.confirmationHandle,
-    connectorId: connection.connectorId,
-    operation,
-    arguments: argumentsForConfirmation
-  })
-
-  const workspaceFiles = input.attachments?.length
-    ? runtime.getWorkspaceFiles()
-    : {
-        readRuntimeBuffer: () => {
-          throw new MailConnectorError('MAIL_RUNTIME_UNAVAILABLE', 'Workspace Files is required for email attachments.')
-        }
-      }
-
-  const receipt = await runtime.mailService.sendEmailFromWorkspace(connection.credential, input, workspaceFiles)
-  if (receipt.deliveryState === 'accepted') {
-    runtime.confirmationStore.recordReceipt({
+  return runtime.confirmationStore.sendOnce(sendOperation, () => {
+    runtime.confirmationStore.take({
+      handle: confirmation.confirmationHandle,
       connectorId: connection.connectorId,
-      operationId: input.operationId,
-      arguments: argumentsForConfirmation,
-      receipt
+      operation,
+      arguments: sendOperation.arguments
     })
-  }
-  return receipt
+
+    const workspaceFiles = input.attachments?.length
+      ? runtime.getWorkspaceFiles()
+      : {
+          readRuntimeBuffer: () => {
+            throw new MailConnectorError('MAIL_RUNTIME_UNAVAILABLE', 'Workspace Files is required for email attachments.')
+          }
+        }
+    return runtime.mailService.sendEmailFromWorkspace(credential, input, workspaceFiles)
+  })
 }
 
 function toConfirmationArguments(input: MailSendInput): Record<string, unknown> {

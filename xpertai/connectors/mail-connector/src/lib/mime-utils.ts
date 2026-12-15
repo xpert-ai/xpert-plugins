@@ -311,8 +311,9 @@ export function sanitizeEmailHtml(html: string, maxChars: number = MAIL_MAX_HTML
   return cleaned.slice(0, maxChars)
 }
 
-export function resolveFolderRole(specialUse?: string, name?: string, path?: string): MailFolderRole | undefined {
+export function resolveFolderRole(specialUse?: string, _name?: string, path?: string): MailFolderRole | undefined {
   const normalizedSpecialUse = specialUse?.trim().toLowerCase()
+  if (!normalizedSpecialUse && path?.toLowerCase() === 'inbox') return 'inbox'
   switch (normalizedSpecialUse) {
     case '\\inbox':
       return 'inbox'
@@ -331,17 +332,8 @@ export function resolveFolderRole(specialUse?: string, name?: string, path?: str
     case '\\all':
       return 'all'
     default:
-      break
+      return undefined
   }
-
-  const candidate = (name || path || '').trim().toLowerCase()
-  if (candidate === 'inbox' || candidate === '收件箱') return 'inbox'
-  if (['sent', 'sent items', 'sent messages', '已发送', '发件箱'].includes(candidate)) return 'sent'
-  if (['drafts', 'draft', '草稿箱', '草稿'].includes(candidate)) return 'drafts'
-  if (['trash', 'deleted', 'deleted items', 'deleted messages', '已删除', '废纸篓'].includes(candidate)) return 'trash'
-  if (['junk', 'junk e-mail', 'spam', 'bulk mail', '垃圾邮件'].includes(candidate)) return 'junk'
-  if (['archive', '归档'].includes(candidate)) return 'archive'
-  return undefined
 }
 
 export function sanitizeFilename(value: string): string {

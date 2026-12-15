@@ -10,6 +10,7 @@ import { MAIL_AUTH_METHOD_ID } from './constants.js'
 import { parseMailConnectorCredential } from './credential.js'
 import { MailProtocolService } from './mail-protocol.service.js'
 import { MailRuntimeMiddleware } from './mail-runtime.middleware.js'
+import { createMailTools } from './mail-tools.js'
 import {
   createSelfSignedCertificate,
   TestImapServer,
@@ -312,7 +313,12 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     })
 
     const folders = await service.listFolders(credential)
-    expect(new Set(folders.items.map((item) => item.role))).toEqual(new Set(['inbox', 'sent', 'drafts', 'trash', 'junk']))
+    expect(folders.items).toContainEqual(expect.objectContaining({ path: 'Outgoing', role: 'sent', specialUse: '\\Sent' }))
+    const archive = folders.items.find((item) => item.path === 'Archive')
+    expect(archive).toBeDefined()
+    expect(archive).not.toHaveProperty('role')
+    expect(archive).not.toHaveProperty('specialUse')
+    expect(folders.items.map((item) => item.role).filter(Boolean).sort()).toEqual(['drafts', 'inbox', 'junk', 'sent', 'trash'])
     expect(folders.items.find((item) => item.role === 'inbox')?.messageCount).toBe(2)
 
     const withAttachmentsOnly = await service.searchEmails(credential, { hasAttachment: true })
@@ -487,6 +493,36 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     expect(resetPoll.uidValidityReset).toBe(true)
     expect(resetPoll.items.map((item) => item.uid)).toEqual([10])
     expect(resetPoll.cursor).toEqual({ uidValidity: 2002, lastSeenUid: 10 })
+  })
+
+  it('does not resend after the SMTP server received DATA but disconnected before its acknowledgement', async () => {
+    const smtp = await startSmtp({
+      mode: 'tls', tlsCert, validUsername: 'hr@example.test', validPassword: 'fixture', disconnectAfterData: true
+    })
+    const credentials = {
+      email: 'hr@example.test', password: 'fixture', imapHost: '127.0.0.1',
+      smtpHost: '127.0.0.1', smtpPort: smtp.port, allowSelfSignedCert: true
+    }
+    const tools = createMailTools({
+      mailService: service,
+      confirmationStore: new MailConfirmationStore(),
+      getConnection: async () => ({ connectorId: 'conn', credentials }),
+      getWorkspaceFiles: () => {
+        throw new Error('No attachments expected')
+      }
+    }) as unknown as InvokableTool[]
+    const send = tools.find((item) => item.name === 'send_email')!
+    const args = {
+      operationId: '44444444-4444-4444-8444-444444444444',
+      to: ['alice@example.test'], subject: 'Lost acknowledgement', text: 'Hello'
+    }
+    const preview = (await send.invoke(args)) as { confirmationHandle: string }
+    const confirmed = { ...args, confirmation_handle: preview.confirmationHandle, confirmed: true }
+    const receipt = await send.invoke(confirmed)
+    expect(receipt).toMatchObject({ deliveryState: 'unknown', operationId: args.operationId })
+    await expect(send.invoke(confirmed)).resolves.toEqual(receipt)
+    await expect(send.invoke(args)).resolves.toEqual(receipt)
+    expect(smtp.receivedMessages).toHaveLength(1)
   })
 
   it('delivers confirmed send_email tool calls and deterministic HTML emails over real SMTP TLS sockets', async () => {

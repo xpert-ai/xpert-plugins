@@ -139,12 +139,16 @@ describe('mime-utils', () => {
     expect(safe).toContain('<p>Hello HR</p>')
   })
 
-  it('classifies standard mailbox folder roles from specialUse and localized names', () => {
-    expect(resolveFolderRole('\\Sent', 'Sent')).toBe('sent')
-    expect(resolveFolderRole(undefined, 'INBOX')).toBe('inbox')
-    expect(resolveFolderRole(undefined, '已发送')).toBe('sent')
-    expect(resolveFolderRole(undefined, '草稿箱')).toBe('drafts')
-    expect(resolveFolderRole(undefined, '垃圾邮件')).toBe('junk')
-    expect(resolveFolderRole(undefined, '已删除')).toBe('trash')
+  it('uses protocol roles and recognizes only the reserved top-level INBOX path without a flag', () => {
+    expect(resolveFolderRole('\\Sent', 'Drafts', 'Shared/Outgoing')).toBe('sent')
+    expect(resolveFolderRole('\\jUnK', 'Archive')).toBe('junk')
+    expect(resolveFolderRole(undefined, 'Inbox label', 'iNbOx')).toBe('inbox')
+    expect(resolveFolderRole(undefined, 'INBOX', 'Shared/INBOX')).toBeUndefined()
+    expect(resolveFolderRole(undefined, 'INBOX')).toBeUndefined()
+    expect(resolveFolderRole(undefined, 'INBOX', ' INBOX ')).toBeUndefined()
+    expect(resolveFolderRole('\\Custom', 'Sent', 'Sent')).toBeUndefined()
+    for (const name of ['Sent', 'Drafts', 'Trash', 'Archive', '已发送', '草稿箱', '垃圾邮件', '收件箱']) {
+      expect(resolveFolderRole(undefined, name, name)).toBeUndefined()
+    }
   })
 })
