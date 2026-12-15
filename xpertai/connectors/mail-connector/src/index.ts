@@ -49,10 +49,7 @@ const plugin: XpertPlugin = {
 export default plugin
 export { MailConnectorPluginModule } from './lib/mail-connector.module.js'
 export { MailConnectorStrategy } from './lib/mail-connector.strategy.js'
-export {
-  MAIL_CONNECTOR_OPERATION_DESCRIPTORS,
-  createMailOperationProvider
-} from './lib/mail-operations.js'
+export { MAIL_CONNECTOR_ACTION_DESCRIPTORS, createMailActions } from './lib/mail-actions.js'
 export { MailRuntimeMiddleware } from './lib/mail-runtime.middleware.js'
 export {
   MailProtocolService,
@@ -104,28 +101,28 @@ export {
   MAIL_RUNTIME_MIDDLEWARE_NAME
 } from './lib/constants.js'
 export type {
-  ConnectorOperationDescriptor,
-  ConnectorOperationExecutionContext,
-  ConnectorOperationProvider,
   DeterministicEmailAttachment,
+  DownloadAttachmentActionOutput,
   DownloadAttachmentBufferInput,
-  DownloadAttachmentOperationOutput,
   DownloadedAttachmentBuffer,
   DownloadedWorkspaceAttachment,
   FetchIncrementalMessagesInput,
   FetchIncrementalMessagesResult,
+  MailActionAttachmentInput,
+  MailActionDescriptor,
+  MailActionExecutionContext,
+  MailActionName,
+  MailActionProvider,
   MailAddressDto,
   MailAttachmentDto,
   MailClientTimeouts,
   MailConnectorCredential,
-  MailImapCredential,
-  MailConnectorOperationName,
   MailDetailDto,
   MailFolderDto,
   MailFolderRole,
+  MailImapCredential,
   MailIncrementalCursor,
   MailIncrementalMessageDto,
-  MailOperationAttachmentInput,
   MailSecurityMode,
   MailSendAttachment,
   MailSendInput,
@@ -133,6 +130,6 @@ export type {
   MailSummaryDto,
   SendDeterministicEmailInput,
   SendDeterministicEmailResult,
-  SetMailFlagsOperationOutput,
+  SetMailFlagsActionOutput,
   VerifyMailConnectionOutput
 } from './lib/types.js'

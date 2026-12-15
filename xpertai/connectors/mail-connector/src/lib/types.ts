@@ -1,12 +1,19 @@
-import type { WorkspaceFileLocator, WorkspacePortableFileReference } from '@xpert-ai/plugin-sdk'
+import type { JSONValue } from '@xpert-ai/contracts'
+import type {
+  ConnectorProviderScope,
+  RuntimeI18nText,
+  WorkspaceFileLocator,
+  WorkspacePortableFileReference
+} from '@xpert-ai/plugin-sdk'
 
-export interface ConnectorOperationDescriptor {
+export interface MailActionDescriptor {
   name: string
-  description?: { en_US: string; zh_Hans: string } | string
+  description?: RuntimeI18nText
+  inputSchema?: Record<string, JSONValue>
 }
 
-export interface ConnectorOperationExecutionContext {
-  scope: { tenantId: string; organizationId: string | null }
+export interface MailActionExecutionContext {
+  scope: ConnectorProviderScope
   bindingId: string
   provider: string
   authMethodId: string
@@ -14,16 +21,12 @@ export interface ConnectorOperationExecutionContext {
   signal?: AbortSignal
 }
 
-export interface ConnectorOperationProvider {
-  list(): ConnectorOperationDescriptor[]
-  invoke(
-    operation: string,
-    input: Record<string, unknown>,
-    context: ConnectorOperationExecutionContext
-  ): Promise<unknown>
+export interface MailActionProvider {
+  list(): MailActionDescriptor[]
+  invoke(action: string, input: Record<string, unknown>, context: MailActionExecutionContext): Promise<unknown>
 }
 
-export type MailConnectorOperationName =
+export type MailActionName =
   | 'verifyConnection'
   | 'listFolders'
   | 'searchEmails'
@@ -43,7 +46,7 @@ export type VerifyMailConnectionOutput = {
   smtpPort: number
 }
 
-export type DownloadAttachmentOperationOutput = {
+export type DownloadAttachmentActionOutput = {
   buffer?: Buffer
   contentBase64: string
   filename: string
@@ -54,14 +57,14 @@ export type DownloadAttachmentOperationOutput = {
   contentId?: string
 }
 
-export type SetMailFlagsOperationOutput = {
+export type SetMailFlagsActionOutput = {
   messageRef: string
   status: 'updated'
   read?: boolean
   starred?: boolean
 }
 
-export type MailOperationAttachmentInput = {
+export type MailActionAttachmentInput = {
   filename: string
   content?: Buffer | Uint8Array
   contentBase64?: string

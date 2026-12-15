@@ -11,7 +11,7 @@ import {
   type TestImapMessage
 } from './real-protocol-servers.spec-helper.js'
 import type {
-  DownloadAttachmentOperationOutput,
+  DownloadAttachmentActionOutput,
   FetchIncrementalMessagesResult,
   MailConnectorCredential,
   MailDetailDto
@@ -80,9 +80,9 @@ describe('Mail contracts through loopback TLS', () => {
     await Promise.all(servers.splice(0).map((server) => server.stop()))
   })
 
-  function invoke<T = unknown>(operation: string, input: Record<string, unknown> = {}, data: Record<string, unknown> = credential) {
+  function invoke<T = unknown>(action: string, input: Record<string, unknown> = {}, data: Record<string, unknown> = credential) {
     const authMethodId = 'imap_smtp'
-    return strategy.operations.invoke(operation, input, {
+    return strategy.actions.invoke(action, input, {
       scope: { tenantId: 'local', organizationId: null }, provider: 'mail', bindingId: 'test', authMethodId,
       credentials: strategy.resolveRuntimeCredential({ authMethodId, credential: { data } })
     }) as Promise<T>
@@ -100,7 +100,7 @@ describe('Mail contracts through loopback TLS', () => {
       expect(item.attachments[0].encodedSizeBytes).toBe(message.parts['2'].bodyBytes.length)
       expect(item.attachments[0].encodedSizeBytes).toBeGreaterThan(MAIL_MAX_DOWNLOAD_BYTES)
       expect(item.attachments[0].sizeBytes).toBeLessThanOrEqual(MAIL_MAX_DOWNLOAD_BYTES)
-      const pending = invoke<DownloadAttachmentOperationOutput>('downloadAttachment', {
+      const pending = invoke<DownloadAttachmentActionOutput>('downloadAttachment', {
         messageRef: item.messageRef, attachmentId: '2', encoding: 'base64', maxBytes: size
       })
       if (size > MAIL_MAX_DOWNLOAD_BYTES) {
@@ -135,7 +135,7 @@ describe('Mail contracts through loopback TLS', () => {
       expect(part.originalFilename).toBe(original)
       expect(part.filename.endsWith(original.slice(original.lastIndexOf('.')))).toBe(true)
       expect(part.filename.length).toBeLessThanOrEqual(180)
-      const download = await invoke<DownloadAttachmentOperationOutput>('downloadAttachment', {
+      const download = await invoke<DownloadAttachmentActionOutput>('downloadAttachment', {
         messageRef: item.messageRef, attachmentId: '2'
       })
       expect(download.filename).toBe(part.filename)
@@ -171,8 +171,8 @@ describe('Mail contracts through loopback TLS', () => {
     expect(message.from).toEqual([{ name: '张三', address: 'zhang@example.test' }])
     expect(message.replyTo).toEqual([{ name: 'HR', address: 'hr@example.test' }, { name: '王五', address: 'wang@example.test' }])
     const ref = { messageRef: message.messageRef }
-    for (const operation of ['getMessage', 'getEmail']) {
-      const detail = await invoke<MailDetailDto>(operation, ref, bad)
+    for (const action of ['getMessage', 'getEmail']) {
+      const detail = await invoke<MailDetailDto>(action, ref, bad)
       expect(detail.from).toEqual(message.from)
       expect(detail.replyTo).toEqual(message.replyTo)
     }

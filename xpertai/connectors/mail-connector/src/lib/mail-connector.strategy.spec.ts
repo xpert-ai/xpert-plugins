@@ -108,9 +108,10 @@ describe('MailConnectorStrategy', () => {
     })
   })
 
-  it('supports zero-argument construction and exposes the standard programmatic operations and the getMessage alias', () => {
+  it('supports zero-argument construction and exposes the standard programmatic actions and the getMessage alias', () => {
     const defaultStrategy = new MailConnectorStrategy()
-    const descriptors = defaultStrategy.operations.list()
+    expect(defaultStrategy).not.toHaveProperty('operations')
+    const descriptors = defaultStrategy.actions.list()
 
     expect(descriptors.map((item) => item.name)).toEqual([
       'verifyConnection',

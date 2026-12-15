@@ -18,12 +18,12 @@ import {
   setEmailFlagsSchema
 } from './tool-schemas.js'
 import type {
-  ConnectorOperationDescriptor,
-  ConnectorOperationExecutionContext,
-  ConnectorOperationProvider,
   DeterministicEmailAttachment,
-  DownloadAttachmentOperationOutput,
-  MailConnectorOperationName,
+  DownloadAttachmentActionOutput,
+  MailActionDescriptor,
+  MailActionExecutionContext,
+  MailActionName,
+  MailActionProvider,
   MailImapCredential,
   VerifyMailConnectionOutput
 } from './types.js'
@@ -141,7 +141,7 @@ const optionalRecipientListSchema = z
   .transform((value) => (Array.isArray(value) ? value : [value]))
   .optional()
 
-const sendEmailOperationInputSchema = z
+const sendEmailActionInputSchema = z
   .object({
     to: requiredRecipientListSchema,
     cc: optionalRecipientListSchema,
@@ -166,7 +166,7 @@ const sendEmailOperationInputSchema = z
     }
   })
 
-export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDescriptor[] = [
+export const MAIL_CONNECTOR_ACTION_DESCRIPTORS: readonly MailActionDescriptor[] = [
   {
     name: 'verifyConnection',
     description: {
@@ -232,47 +232,47 @@ export const MAIL_CONNECTOR_OPERATION_DESCRIPTORS: readonly ConnectorOperationDe
   }
 ] as const
 
-const SUPPORTED_OPERATIONS = new Set<string>(
-  MAIL_CONNECTOR_OPERATION_DESCRIPTORS.map((descriptor) => descriptor.name)
+const SUPPORTED_ACTIONS = new Set<string>(
+  MAIL_CONNECTOR_ACTION_DESCRIPTORS.map((descriptor) => descriptor.name)
 )
 
-export function createMailOperationProvider(
+export function createMailActions(
   mailService: MailProtocolService,
   references: MailReferenceService = new MailReferenceService()
-): ConnectorOperationProvider {
+): MailActionProvider {
   return {
-    list(): ConnectorOperationDescriptor[] {
-      return MAIL_CONNECTOR_OPERATION_DESCRIPTORS.map((descriptor) => ({
+    list(): MailActionDescriptor[] {
+      return MAIL_CONNECTOR_ACTION_DESCRIPTORS.map((descriptor) => ({
         ...descriptor,
         ...(typeof descriptor.description === 'object' ? { description: { ...descriptor.description } } : {})
       }))
     },
 
     async invoke(
-      operation: string,
+      action: string,
       input: Record<string, unknown>,
-      context: ConnectorOperationExecutionContext
+      context: MailActionExecutionContext
     ): Promise<unknown> {
-      assertNotAborted(context?.signal, operation)
+      assertNotAborted(context?.signal, action)
 
-      if (!SUPPORTED_OPERATIONS.has(operation)) {
-        throw new MailConnectorError('MAIL_QUERY_INVALID', `Unsupported mail connector operation '${operation}'.`)
+      if (!SUPPORTED_ACTIONS.has(action)) {
+        throw new MailConnectorError('MAIL_QUERY_INVALID', `Unsupported mail connector operation '${action}'.`)
       }
 
       if (!isPlainRecord(input)) {
         throw new MailConnectorError(
           'MAIL_QUERY_INVALID',
-          `Input for mail connector operation '${operation}' must be an object.`
+          `Input for mail connector operation '${action}' must be an object.`
         )
       }
 
       const imapCredential = () => parseImapCredential(context?.credentials)
-      assertNotAborted(context?.signal, operation)
+      assertNotAborted(context?.signal, action)
 
-      switch (operation as MailConnectorOperationName) {
+      switch (action as MailActionName) {
         case 'verifyConnection': {
           const credential = parseMailConnectorCredential(context.credentials)
-          const parsed = parseOperationInput(operation, verifyConnectionInputSchema, input)
+          const parsed = parseActionInput(action, verifyConnectionInputSchema, input)
           await mailService.verifyCredential(credential, parsed.timeouts)
           const result: VerifyMailConnectionOutput = {
             ok: true,
@@ -286,23 +286,23 @@ export function createMailOperationProvider(
         }
 
         case 'listFolders': {
-          const parsed = parseOperationInput(operation, listMailFoldersSchema, input)
+          const parsed = parseActionInput(action, listMailFoldersSchema, input)
           return mailService.listFolders(imapCredential(), parsed)
         }
 
         case 'searchEmails': {
-          const parsed = parseOperationInput(operation, searchEmailsSchema, input)
+          const parsed = parseActionInput(action, searchEmailsSchema, input)
           return mailService.searchEmails(imapCredential(), parsed)
         }
 
         case 'getMessage':
         case 'getEmail': {
-          const parsed = parseOperationInput(operation, getEmailSchema, input)
+          const parsed = parseActionInput(action, getEmailSchema, input)
           return mailService.getEmail(imapCredential(), parsed.messageRef)
         }
 
         case 'fetchIncrementalMessages': {
-          const parsed = parseOperationInput(operation, fetchIncrementalMessagesInputSchema, input)
+          const parsed = parseActionInput(action, fetchIncrementalMessagesInputSchema, input)
           return mailService.fetchIncrementalMessages({
             credential: imapCredential(),
             ...(parsed.folder !== undefined ? { folder: parsed.folder } : {}),
@@ -315,7 +315,7 @@ export function createMailOperationProvider(
 
         case 'downloadAttachment': {
           const credential = imapCredential()
-          const parsed = parseOperationInput(operation, downloadAttachmentInputSchema, input)
+          const parsed = parseActionInput(action, downloadAttachmentInputSchema, input)
           const locator = resolveAttachmentLocator(parsed, references, credential)
 
           const downloaded = await mailService.downloadAttachmentBuffer({
@@ -325,7 +325,7 @@ export function createMailOperationProvider(
             ...(parsed.maxBytes !== undefined ? { maxBytes: parsed.maxBytes } : {})
           })
 
-          const result: DownloadAttachmentOperationOutput = {
+          const result: DownloadAttachmentActionOutput = {
             ...(parsed.encoding === 'base64' ? {} : { buffer: downloaded.buffer }),
             contentBase64: downloaded.buffer.toString('base64'),
             filename: downloaded.filename,
@@ -339,7 +339,7 @@ export function createMailOperationProvider(
         }
 
         case 'setFlags': {
-          const parsed = parseOperationInput(operation, setEmailFlagsSchema, input)
+          const parsed = parseActionInput(action, setEmailFlagsSchema, input)
           return mailService.setFlags(imapCredential(), parsed.messageRef, {
             ...(parsed.read !== undefined ? { read: parsed.read } : {}),
             ...(parsed.starred !== undefined ? { starred: parsed.starred } : {})
@@ -348,7 +348,7 @@ export function createMailOperationProvider(
 
         case 'sendEmail': {
           const credential = parseMailConnectorCredential(context.credentials)
-          const parsed = parseOperationInput(operation, sendEmailOperationInputSchema, input)
+          const parsed = parseActionInput(action, sendEmailActionInputSchema, input)
           const attachments = resolveSendAttachments(parsed.attachments)
           return mailService.sendDeterministicEmail({
             credential,
@@ -386,8 +386,8 @@ function resolveAttachmentLocator(
   throw new MailConnectorError('MAIL_QUERY_INVALID', 'An attachment locator is required.')
 }
 
-function parseOperationInput<T>(
-  operation: string,
+function parseActionInput<T>(
+  action: string,
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   input: Record<string, unknown>
 ): T {
@@ -395,7 +395,7 @@ function parseOperationInput<T>(
   if (!result.success) {
     throw new MailConnectorError(
       'MAIL_QUERY_INVALID',
-      `Invalid input for mail connector operation '${operation}': ${formatZodIssues(result.error)}`,
+      `Invalid input for mail connector operation '${action}': ${formatZodIssues(result.error)}`,
       { cause: result.error }
     )
   }
@@ -476,7 +476,7 @@ function decodeBase64Attachment(filename: string, rawBase64: string): Buffer {
   return Buffer.from(normalized, 'base64')
 }
 
-function assertNotAborted(signal: AbortSignal | undefined, operation: string): void {
+function assertNotAborted(signal: AbortSignal | undefined, action: string): void {
   if (!signal?.aborted) {
     return
   }
@@ -489,7 +489,7 @@ function assertNotAborted(signal: AbortSignal | undefined, operation: string): v
         : 'Operation was aborted.'
   throw new MailConnectorError(
     'MAIL_CONNECTION_FAILED',
-    `Mail connector operation '${operation}' was aborted: ${detail}`,
+    `Mail connector operation '${action}' was aborted: ${detail}`,
     reason instanceof Error ? { cause: reason } : undefined
   )
 }

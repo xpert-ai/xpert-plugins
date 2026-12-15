@@ -16,14 +16,14 @@ import {
   type TestImapMessage
 } from './real-protocol-servers.spec-helper.js'
 import type {
-  ConnectorOperationDescriptor,
-  DownloadAttachmentOperationOutput,
+  DownloadAttachmentActionOutput,
   FetchIncrementalMessagesInput,
   FetchIncrementalMessagesResult,
+  MailActionDescriptor,
   MailDetailDto,
   MailFolderDto,
   SendDeterministicEmailResult,
-  SetMailFlagsOperationOutput,
+  SetMailFlagsActionOutput,
   VerifyMailConnectionOutput
 } from './types.js'
 import type { SearchEmailsResult } from './mail-protocol.service.js'
@@ -47,7 +47,7 @@ type StoredBindingRecord = {
 
 class HostGatewayError extends Error {
   constructor(
-    readonly code: 'BINDING_NOT_FOUND' | 'BINDING_NOT_SHARED' | 'OPERATION_UNSUPPORTED',
+    readonly code: 'BINDING_NOT_FOUND' | 'BINDING_NOT_SHARED' | 'ACTION_UNSUPPORTED',
     message: string
   ) {
     super(`[${code}] ${message}`)
@@ -55,7 +55,7 @@ class HostGatewayError extends Error {
   }
 }
 
-class SimulatedConnectorInvocationRuntimeService {
+class SimulatedConnectorActionsApi {
   private readonly bindings = new Map<string, StoredBindingRecord>()
   private readonly strategies = new Map<string, MailConnectorStrategy>()
 
@@ -67,18 +67,18 @@ class SimulatedConnectorInvocationRuntimeService {
     this.bindings.set(record.id, record)
   }
 
-  listOperations(provider: string): ConnectorOperationDescriptor[] {
+  listActions(provider: string): MailActionDescriptor[] {
     const strategy = this.strategies.get(provider)
     if (!strategy) {
       throw new HostGatewayError('BINDING_NOT_FOUND', `No strategy registered for provider '${provider}'.`)
     }
-    return strategy.operations.list()
+    return strategy.actions.list()
   }
 
   async invoke<TResult = unknown>(params: {
     scope: { tenantId: string; organizationId: string | null }
     bindingId: string
-    operation: string
+    action: string
     input: Record<string, unknown>
     signal?: AbortSignal
   }): Promise<TResult> {
@@ -108,7 +108,7 @@ class SimulatedConnectorInvocationRuntimeService {
       credential: binding.encryptedCredential
     })
 
-    return (await strategy.operations.invoke(params.operation, params.input, {
+    return (await strategy.actions.invoke(params.action, params.input, {
       scope: params.scope,
       bindingId: binding.id,
       provider: binding.provider,
@@ -224,7 +224,7 @@ function buildInlineOnlyEmailFixture(uid: number): TestImapMessage {
   }
 }
 
-describe('MailConnectorStrategy.operations programmatic invocation over real TLS IMAP/SMTP', () => {
+describe('MailConnectorStrategy.actions programmatic invocation over real TLS IMAP/SMTP', () => {
   let tlsCert: SelfSignedCertificate
   const activeServers: Array<{ stop: () => Promise<void> }> = []
 
@@ -293,7 +293,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     }
 
     const scope = { tenantId: 'tenant-1', organizationId: 'org-1' }
-    const gateway = new SimulatedConnectorInvocationRuntimeService()
+    const gateway = new SimulatedConnectorActionsApi()
     gateway.registerStrategy(strategy)
     gateway.registerBinding({
       id: 'binding-shared-mail',
@@ -318,7 +318,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke<FetchIncrementalMessagesResult>({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'fetchIncrementalMessages',
+        action: 'fetchIncrementalMessages',
         input
       })
     return { imap, smtp, scope, gateway, fetchIncremental }
@@ -438,11 +438,11 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     expect([...first.items, ...last.items].map(({ uid }) => uid)).toEqual(messages.map(({ uid }) => uid))
   })
 
-  it('executes all canonical operations end-to-end through the simulated host gateway with binding, validation, and abort guards', async () => {
+  it('executes all canonical actions end-to-end through the simulated host gateway with binding, validation, and abort guards', async () => {
     const inlineNotice = buildInlineOnlyEmailFixture(1)
     const { message: resumeMessage, pdfBytes, docxBytes, zipBytes } = buildRecruitingEmailFixture(2)
     const { imap, smtp, scope, gateway, fetchIncremental } = await startMailGateway([inlineNotice, resumeMessage])
-    const descriptors = gateway.listOperations(MAIL_CONNECTOR_PROVIDER)
+    const descriptors = gateway.listActions(MAIL_CONNECTOR_PROVIDER)
     expect(descriptors).toHaveLength(9)
     for (const descriptor of descriptors) {
       expect(descriptor).toStrictEqual({
@@ -454,7 +454,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const verified = await gateway.invoke<VerifyMailConnectionOutput>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'verifyConnection',
+      action: 'verifyConnection',
       input: {
         timeouts: {
           connectionTimeoutMs: 5_000,
@@ -476,7 +476,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const folders = await gateway.invoke<{ items: MailFolderDto[]; truncated: boolean }>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'listFolders',
+      action: 'listFolders',
       input: { limit: 20 }
     })
     expect(folders.truncated).toBe(false)
@@ -501,7 +501,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const searched = await gateway.invoke<SearchEmailsResult>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'searchEmails',
+      action: 'searchEmails',
       input: { folder: 'INBOX', hasAttachment: true, unreadOnly: true }
     })
     expect(searched.items).toHaveLength(1)
@@ -537,7 +537,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const detail = await gateway.invoke<MailDetailDto>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'getEmail',
+      action: 'getEmail',
       input: { messageRef: incremental.items[0].messageRef }
     })
     expect(detail.text).toBe('您好，请查收简历。')
@@ -552,10 +552,10 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     ]
 
     for (const expected of expectedDownloads) {
-      const downloaded = await gateway.invoke<DownloadAttachmentOperationOutput>({
+      const downloaded = await gateway.invoke<DownloadAttachmentActionOutput>({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'downloadAttachment',
+        action: 'downloadAttachment',
         input: {
           messageRef,
           attachmentId: expected.attachmentId,
@@ -572,10 +572,10 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       expect(downloaded.sha256).toBe(createHash('sha256').update(expected.bytes).digest('hex'))
     }
 
-    const downloadedWithBuffer = await gateway.invoke<DownloadAttachmentOperationOutput>({
+    const downloadedWithBuffer = await gateway.invoke<DownloadAttachmentActionOutput>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'downloadAttachment',
+      action: 'downloadAttachment',
       input: {
         folder: 'INBOX',
         uidValidity: 4004,
@@ -587,10 +587,10 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     expect(downloadedWithBuffer.buffer?.equals(pdfBytes)).toBe(true)
     expect(Buffer.from(downloadedWithBuffer.contentBase64, 'base64').equals(pdfBytes)).toBe(true)
 
-    const updatedFlags = await gateway.invoke<SetMailFlagsOperationOutput>({
+    const updatedFlags = await gateway.invoke<SetMailFlagsActionOutput>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'setFlags',
+      action: 'setFlags',
       input: { messageRef, read: true }
     })
     expect(updatedFlags).toEqual({
@@ -604,7 +604,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const sent = await gateway.invoke<SendDeterministicEmailResult>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'sendEmail',
+      action: 'sendEmail',
       input: {
         to: ['zhangsan@candidate.cn'],
         cc: ['hiring-manager@company.com'],
@@ -640,7 +640,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
     const sentSingleRecipient = await gateway.invoke<SendDeterministicEmailResult>({
       scope,
       bindingId: 'binding-shared-mail',
-      operation: 'sendEmail',
+      action: 'sendEmail',
       input: {
         to: 'Candidate@Example.com',
         cc: 'lead@company.com',
@@ -663,7 +663,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-personal-mail',
-        operation: 'verifyConnection',
+        action: 'verifyConnection',
         input: {}
       })
     ).rejects.toMatchObject({ code: 'BINDING_NOT_SHARED' })
@@ -672,7 +672,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'deleteMailbox',
+        action: 'deleteMailbox',
         input: {}
       })
     ).rejects.toMatchObject({
@@ -685,7 +685,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'sendEmail',
+        action: 'sendEmail',
         input: {
           to: ['not-an-email'],
           subject: 'Invalid Recipient',
@@ -698,7 +698,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'sendEmail',
+        action: 'sendEmail',
         input: {
           to: 'not-an-email',
           subject: 'Invalid Single Recipient',
@@ -711,7 +711,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'sendEmail',
+        action: 'sendEmail',
         input: {
           to: ['zhangsan@candidate.cn'],
           subject: 'Invalid Base64',
@@ -726,7 +726,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'sendEmail',
+        action: 'sendEmail',
         input: {
           to: ['zhangsan@candidate.cn'],
           subject: 'Oversized Total Attachments',
@@ -743,7 +743,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'setFlags',
+        action: 'setFlags',
         input: { messageRef }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
@@ -752,7 +752,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'downloadAttachment',
+        action: 'downloadAttachment',
         input: { messageRef, folder: 'INBOX', uid: 2, attachmentId: '2' }
       })
     ).rejects.toMatchObject({ code: 'MAIL_QUERY_INVALID' })
@@ -764,7 +764,7 @@ describe('MailConnectorStrategy.operations programmatic invocation over real TLS
       gateway.invoke({
         scope,
         bindingId: 'binding-shared-mail',
-        operation: 'listFolders',
+        action: 'listFolders',
         input: {},
         signal: abortController.signal
       })

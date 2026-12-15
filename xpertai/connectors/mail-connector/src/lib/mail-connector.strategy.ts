@@ -23,21 +23,21 @@ import {
 } from './constants.js'
 import { normalizeMailSettings, parseImapCredential, parseMailConnectorCredential } from './credential.js'
 import { MailConnectorError } from './errors.js'
-import { createMailOperationProvider } from './mail-operations.js'
+import { createMailActions } from './mail-actions.js'
 import { MailProtocolService } from './mail-protocol.service.js'
 import { MailReferenceService } from './mail-reference.service.js'
-import type { ConnectorOperationProvider } from './types.js'
+import type { MailActionProvider } from './types.js'
 
 @Injectable()
 @ConnectorStrategyKey(MAIL_CONNECTOR_PROVIDER)
 export class MailConnectorStrategy implements ConnectorMultiAuthStrategy {
-  readonly operations: ConnectorOperationProvider
+  readonly actions: MailActionProvider
 
   constructor(
     private readonly mailService: MailProtocolService = new MailProtocolService(),
     private readonly references: MailReferenceService = new MailReferenceService()
   ) {
-    this.operations = createMailOperationProvider(this.mailService, this.references)
+    this.actions = createMailActions(this.mailService, this.references)
   }
 
   readonly definition: ConnectorMultiAuthDefinition = {

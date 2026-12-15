@@ -4,7 +4,7 @@ import { MAIL_MAX_DOWNLOAD_BYTES, MAIL_MAX_SEARCH_MATCHES } from './constants.js
 import { normalizeMailSettings, parseImapCredential, parseMailConnectorCredential } from './credential.js'
 import { normalizeMailProtocolError, normalizeMailSendError } from './errors.js'
 import { MailConnectorStrategy } from './mail-connector.strategy.js'
-import { createMailOperationProvider } from './mail-operations.js'
+import { createMailActions } from './mail-actions.js'
 import {
   mapMessageSummary,
   matchesIncrementalSince,
@@ -125,12 +125,12 @@ describe('Mail Connector read and delivery contracts', () => {
 
   it('validates only IMAP settings before reads while verify and send retain SMTP validation', async () => {
     const listFolders = jest.fn().mockResolvedValue({ items: [], truncated: false })
-    const provider = createMailOperationProvider({ listFolders } as unknown as MailProtocolService)
+    const provider = createMailActions({ listFolders } as unknown as MailProtocolService)
     await provider.invoke('listFolders', {}, context)
     expect(listFolders).toHaveBeenCalledWith(parseImapCredential(credential), { limit: 100 })
     expect(listFolders.mock.calls[0][0]).not.toHaveProperty('smtpHost')
-    for (const operation of ['verifyConnection', 'sendEmail']) {
-      await expect(provider.invoke(operation, {}, context)).rejects.toMatchObject({ code: 'MAIL_CREDENTIAL_INVALID' })
+    for (const action of ['verifyConnection', 'sendEmail']) {
+      await expect(provider.invoke(action, {}, context)).rejects.toMatchObject({ code: 'MAIL_CREDENTIAL_INVALID' })
     }
     const tls = normalizeMailProtocolError({ code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }, {
       protocol: 'imap', host: credential.imapHost, port: 993, security: 'tls'

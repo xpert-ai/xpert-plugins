@@ -20,14 +20,14 @@ jest.mock('@langchain/core/tools', () => ({
 
 import plugin, {
   MAIL_AUTH_METHOD_ID,
-  MAIL_CONNECTOR_OPERATION_DESCRIPTORS,
+  MAIL_CONNECTOR_ACTION_DESCRIPTORS,
   MAIL_CONNECTOR_PROVIDER,
   MAIL_RUNTIME_MIDDLEWARE_NAME,
   MailConnectorPluginModule,
   MailConnectorStrategy,
   MailProtocolService,
   MailRuntimeMiddleware,
-  createMailOperationProvider,
+  createMailActions,
   parseMailConnectorCredential
 } from './index.js'
 
@@ -53,7 +53,8 @@ describe('Mail connector plugin entry', () => {
     expect(MailRuntimeMiddleware).toBeDefined()
     expect(MailProtocolService).toBeDefined()
     expect(typeof parseMailConnectorCredential).toBe('function')
-    expect(typeof createMailOperationProvider).toBe('function')
-    expect(MAIL_CONNECTOR_OPERATION_DESCRIPTORS).toHaveLength(9)
+    expect(typeof createMailActions).toBe('function')
+    expect(MAIL_CONNECTOR_ACTION_DESCRIPTORS).toHaveLength(9)
+    expect(createMailActions(new MailProtocolService()).list()).toEqual(MAIL_CONNECTOR_ACTION_DESCRIPTORS)
   })
 })
