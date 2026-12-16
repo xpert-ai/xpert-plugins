@@ -38,31 +38,31 @@ type InvokableTool = {
 }
 
 const GB18030_BODY = Buffer.from([
-  0xc4, 0xfa, 0xba, 0xc3, 0xa3, 0xac, 0xc7, 0xeb, 0xb2, 0xe9, 0xca, 0xd5, 0xbc, 0xf2, 0xc0, 0xfa, 0xa1, 0xa3
+  0xc4, 0xfa, 0xba, 0xc3, 0xa3, 0xac, 0xc7, 0xeb, 0xb2, 0xe9, 0xca, 0xd5, 0xb1, 0xa8, 0xb8, 0xe6, 0xa1, 0xa3
 ])
 const GB18030_LISI_DOCX = Buffer.from([
-  0xc0, 0xee, 0xcb, 0xc4, 0x5f, 0xb8, 0xb4, 0xb5, 0xa9, 0x5f, 0xbc, 0xf2, 0xc0, 0xfa, 0x2e, 0x64, 0x6f, 0x63, 0x78
+  0xc0, 0xee, 0xcb, 0xc4, 0x5f, 0xd6, 0xdc, 0xb1, 0xa8, 0x5f, 0xb3, 0xf5, 0xb8, 0xe5, 0x2e, 0x64, 0x6f, 0x63, 0x78
 ])
 
-function buildComplexRecruitingMessage(uid: number): {
+function buildComplexReportMessage(uid: number): {
   message: TestImapMessage
   pdfBytes: Buffer
   docxBytes: Buffer
   zipBytes: Buffer
 } {
-  const pdfBytes = Buffer.from('%PDF-1.7\nZhangSan SJTU Resume Content\n%%EOF', 'utf8')
-  const docxBytes = Buffer.from('PK\x03\x04LiSi Fudan Resume Binary Payload', 'utf8')
-  const zipBytes = Buffer.from('PK\x03\x04WangWu Portfolio 2026 Archive', 'utf8')
+  const pdfBytes = Buffer.from('%PDF-1.7\nZhangSan Quarterly Report Draft\n%%EOF', 'utf8')
+  const docxBytes = Buffer.from('PK\x03\x04LiSi Weekly Report Draft', 'utf8')
+  const zipBytes = Buffer.from('PK\x03\x04WangWu Documents 2026 Archive', 'utf8')
   const sigPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
 
-  const utf8PdfName = `=?UTF-8?B?${Buffer.from('张三_上海交大_简历.pdf', 'utf8').toString('base64')}?=`
+  const utf8PdfName = `=?UTF-8?B?${Buffer.from('张三_季度报告_初稿.pdf', 'utf8').toString('base64')}?=`
   const gbDocxName = `=?GB18030?B?${GB18030_LISI_DOCX.toString('base64')}?=`
-  const zipEncoded = encodeURIComponent('王五_作品集_2026.zip')
+  const zipEncoded = encodeURIComponent('王五_资料包_2026.zip')
   const zipPart0 = `UTF-8''${zipEncoded.slice(0, 18)}`
   const zipPart1 = zipEncoded.slice(18)
 
   const htmlBody = Buffer.from(
-    '<html><body><script>alert("xss")</script><p>您好，请查收候选人简历。</p><img src="cid:sig-logo@company.com"/></body></html>',
+    '<html><body><script>alert("xss")</script><p>您好，请查收季度报告。</p><img src="cid:sig-logo@company.com"/></body></html>',
     'utf8'
   )
 
@@ -81,7 +81,7 @@ function buildComplexRecruitingMessage(uid: number): {
     '"MIXED" ("BOUNDARY" "mix-1") NIL NIL NIL)'
   ].join('')
 
-  const subjectEncoded = `=?UTF-8?B?${Buffer.from('应聘后端工程师-张三', 'utf8').toString('base64')}?=`
+  const subjectEncoded = `=?UTF-8?B?${Buffer.from('季度报告-张三', 'utf8').toString('base64')}?=`
   const fromNameEncoded = `=?UTF-8?B?${Buffer.from('张三', 'utf8').toString('base64')}?=`
 
   const message: TestImapMessage = {
@@ -89,9 +89,9 @@ function buildComplexRecruitingMessage(uid: number): {
     flags: new Set<string>(),
     internalDate: '11-Dec-2026 10:00:00 +0800',
     size: 4096,
-    envelopeRaw: `("Fri, 11 Dec 2026 10:00:00 +0800" "${subjectEncoded}" (("${fromNameEncoded}" NIL "zhangsan" "candidate.cn")) (("${fromNameEncoded}" NIL "zhangsan" "candidate.cn")) (("${fromNameEncoded}" NIL "zhangsan" "candidate.cn")) (("HR" NIL "hr" "company.com")) NIL NIL "<root-0@company.com>" "<resume-uid-${uid}@candidate.cn>")`,
+    envelopeRaw: `("Fri, 11 Dec 2026 10:00:00 +0800" "${subjectEncoded}" (("${fromNameEncoded}" NIL "zhangsan" "example.org")) (("${fromNameEncoded}" NIL "zhangsan" "example.org")) (("${fromNameEncoded}" NIL "zhangsan" "example.org")) (("Ops" NIL "ops" "company.com")) NIL NIL "<root-0@company.com>" "<report-uid-${uid}@example.org>")`,
     bodyStructureRaw,
-    headerFieldsRaw: `Message-ID: <resume-uid-${uid}@candidate.cn>\r\nIn-Reply-To: <root-0@company.com>\r\nReferences: <thread-root@company.com> <root-0@company.com>\r\n\r\n`,
+    headerFieldsRaw: `Message-ID: <report-uid-${uid}@example.org>\r\nIn-Reply-To: <root-0@company.com>\r\nReferences: <thread-root@company.com> <root-0@company.com>\r\n\r\n`,
     parts: {
       '1.1.1': {
         mimeHeaders: 'Content-Type: text/plain; charset="gb18030"\r\nContent-Transfer-Encoding: base64\r\n\r\n',
@@ -124,7 +124,7 @@ function buildComplexRecruitingMessage(uid: number): {
   return { message, pdfBytes, docxBytes, zipBytes }
 }
 
-function buildInlineOnlyMessage(uid: number, subject = 'Notice Without Resume'): TestImapMessage {
+function buildInlineOnlyMessage(uid: number, subject = 'Notice Without Attachments'): TestImapMessage {
   const sigPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   const htmlBody = Buffer.from('<p>Just a company notice with signature logo.</p>', 'utf8')
   return {
@@ -132,7 +132,7 @@ function buildInlineOnlyMessage(uid: number, subject = 'Notice Without Resume'):
     flags: new Set<string>(['\\Seen']),
     internalDate: '11-Dec-2026 09:00:00 +0800',
     size: 512,
-    envelopeRaw: `("Fri, 11 Dec 2026 09:00:00 +0800" "${subject}" (("Notice" NIL "notice" "company.com")) (("Notice" NIL "notice" "company.com")) NIL (("HR" NIL "hr" "company.com")) NIL NIL NIL "<notice-uid-${uid}@company.com>")`,
+    envelopeRaw: `("Fri, 11 Dec 2026 09:00:00 +0800" "${subject}" (("Notice" NIL "notice" "company.com")) (("Notice" NIL "notice" "company.com")) NIL (("Ops" NIL "ops" "company.com")) NIL NIL NIL "<notice-uid-${uid}@company.com>")`,
     bodyStructureRaw: `(("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "BASE64" ${htmlBody.toString('base64').length} 1 NIL NIL NIL NIL)("IMAGE" "PNG" ("NAME" "logo.png") "<logo@company.com>" NIL "BASE64" ${sigPngBytes.toString('base64').length} NIL ("INLINE" ("FILENAME" "logo.png")) NIL NIL) "RELATED" ("BOUNDARY" "rel-notice") NIL NIL NIL)`,
     headerFieldsRaw: `Message-ID: <notice-uid-${uid}@company.com>\r\n\r\n`,
     parts: {
@@ -183,20 +183,20 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const imap = await startImap({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'correct-password'
     })
     const smtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'correct-password'
     })
 
     const baseCredential: MailConnectorCredential = parseMailConnectorCredential({
-      email: 'hr@company.com',
+      email: 'ops@company.com',
       password: 'correct-password',
-      senderName: 'HR Recruiting',
+      senderName: 'Operations Mail',
       imapHost: '127.0.0.1',
       imapPort: imap.port,
       imapSecurity: 'tls',
@@ -227,7 +227,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const smtpDifferentPass = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'different-smtp-password'
     })
     await expect(
@@ -240,7 +240,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const silentTlsSmtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'correct-password',
       silentTlsPort: true
     })
@@ -261,13 +261,13 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const starttlsImap = await startImap({
       mode: 'starttls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'correct-password'
     })
     const starttlsSmtp = await startSmtp({
       mode: 'starttls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'correct-password'
     })
     await expect(
@@ -283,25 +283,25 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
 
   it('handles nested MIME, GB18030 body, UTF-8/GB18030/RFC2231 Chinese attachments, inline image separation, WorkspaceFiles download, and flags', async () => {
     const noticeMsg = buildInlineOnlyMessage(1)
-    const { message: resumeMsg, pdfBytes, docxBytes, zipBytes } = buildComplexRecruitingMessage(2)
+    const { message: reportMsg, pdfBytes, docxBytes, zipBytes } = buildComplexReportMessage(2)
 
     const imap = await startImap({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret',
       uidValidity: 1001,
-      messages: [noticeMsg, resumeMsg]
+      messages: [noticeMsg, reportMsg]
     })
     const smtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret'
     })
 
     const credential = parseMailConnectorCredential({
-      email: 'hr@company.com',
+      email: 'ops@company.com',
       password: 'secret',
       imapHost: '127.0.0.1',
       imapPort: imap.port,
@@ -324,14 +324,14 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const withAttachmentsOnly = await service.searchEmails(credential, { hasAttachment: true })
     expect(withAttachmentsOnly.items).toHaveLength(1)
     expect(withAttachmentsOnly.items[0].uid).toBe(2)
-    expect(withAttachmentsOnly.items[0].subject).toBe('应聘后端工程师-张三')
+    expect(withAttachmentsOnly.items[0].subject).toBe('季度报告-张三')
     expect(withAttachmentsOnly.items[0].hasAttachments).toBe(true)
     expect(withAttachmentsOnly.items[0].attachmentCount).toBe(3)
-    expect(withAttachmentsOnly.items[0].messageId).toBe('<resume-uid-2@candidate.cn>')
+    expect(withAttachmentsOnly.items[0].messageId).toBe('<report-uid-2@example.org>')
 
     const detail = await service.getEmail(credential, withAttachmentsOnly.items[0].messageRef)
-    expect(detail.text).toBe('您好，请查收简历。')
-    expect(detail.html).toContain('您好，请查收候选人简历。')
+    expect(detail.text).toBe('您好，请查收报告。')
+    expect(detail.html).toContain('您好，请查收季度报告。')
     expect(detail.html).not.toMatch(/<script/i)
     expect(detail.references).toEqual(['<thread-root@company.com>', '<root-0@company.com>'])
     expect(detail.attachments).toHaveLength(4)
@@ -345,7 +345,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     })
 
     const regularFilenames = detail.attachments.filter((item) => !item.isInline).map((item) => item.filename)
-    expect(regularFilenames).toEqual(['张三_上海交大_简历.pdf', '李四_复旦_简历.docx', '王五_作品集_2026.zip'])
+    expect(regularFilenames).toEqual(['张三_季度报告_初稿.pdf', '李四_周报_初稿.docx', '王五_资料包_2026.zip'])
 
     const writtenFiles = new Map<string, Buffer>()
     const workspaceFiles: Pick<WorkspaceFilesApi, 'writeRuntimeBuffer'> = {
@@ -377,7 +377,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
       '2',
       workspaceFiles
     )
-    expect(pdfDownloaded.filename).toBe('张三_上海交大_简历.pdf')
+    expect(pdfDownloaded.filename).toBe('张三_季度报告_初稿.pdf')
     expect(pdfDownloaded.sha256).toBe(createHash('sha256').update(pdfBytes).digest('hex'))
     expect(writtenFiles.get(pdfDownloaded.filePath)?.equals(pdfBytes)).toBe(true)
 
@@ -388,7 +388,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
       uid: 2,
       attachmentId: '3'
     })
-    expect(docxDownloaded.filename).toBe('李四_复旦_简历.docx')
+    expect(docxDownloaded.filename).toBe('李四_周报_初稿.docx')
     expect(docxDownloaded.buffer.equals(docxBytes)).toBe(true)
     expect(docxDownloaded.sha256).toBe(createHash('sha256').update(docxBytes).digest('hex'))
 
@@ -399,7 +399,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
       uid: 2,
       attachmentId: '4'
     })
-    expect(zipDownloaded.filename).toBe('王五_作品集_2026.zip')
+    expect(zipDownloaded.filename).toBe('王五_资料包_2026.zip')
     expect(zipDownloaded.buffer.equals(zipBytes)).toBe(true)
 
     await expect(
@@ -424,19 +424,19 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
 
   it('tracks incremental UIDVALIDITY/UID watermarks across new arrivals, empty polls, and UIDVALIDITY resets', async () => {
     const msg1 = buildInlineOnlyMessage(1, 'Initial Notice')
-    const msg2 = buildComplexRecruitingMessage(2).message
+    const msg2 = buildComplexReportMessage(2).message
 
     const imap = await startImap({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret',
       uidValidity: 1001,
       messages: [msg1, msg2]
     })
 
     const credential = parseMailConnectorCredential({
-      email: 'hr@company.com',
+      email: 'ops@company.com',
       password: 'secret',
       imapHost: '127.0.0.1',
       imapPort: imap.port,
@@ -462,7 +462,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     expect(emptyPoll.uidValidityReset).toBe(false)
     expect(emptyPoll.cursor).toEqual({ uidValidity: 1001, lastSeenUid: 2 })
 
-    imap.addMessage(buildComplexRecruitingMessage(3).message)
+    imap.addMessage(buildComplexReportMessage(3).message)
     const second = await service.fetchIncrementalMessages({
       credential,
       folder: 'INBOX',
@@ -483,7 +483,7 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
 
     imap.uidValidity = 2002
     imap.messages.clear()
-    imap.addMessage(buildComplexRecruitingMessage(10).message)
+    imap.addMessage(buildComplexReportMessage(10).message)
     const resetPoll = await service.fetchIncrementalMessages({
       credential,
       folder: 'INBOX',
@@ -497,10 +497,10 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
 
   it('does not resend after the SMTP server received DATA but disconnected before its acknowledgement', async () => {
     const smtp = await startSmtp({
-      mode: 'tls', tlsCert, validUsername: 'hr@example.test', validPassword: 'fixture', disconnectAfterData: true
+      mode: 'tls', tlsCert, validUsername: 'ops@example.test', validPassword: 'fixture', disconnectAfterData: true
     })
     const credentials = {
-      email: 'hr@example.test', password: 'fixture', imapHost: '127.0.0.1',
+      email: 'ops@example.test', password: 'fixture', imapHost: '127.0.0.1',
       smtpHost: '127.0.0.1', smtpPort: smtp.port, allowSelfSignedCert: true
     }
     const tools = createMailTools({
@@ -529,21 +529,21 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const imap = await startImap({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret'
     })
     const smtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret'
     })
 
     const rawCredential = {
-      email: 'hr@company.com',
-      username: 'hr@company.com',
+      email: 'ops@company.com',
+      username: 'ops@company.com',
       password: 'secret',
-      senderName: '华域招聘组',
+      senderName: '企业通知邮箱',
       imapHost: '127.0.0.1',
       imapPort: imap.port,
       imapSecurity: 'tls',
@@ -574,17 +574,17 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
               if (cap.id === WorkspaceFilesRuntimeCapability.id) {
                 return {
                   readRuntimeBuffer: async () => ({
-                    name: 'offer.txt',
-                    filePath: 'offer.txt',
-                    workspacePath: '/workspace/offer.txt',
+                    name: 'notes.txt',
+                    filePath: 'notes.txt',
+                    workspacePath: '/workspace/notes.txt',
                     mimeType: 'text/plain',
                     size: 13,
                     catalog: 'projects' as const,
-                    buffer: Buffer.from('Offer details', 'utf8'),
+                    buffer: Buffer.from('Meeting notes', 'utf8'),
                     reference: {
                       source: 'platform.workspace.files' as const,
-                      filePath: 'offer.txt',
-                      workspacePath: '/workspace/offer.txt'
+                      filePath: 'notes.txt',
+                      workspacePath: '/workspace/notes.txt'
                     }
                   }),
                   writeRuntimeBuffer: jest.fn()
@@ -601,10 +601,10 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     const sendTool = tools.find((item) => item.name === 'send_email')!
     const sendArgs = {
       operationId: '33333333-3333-4333-8333-333333333333',
-      to: ['candidate@example.com'],
-      subject: '面试邀请通知',
-      html: '<p>您好，诚邀您参加下周二面试。</p>',
-      attachments: [{ path: '/workspace/offer.txt', name: 'offer.txt' }]
+      to: ['attendee@example.com'],
+      subject: '会议邀请通知',
+      html: '<p>您好，诚邀您参加下周二会议。</p>',
+      attachments: [{ path: '/workspace/notes.txt', name: 'notes.txt' }]
     }
 
     const preview = (await sendTool.invoke(sendArgs)) as { status: string; confirmationHandle: string }
@@ -619,32 +619,32 @@ describe('Real-socket IMAP4rev1 and ESMTP protocol integration', () => {
     expect(receipt).toMatchObject({
       operationId: sendArgs.operationId,
       deliveryState: 'accepted',
-      accepted: ['candidate@example.com'],
+      accepted: ['attendee@example.com'],
       rejected: []
     })
     expect(smtp.receivedMessages).toHaveLength(1)
-    expect(smtp.receivedMessages[0].rcptTo).toEqual(['<candidate@example.com>'])
+    expect(smtp.receivedMessages[0].rcptTo).toEqual(['<attendee@example.com>'])
     expect(smtp.receivedMessages[0].rawData).toContain('33333333-3333-4333-8333-333333333333.xpert@company.com')
-    expect(smtp.receivedMessages[0].rawData).toContain('offer.txt')
+    expect(smtp.receivedMessages[0].rawData).toContain('notes.txt')
 
     const deterministic = await service.sendDeterministicEmail({
       credential,
-      to: ['applicant@example.com'],
-      subject: '应聘结果通知',
-      html: '<p>感谢您投递简历，经综合评估暂不匹配当前岗位。</p>',
-      text: '感谢您投递简历，经综合评估暂不匹配当前岗位。'
+      to: ['partner@example.com'],
+      subject: '会议纪要通知',
+      html: '<p>感谢您参加会议，会议纪要已更新。</p>',
+      text: '感谢您参加会议，会议纪要已更新。'
     })
-    expect(deterministic.accepted).toEqual(['applicant@example.com'])
+    expect(deterministic.accepted).toEqual(['partner@example.com'])
     expect(deterministic.rejected).toEqual([])
     expect(deterministic.response).toContain('250')
     expect(smtp.receivedMessages).toHaveLength(2)
     expect(smtp.receivedMessages[1].rawData).toContain('Content-Type: text/html')
-    expect(smtp.receivedMessages[1].rawData).toContain('hr@company.com')
+    expect(smtp.receivedMessages[1].rawData).toContain('ops@company.com')
 
     const rejectingSmtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'secret',
       rejectAllRecipients: true
     })

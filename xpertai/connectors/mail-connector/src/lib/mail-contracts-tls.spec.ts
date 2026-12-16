@@ -17,13 +17,13 @@ import type {
   MailDetailDto
 } from './types.js'
 
-const login = { validUsername: 'hr@example.test', validPassword: 'fixture-password' }
+const login = { validUsername: 'ops@example.test', validPassword: 'fixture-password' }
 const address = '127.0.0.1'
 const nameWord = '=?UTF-8?B?' + Buffer.from('张三').toString('base64') + '?='
 const from = '(("' + nameWord + '" NIL "zhang" "example.test"))'
-const replyTo = '(("HR" NIL "hr" "example.test")("王五" NIL "wang" "example.test"))'
+const replyTo = '(("Ops" NIL "ops" "example.test")("王五" NIL "wang" "example.test"))'
 
-function sample(uid: number, file = 'resume.pdf', bytes = Buffer.from('%PDF-1.7\nA\n%%EOF')): TestImapMessage {
+function sample(uid: number, file = 'report.pdf', bytes = Buffer.from('%PDF-1.7\nA\n%%EOF')): TestImapMessage {
   const wire = Buffer.from(bytes.toString('base64').replace(/.{76}/g, '$&\r\n'), 'ascii')
   const filename = "UTF-8''" + encodeURIComponent(file)
   return {
@@ -31,15 +31,15 @@ function sample(uid: number, file = 'resume.pdf', bytes = Buffer.from('%PDF-1.7\
     flags: new Set(),
     internalDate: '07-Dec-2026 13:00:00 +0000',
     size: wire.length,
-    envelopeRaw: '("Mon, 07 Dec 2026 01:00:00 +0000" "CV" ' + from + ' ' + from + ' ' + replyTo +
-      ' (("HR" NIL "hr" "example.test")) NIL NIL NIL "<' + uid + '@example.test>")',
+    envelopeRaw: '("Mon, 07 Dec 2026 01:00:00 +0000" "Q1" ' + from + ' ' + from + ' ' + replyTo +
+      ' (("Ops" NIL "ops" "example.test")) NIL NIL NIL "<' + uid + '@example.test>")',
     bodyStructureRaw: '(("TEXT" "PLAIN" NIL NIL NIL "7BIT" 2 1 NIL NIL NIL NIL)' +
       '("APPLICATION" "PDF" NIL NIL NIL "BASE64" ' + wire.length +
       ' NIL ("ATTACHMENT" ("FILENAME*" "' + filename + '")) NIL NIL)"MIXED" NIL NIL NIL)',
     headerFieldsRaw: 'From: ' + nameWord + ' <zhang@example.test>\r\n' +
-      'Reply-To: HR <hr@example.test>,\r\n 王五 <wang@example.test>\r\n\r\n',
+      'Reply-To: Ops <ops@example.test>,\r\n 王五 <wang@example.test>\r\n\r\n',
     parts: {
-      '1': { mimeHeaders: 'Content-Type: text/plain\r\n\r\n', bodyBytes: Buffer.from('CV') },
+      '1': { mimeHeaders: 'Content-Type: text/plain\r\n\r\n', bodyBytes: Buffer.from('Q1') },
       '2': {
         mimeHeaders: 'Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n' +
           'Content-Disposition: attachment; filename*=' + filename + '\r\n\r\n',
@@ -89,11 +89,11 @@ describe('Mail contracts through loopback TLS', () => {
   }
 
   it.each([19 * 1024 * 1024, MAIL_MAX_DOWNLOAD_BYTES, MAIL_MAX_DOWNLOAD_BYTES + 1])(
-    'CE9-05 checks %i decoded bytes, even if the caller requests more than 25 MiB', async (size) => {
+    'checks %i decoded bytes, even if the caller requests more than 25 MiB', async (size) => {
       const bytes = Buffer.alloc(size, 32)
       bytes.write('%PDF-1.7\n')
       bytes.write('\n%%EOF', size - 6)
-      const message = sample(11, 'resume.pdf', bytes)
+      const message = sample(11, 'report.pdf', bytes)
       imap.addMessage(message)
       const page = await invoke<FetchIncrementalMessagesResult>('fetchIncrementalMessages', { onlyWithAttachments: true })
       const [item] = page.items
@@ -115,7 +115,7 @@ describe('Mail contracts through loopback TLS', () => {
     }, 120_000
   )
 
-  it('CE9-05 rejects an excessive wire size without fetching the body', async () => {
+  it('rejects an excessive wire size without fetching the body', async () => {
     const message = sample(11)
     message.bodyStructureRaw = message.bodyStructureRaw.replace(/"BASE64" \d+/, '"BASE64" 41943040')
     imap.addMessage(message)
@@ -124,8 +124,8 @@ describe('Mail contracts through loopback TLS', () => {
       .rejects.toMatchObject({ code: 'MAIL_ATTACHMENT_TOO_LARGE' })
   })
 
-  it('CE9-16 keeps the exact extension in both the summary and download of long RFC 2231 names', async () => {
-    const names = ['简历' + 'x'.repeat(175) + '.pdf', '中'.repeat(220) + '.docx', '😀'.repeat(130) + '.zip']
+  it('keeps the exact extension in both the summary and download of long RFC 2231 names', async () => {
+    const names = ['报告' + 'x'.repeat(175) + '.pdf', '中'.repeat(220) + '.docx', '😀'.repeat(130) + '.zip']
     names.forEach((name, index) => imap.addMessage(sample(index + 1, name)))
     const page = await invoke<FetchIncrementalMessagesResult>('fetchIncrementalMessages')
     expect(page.items).toHaveLength(3)
@@ -142,7 +142,7 @@ describe('Mail contracts through loopback TLS', () => {
     }
   })
 
-  it('CE9-17 applies inclusive timestamps after SINCE, counts filtered UIDs and handles a date-line crossing', async () => {
+  it('applies inclusive timestamps after SINCE, counts filtered UIDs and handles a date-line crossing', async () => {
     const dates = [
       '07-Dec-2026 01:00:00 +0000', '07-Dec-2026 12:00:00 +0000', '07-Dec-2026 13:00:00 +0000',
       '07-Dec-2026 11:59:59 +0000'
@@ -160,7 +160,7 @@ describe('Mail contracts through loopback TLS', () => {
     expect(cross.items.map((item) => item.uid)).toEqual([5])
   })
 
-  it('CE9-06/13 and CE3-07 read without SMTP, retain all addresses and surface IMAP authentication and TLS errors', async () => {
+  it('reads without SMTP, retains all addresses and surfaces IMAP authentication and TLS errors', async () => {
     imap.addMessage(sample(11))
     const bad = { ...credential, smtpHost: '', smtpPort: 'broken', smtpSecurity: 'bad' }
     await expect(invoke('listFolders', {}, bad)).resolves.toHaveProperty('items')
@@ -169,7 +169,7 @@ describe('Mail contracts through loopback TLS', () => {
     expect(page.accountFingerprint).toMatch(/^[a-f0-9]{64}$/)
     const [message] = page.items
     expect(message.from).toEqual([{ name: '张三', address: 'zhang@example.test' }])
-    expect(message.replyTo).toEqual([{ name: 'HR', address: 'hr@example.test' }, { name: '王五', address: 'wang@example.test' }])
+    expect(message.replyTo).toEqual([{ name: 'Ops', address: 'ops@example.test' }, { name: '王五', address: 'wang@example.test' }])
     const ref = { messageRef: message.messageRef }
     for (const action of ['getMessage', 'getEmail']) {
       const detail = await invoke<MailDetailDto>(action, ref, bad)
@@ -177,7 +177,7 @@ describe('Mail contracts through loopback TLS', () => {
       expect(detail.replyTo).toEqual(message.replyTo)
     }
     await expect(invoke('searchEmails', { from: '张三' }, bad)).resolves.toMatchObject({ items: [ref] })
-    await expect(invoke('downloadAttachment', { ...ref, attachmentId: '2' }, bad)).resolves.toMatchObject({ filename: 'resume.pdf' })
+    await expect(invoke('downloadAttachment', { ...ref, attachmentId: '2' }, bad)).resolves.toMatchObject({ filename: 'report.pdf' })
     expect(smtp.authAttempts).toBe(0)
     const broken = await start(new TestSmtpServer({ ...login, validPassword: 'different', tlsCert, mode: 'tls' }))
     const badAuth = { ...credential, smtpPort: broken.port }
@@ -190,7 +190,7 @@ describe('Mail contracts through loopback TLS', () => {
     await expect(invoke('listFolders', {}, { ...bad, password: 'wrong' })).rejects.toMatchObject({ code: 'MAIL_AUTH_FAILED' })
   })
 
-  it('CE9-07 verifies a blank-password resubmission against both TLS servers and stops changed targets', async () => {
+  it('verifies a blank-password resubmission against both TLS servers and stops changed targets', async () => {
     const input = { authMethodId: 'imap_smtp', state: 'test', redirectUri: '' }
     const connected = await strategy.connect({ ...input, values: credential })
     if (connected.status !== 'active') throw new Error('Expected an active connection')
@@ -208,7 +208,7 @@ describe('Mail contracts through loopback TLS', () => {
     expect(smtp.authAttempts).toBe(2)
   })
 
-  it('CE9-01 rejects the old reference before accessing another mailbox with the same folder, generation, UID and part', async () => {
+  it('rejects the old reference before accessing another mailbox with the same folder, generation, UID and part', async () => {
     imap.addMessage(sample(11, 'A.pdf'))
     const other = await start(new TestImapServer({ ...login, mode: 'tls', tlsCert, messages: [sample(11, 'B.pdf')] }))
     const b = { ...credential, imapPort: other.port }
@@ -235,11 +235,11 @@ describe('Mail contracts through loopback TLS', () => {
     [{ stallGreeting: true }, 'MAIL_CONNECTION_TIMEOUT'],
     [{ stallRecipients: true }, 'MAIL_CONNECTION_TIMEOUT'],
     [{ validPassword: 'rejected' }, 'MAIL_AUTH_FAILED']
-  ] as const)('CE9-15 classifies and sanitizes real SMTP failures %j', async (options, code) => {
+  ] as const)('classifies and sanitizes real SMTP failures %j', async (options, code) => {
     const server = await start(new TestSmtpServer({ ...login, mode: 'tls', tlsCert, ...options }))
     const pending = new MailProtocolService().sendDeterministicEmail({
       credential: { ...credential, smtpPort: server.port },
-      to: ['applicant@example.test'], subject: 'Test', text: 'Test'
+      to: ['partner@example.test'], subject: 'Test', text: 'Test'
     }, { greetingTimeoutMs: 500, socketTimeoutMs: 1000 })
     await expect(pending).rejects.toMatchObject({ code, message: expect.not.stringMatching(/127\.0\.0\.1|example\.test|User unknown/) })
     expect(server.receivedMessages).toHaveLength(0)

@@ -29,10 +29,10 @@ import type {
 import type { SearchEmailsResult } from './mail-protocol.service.js'
 
 const GB18030_BODY = Buffer.from([
-  0xc4, 0xfa, 0xba, 0xc3, 0xa3, 0xac, 0xc7, 0xeb, 0xb2, 0xe9, 0xca, 0xd5, 0xbc, 0xf2, 0xc0, 0xfa, 0xa1, 0xa3
+  0xc4, 0xfa, 0xba, 0xc3, 0xa3, 0xac, 0xc7, 0xeb, 0xb2, 0xe9, 0xca, 0xd5, 0xb1, 0xa8, 0xb8, 0xe6, 0xa1, 0xa3
 ])
 const GB18030_LISI_DOCX = Buffer.from([
-  0xc0, 0xee, 0xcb, 0xc4, 0x5f, 0xb8, 0xb4, 0xb5, 0xa9, 0x5f, 0xbc, 0xf2, 0xc0, 0xfa, 0x2e, 0x64, 0x6f, 0x63, 0x78
+  0xc0, 0xee, 0xcb, 0xc4, 0x5f, 0xd6, 0xdc, 0xb1, 0xa8, 0x5f, 0xb3, 0xf5, 0xb8, 0xe5, 0x2e, 0x64, 0x6f, 0x63, 0x78
 ])
 
 type StoredBindingRecord = {
@@ -119,25 +119,25 @@ class SimulatedConnectorActionsApi {
   }
 }
 
-function buildRecruitingEmailFixture(uid: number): {
+function buildReportEmailFixture(uid: number): {
   message: TestImapMessage
   pdfBytes: Buffer
   docxBytes: Buffer
   zipBytes: Buffer
 } {
-  const pdfBytes = Buffer.from('%PDF-1.7\nZhangSan SJTU Resume Content\n%%EOF', 'utf8')
-  const docxBytes = Buffer.from('PK\x03\x04LiSi Fudan Resume Binary Payload', 'utf8')
-  const zipBytes = Buffer.from('PK\x03\x04WangWu Portfolio 2026 Archive', 'utf8')
+  const pdfBytes = Buffer.from('%PDF-1.7\nZhangSan Quarterly Report Draft\n%%EOF', 'utf8')
+  const docxBytes = Buffer.from('PK\x03\x04LiSi Weekly Report Draft', 'utf8')
+  const zipBytes = Buffer.from('PK\x03\x04WangWu Documents 2026 Archive', 'utf8')
   const sigPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
 
-  const utf8PdfName = `=?UTF-8?B?${Buffer.from('张三_上海交大_简历.pdf', 'utf8').toString('base64')}?=`
+  const utf8PdfName = `=?UTF-8?B?${Buffer.from('张三_季度报告_初稿.pdf', 'utf8').toString('base64')}?=`
   const gbDocxName = `=?GB18030?B?${GB18030_LISI_DOCX.toString('base64')}?=`
-  const zipEncoded = encodeURIComponent('王五_作品集_2026.zip')
+  const zipEncoded = encodeURIComponent('王五_资料包_2026.zip')
   const zipPart0 = `UTF-8''${zipEncoded.slice(0, 18)}`
   const zipPart1 = zipEncoded.slice(18)
 
   const htmlBody = Buffer.from(
-    '<html><body><p>您好，请查收候选人简历附件。</p><img src="cid:sig-logo@company.com"/></body></html>',
+    '<html><body><p>您好，请查收季度报告附件。</p><img src="cid:sig-logo@company.com"/></body></html>',
     'utf8'
   )
 
@@ -156,7 +156,7 @@ function buildRecruitingEmailFixture(uid: number): {
     '"MIXED" ("BOUNDARY" "mix-1") NIL NIL NIL)'
   ].join('')
 
-  const subjectEncoded = `=?UTF-8?B?${Buffer.from('应聘后端工程师-张三', 'utf8').toString('base64')}?=`
+  const subjectEncoded = `=?UTF-8?B?${Buffer.from('季度报告-张三', 'utf8').toString('base64')}?=`
   const fromNameEncoded = `=?UTF-8?B?${Buffer.from('张三', 'utf8').toString('base64')}?=`
 
   const message: TestImapMessage = {
@@ -164,9 +164,9 @@ function buildRecruitingEmailFixture(uid: number): {
     flags: new Set<string>(),
     internalDate: '11-Dec-2026 10:00:00 +0800',
     size: 4096,
-    envelopeRaw: `("Fri, 11 Dec 2026 10:00:00 +0800" "${subjectEncoded}" (("${fromNameEncoded}" NIL "zhangsan" "candidate.cn")) (("${fromNameEncoded}" NIL "zhangsan" "candidate.cn")) (("${fromNameEncoded}" NIL "Reply" "candidate.cn")) (("HR" NIL "hr" "company.com")) NIL NIL "<root-0@company.com>" "<resume-uid-${uid}@candidate.cn>")`,
+    envelopeRaw: `("Fri, 11 Dec 2026 10:00:00 +0800" "${subjectEncoded}" (("${fromNameEncoded}" NIL "zhangsan" "example.org")) (("${fromNameEncoded}" NIL "zhangsan" "example.org")) (("${fromNameEncoded}" NIL "Reply" "example.org")) (("Ops" NIL "ops" "company.com")) NIL NIL "<root-0@company.com>" "<report-uid-${uid}@example.org>")`,
     bodyStructureRaw,
-    headerFieldsRaw: `Message-ID: <resume-uid-${uid}@candidate.cn>\r\nIn-Reply-To: <root-0@company.com>\r\nReferences: <thread-root@company.com> <root-0@company.com>\r\n\r\n`,
+    headerFieldsRaw: `Message-ID: <report-uid-${uid}@example.org>\r\nIn-Reply-To: <root-0@company.com>\r\nReferences: <thread-root@company.com> <root-0@company.com>\r\n\r\n`,
     parts: {
       '1.1.1': {
         mimeHeaders: 'Content-Type: text/plain; charset="gb18030"\r\nContent-Transfer-Encoding: base64\r\n\r\n',
@@ -207,7 +207,7 @@ function buildInlineOnlyEmailFixture(uid: number): TestImapMessage {
     flags: new Set<string>(['\\Seen']),
     internalDate: '11-Dec-2026 09:00:00 +0800',
     size: 512,
-    envelopeRaw: `("Fri, 11 Dec 2026 09:00:00 +0800" "Company Notice" (("Notice" NIL "notice" "company.com")) (("Notice" NIL "notice" "company.com")) NIL (("HR" NIL "hr" "company.com")) NIL NIL NIL "<notice-uid-${uid}@company.com>")`,
+    envelopeRaw: `("Fri, 11 Dec 2026 09:00:00 +0800" "Company Notice" (("Notice" NIL "notice" "company.com")) (("Notice" NIL "notice" "company.com")) NIL (("Ops" NIL "ops" "company.com")) NIL NIL NIL "<notice-uid-${uid}@company.com>")`,
     bodyStructureRaw: `(("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "BASE64" ${htmlBody.toString('base64').length} 1 NIL NIL NIL NIL)("IMAGE" "PNG" ("NAME" "logo.png") "<logo@company.com>" NIL "BASE64" ${sigPngBytes.toString('base64').length} NIL ("INLINE" ("FILENAME" "logo.png")) NIL NIL) "RELATED" ("BOUNDARY" "rel-notice") NIL NIL NIL)`,
     headerFieldsRaw: `Message-ID: <notice-uid-${uid}@company.com>\r\n\r\n`,
     parts: {
@@ -257,7 +257,7 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     const imap = await startImap({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'vault-secret-password',
       uidValidity: 4004,
       messages
@@ -265,7 +265,7 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     const smtp = await startSmtp({
       mode: 'tls',
       tlsCert,
-      validUsername: 'hr@company.com',
+      validUsername: 'ops@company.com',
       validPassword: 'vault-secret-password'
     })
 
@@ -275,9 +275,9 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
       state: 'connect-state-1',
       redirectUri: 'https://host.example/callback',
       values: {
-        email: 'hr@company.com',
+        email: 'ops@company.com',
         password: 'vault-secret-password',
-        senderName: 'HR Recruiting',
+        senderName: 'Operations Mail',
         imapHost: '127.0.0.1',
         imapPort: String(imap.port),
         imapSecurity: 'tls',
@@ -327,10 +327,10 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
   it('drains only messages since the requested date in ascending UID pages with exact progress', async () => {
     const { imap, fetchIncremental } = await startMailGateway([
       buildInlineOnlyEmailFixture(2),
-      buildRecruitingEmailFixture(5).message,
+      buildReportEmailFixture(5).message,
       { ...buildInlineOnlyEmailFixture(7), internalDate: '10-Dec-2026 23:59:59 +0800' },
       buildInlineOnlyEmailFixture(9),
-      buildRecruitingEmailFixture(13).message,
+      buildReportEmailFixture(13).message,
       buildInlineOnlyEmailFixture(21)
     ])
     const since = '2026-12-11T08:00:00+08:00'
@@ -382,9 +382,9 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
   it('stops on the last accepted attachment and leaves trailing non-matches for the next page', async () => {
     const { fetchIncremental } = await startMailGateway([
       buildInlineOnlyEmailFixture(1),
-      buildRecruitingEmailFixture(3).message,
+      buildReportEmailFixture(3).message,
       buildInlineOnlyEmailFixture(6),
-      buildRecruitingEmailFixture(7).message,
+      buildReportEmailFixture(7).message,
       buildInlineOnlyEmailFixture(8)
     ])
     const options = { onlyWithAttachments: true, limit: 1 }
@@ -440,8 +440,8 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
 
   it('executes all canonical actions end-to-end through the simulated host gateway with binding, validation, and abort guards', async () => {
     const inlineNotice = buildInlineOnlyEmailFixture(1)
-    const { message: resumeMessage, pdfBytes, docxBytes, zipBytes } = buildRecruitingEmailFixture(2)
-    const { imap, smtp, scope, gateway, fetchIncremental } = await startMailGateway([inlineNotice, resumeMessage])
+    const { message: reportMessage, pdfBytes, docxBytes, zipBytes } = buildReportEmailFixture(2)
+    const { imap, smtp, scope, gateway, fetchIncremental } = await startMailGateway([inlineNotice, reportMessage])
     const descriptors = gateway.listActions(MAIL_CONNECTOR_PROVIDER)
     expect(descriptors).toHaveLength(9)
     for (const descriptor of descriptors) {
@@ -465,7 +465,7 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     })
     expect(verified).toEqual({
       ok: true,
-      email: 'hr@company.com',
+      email: 'ops@company.com',
       imapHost: '127.0.0.1',
       imapPort: imap.port,
       smtpHost: '127.0.0.1',
@@ -489,13 +489,13 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     expect(incremental.cursor).toEqual({ uidValidity: 4004, lastSeenUid: 2 })
     expect(incremental.items).toHaveLength(1)
     expect(incremental.items[0].uid).toBe(2)
-    expect(incremental.items[0].from).toEqual([{ name: '张三', address: 'zhangsan@candidate.cn' }])
-    expect(incremental.items[0].replyTo).toEqual([{ name: '张三', address: 'reply@candidate.cn' }])
-    expect(incremental.items[0].subject).toBe('应聘后端工程师-张三')
+    expect(incremental.items[0].from).toEqual([{ name: '张三', address: 'zhangsan@example.org' }])
+    expect(incremental.items[0].replyTo).toEqual([{ name: '张三', address: 'reply@example.org' }])
+    expect(incremental.items[0].subject).toBe('季度报告-张三')
     expect(incremental.items[0].attachments.filter((item) => !item.isInline).map((item) => item.filename)).toEqual([
-      '张三_上海交大_简历.pdf',
-      '李四_复旦_简历.docx',
-      '王五_作品集_2026.zip'
+      '张三_季度报告_初稿.pdf',
+      '李四_周报_初稿.docx',
+      '王五_资料包_2026.zip'
     ])
 
     const searched = await gateway.invoke<SearchEmailsResult>({
@@ -513,21 +513,21 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     expect(searchedRegularAttachments).toEqual([
       expect.objectContaining({
         attachmentId: '2',
-        filename: '张三_上海交大_简历.pdf',
+        filename: '张三_季度报告_初稿.pdf',
         mimeType: 'application/pdf',
         sizeBytes: expect.any(Number),
         isInline: false
       }),
       expect.objectContaining({
         attachmentId: '3',
-        filename: '李四_复旦_简历.docx',
+        filename: '李四_周报_初稿.docx',
         mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         sizeBytes: expect.any(Number),
         isInline: false
       }),
       expect.objectContaining({
         attachmentId: '4',
-        filename: '王五_作品集_2026.zip',
+        filename: '王五_资料包_2026.zip',
         mimeType: 'application/zip',
         sizeBytes: expect.any(Number),
         isInline: false
@@ -540,15 +540,15 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
       action: 'getEmail',
       input: { messageRef: incremental.items[0].messageRef }
     })
-    expect(detail.text).toBe('您好，请查收简历。')
+    expect(detail.text).toBe('您好，请查收报告。')
     expect(detail.replyTo).toEqual(incremental.items[0].replyTo)
     expect(detail.attachments).toHaveLength(4)
 
     const messageRef = incremental.items[0].messageRef
     const expectedDownloads = [
-      { attachmentId: '2', filename: '张三_上海交大_简历.pdf', bytes: pdfBytes },
-      { attachmentId: '3', filename: '李四_复旦_简历.docx', bytes: docxBytes },
-      { attachmentId: '4', filename: '王五_作品集_2026.zip', bytes: zipBytes }
+      { attachmentId: '2', filename: '张三_季度报告_初稿.pdf', bytes: pdfBytes },
+      { attachmentId: '3', filename: '李四_周报_初稿.docx', bytes: docxBytes },
+      { attachmentId: '4', filename: '王五_资料包_2026.zip', bytes: zipBytes }
     ]
 
     for (const expected of expectedDownloads) {
@@ -600,23 +600,23 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
     })
     expect(imap.messages.get(2)?.flags.has('\\Seen')).toBe(true)
 
-    const offerAttachmentBytes = Buffer.from('Interview Schedule: Tuesday 10:00 AM', 'utf8')
+    const agendaBytes = Buffer.from('Meeting Schedule: Tuesday 10:00 AM', 'utf8')
     const sent = await gateway.invoke<SendDeterministicEmailResult>({
       scope,
       bindingId: 'binding-shared-mail',
       action: 'sendEmail',
       input: {
-        to: ['zhangsan@candidate.cn'],
-        cc: ['hiring-manager@company.com'],
-        replyTo: 'recruiting@company.com',
-        subject: '面试邀请通知-后端工程师',
-        html: '<p>张三您好，欢迎参加面试。</p>',
-        inReplyTo: '<resume-uid-2@candidate.cn>',
-        references: ['<thread-root@company.com>', '<resume-uid-2@candidate.cn>'],
+        to: ['zhangsan@example.org'],
+        cc: ['manager@company.com'],
+        replyTo: 'events@company.com',
+        subject: '季度会议邀请',
+        html: '<p>张三您好，欢迎参加会议。</p>',
+        inReplyTo: '<report-uid-2@example.org>',
+        references: ['<thread-root@company.com>', '<report-uid-2@example.org>'],
         attachments: [
           {
-            filename: 'interview-schedule.txt',
-            contentBase64: offerAttachmentBytes.toString('base64'),
+            filename: 'meeting-schedule.txt',
+            contentBase64: agendaBytes.toString('base64'),
             contentType: 'text/plain'
           },
           {
@@ -627,13 +627,13 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
         ]
       }
     })
-    expect(sent.accepted).toEqual(['zhangsan@candidate.cn', 'hiring-manager@company.com'])
+    expect(sent.accepted).toEqual(['zhangsan@example.org', 'manager@company.com'])
     expect(sent.rejected).toEqual([])
     expect(sent.response).toContain('250')
     expect(sent.messageId).toMatch(/^<.+@company\.com>$/)
     expect(smtp.receivedMessages).toHaveLength(1)
     expect(smtp.receivedMessages[0].rawData).toContain('Content-Type: text/html')
-    expect(smtp.receivedMessages[0].rawData).toContain('interview-schedule.txt')
+    expect(smtp.receivedMessages[0].rawData).toContain('meeting-schedule.txt')
     expect(smtp.receivedMessages[0].rawData).toContain('guide.bin')
     expect(JSON.stringify(sent)).not.toContain('vault-secret-password')
 
@@ -642,19 +642,19 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
       bindingId: 'binding-shared-mail',
       action: 'sendEmail',
       input: {
-        to: 'Candidate@Example.com',
+        to: 'Attendee@Example.com',
         cc: 'lead@company.com',
         bcc: 'audit@company.com',
-        subject: 'Offer Confirmation',
-        text: 'Welcome aboard!'
+        subject: 'Meeting Confirmation',
+        text: 'See you at the meeting!'
       }
     })
-    expect(sentSingleRecipient.accepted).toEqual(['candidate@example.com', 'lead@company.com', 'audit@company.com'])
+    expect(sentSingleRecipient.accepted).toEqual(['attendee@example.com', 'lead@company.com', 'audit@company.com'])
     expect(sentSingleRecipient.rejected).toEqual([])
     expect(sentSingleRecipient.response).toContain('250')
     expect(smtp.receivedMessages).toHaveLength(2)
     expect(smtp.receivedMessages[1].rcptTo).toEqual([
-      '<candidate@example.com>',
+      '<attendee@example.com>',
       '<lead@company.com>',
       '<audit@company.com>'
     ])
@@ -713,7 +713,7 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
         bindingId: 'binding-shared-mail',
         action: 'sendEmail',
         input: {
-          to: ['zhangsan@candidate.cn'],
+          to: ['zhangsan@example.org'],
           subject: 'Invalid Base64',
           text: 'Hello',
           attachments: [{ filename: 'bad.txt', contentBase64: '!!!invalid-base64!!!' }]
@@ -728,7 +728,7 @@ describe('MailConnectorStrategy.actions programmatic invocation over real TLS IM
         bindingId: 'binding-shared-mail',
         action: 'sendEmail',
         input: {
-          to: ['zhangsan@candidate.cn'],
+          to: ['zhangsan@example.org'],
           subject: 'Oversized Total Attachments',
           text: 'Hello',
           attachments: [

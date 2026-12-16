@@ -42,6 +42,14 @@ describe('MailConnectorStrategy', () => {
     for (const field of fields) {
       expect(['text', 'password']).toContain(field.type)
     }
+    expect(fields.find((field) => field.name === 'email')?.placeholder).toEqual({
+      en_US: 'ops@example.com',
+      zh_Hans: 'ops@example.com'
+    })
+    expect(fields.find((field) => field.name === 'senderName')?.placeholder).toEqual({
+      en_US: 'Operations Mail',
+      zh_Hans: '企业通知邮箱'
+    })
     const passwordField = fields.find((field) => field.name === 'password')
     expect(passwordField?.type).toBe('password')
     expect(passwordField?.secret).toBe(true)
@@ -62,10 +70,10 @@ describe('MailConnectorStrategy', () => {
       state: 'state-1',
       redirectUri: 'https://host.example/callback',
       values: {
-        email: 'hr@company.com',
-        username: 'hr-account@company.com',
+        email: 'ops@company.com',
+        username: 'ops-account@company.com',
         password: 'super-secret-password',
-        senderName: 'HR Recruiting',
+        senderName: 'Operations Mail',
         imapHost: 'imap.company.com',
         imapPort: '993',
         imapSecurity: 'SSL',
@@ -82,8 +90,8 @@ describe('MailConnectorStrategy', () => {
       throw new Error('Expected active status')
     }
     expect(connected.credential.profile).toEqual({
-      email: 'hr@company.com',
-      name: 'HR Recruiting',
+      email: 'ops@company.com',
+      name: 'Operations Mail',
       imapHost: 'imap.company.com',
       smtpHost: 'smtp.company.com',
       runtimeMiddleware: MAIL_RUNTIME_MIDDLEWARE_NAME
@@ -94,10 +102,10 @@ describe('MailConnectorStrategy', () => {
       credential: connected.credential
     })
     expect(resolved).toEqual({
-      email: 'hr@company.com',
-      username: 'hr-account@company.com',
+      email: 'ops@company.com',
+      username: 'ops-account@company.com',
       password: 'super-secret-password',
-      senderName: 'HR Recruiting',
+      senderName: 'Operations Mail',
       imapHost: 'imap.company.com',
       imapPort: 993,
       imapSecurity: 'tls',

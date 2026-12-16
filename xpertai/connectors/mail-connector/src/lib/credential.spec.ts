@@ -3,7 +3,7 @@ import { MailConnectorError } from './errors.js'
 
 describe('parseMailConnectorCredential', () => {
   const minimalValid = {
-    email: 'HR@Company.COM ',
+    email: 'OPS@Company.COM ',
     password: 'app-password-123',
     imapHost: 'imap.company.com',
     smtpHost: 'smtp.company.com'
@@ -12,8 +12,8 @@ describe('parseMailConnectorCredential', () => {
   it('applies standard defaults and normalizes email/username', () => {
     const parsed = parseMailConnectorCredential(minimalValid)
     expect(parsed).toEqual({
-      email: 'hr@company.com',
-      username: 'hr@company.com',
+      email: 'ops@company.com',
+      username: 'ops@company.com',
       password: 'app-password-123',
       imapHost: 'imap.company.com',
       imapPort: 993,
@@ -27,10 +27,10 @@ describe('parseMailConnectorCredential', () => {
 
   it('parses custom ports, security mode aliases, boolean strings, username, and senderName', () => {
     const parsed = parseMailConnectorCredential({
-      email: 'hr@company.com',
-      username: 'corp\\hr-bot',
+      email: 'ops@company.com',
+      username: 'corp\\ops-bot',
       password: ' secret ',
-      senderName: 'Company Recruiting',
+      senderName: 'Operations Mail',
       imapHost: '10.0.0.12',
       imapPort: '143',
       imapSecurity: 'STARTTLS',
@@ -40,10 +40,10 @@ describe('parseMailConnectorCredential', () => {
       allowSelfSignedCert: 'yes'
     })
     expect(parsed).toEqual({
-      email: 'hr@company.com',
-      username: 'corp\\hr-bot',
+      email: 'ops@company.com',
+      username: 'corp\\ops-bot',
       password: ' secret ',
-      senderName: 'Company Recruiting',
+      senderName: 'Operations Mail',
       imapHost: '10.0.0.12',
       imapPort: 143,
       imapSecurity: 'starttls',
@@ -83,7 +83,7 @@ describe('parseMailConnectorCredential', () => {
     expect(() => parseMailConnectorCredential({ ...minimalValid, allowSelfSignedCert: 'maybe' })).toThrow(
       /allowSelfSignedCert/
     )
-    expect(() => parseMailConnectorCredential({ ...minimalValid, senderName: 'HR\r\nBcc: evil@x.com' })).toThrow(
+    expect(() => parseMailConnectorCredential({ ...minimalValid, senderName: 'Ops\r\nBcc: evil@x.com' })).toThrow(
       /senderName/
     )
   })

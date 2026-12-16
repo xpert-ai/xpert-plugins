@@ -11,6 +11,8 @@ import {
   type ConnectorMultiAuthStrategy,
   type ConnectorRuntimeCredentialResolveInput
 } from '@xpert-ai/plugin-sdk'
+import en from '../locales/en.json' with { type: 'json' }
+import zh from '../locales/zh-Hans.json' with { type: 'json' }
 import { MAIL_CONNECTOR_ICON } from './branding.js'
 import {
   DEFAULT_ALLOW_SELF_SIGNED_CERT,
@@ -27,6 +29,10 @@ import { MailConnectorError } from './errors.js'
 import { createMailActions } from './mail-actions.js'
 import { MailProtocolService } from './mail-protocol.service.js'
 import { MailReferenceService } from './mail-reference.service.js'
+
+function localizedPlaceholder(key: keyof typeof en) {
+  return { en_US: en[key], zh_Hans: zh[key] }
+}
 
 @Injectable()
 @ConnectorStrategyKey(MAIL_CONNECTOR_PROVIDER)
@@ -67,7 +73,7 @@ export class MailConnectorStrategy implements ConnectorMultiAuthStrategy {
               label: { en_US: 'Email address', zh_Hans: '邮箱地址' },
               type: 'text',
               required: true,
-              placeholder: { en_US: 'hr@company.com', zh_Hans: 'hr@company.com' },
+              placeholder: localizedPlaceholder('email.placeholder'),
               description: {
                 en_US: 'Mailbox address used as the default sender and login account.',
                 zh_Hans: '用于默认发件人和登录账号的完整邮箱地址。'
@@ -101,7 +107,7 @@ export class MailConnectorStrategy implements ConnectorMultiAuthStrategy {
               label: { en_US: 'Sender display name (optional)', zh_Hans: '发件人显示名称（选填）' },
               type: 'text',
               required: false,
-              placeholder: { en_US: 'Company Recruiting', zh_Hans: '某某公司招聘组' },
+              placeholder: localizedPlaceholder('senderName.placeholder'),
               description: {
                 en_US: 'Optional display name shown to email recipients.',
                 zh_Hans: '发件时向收件人展示的发件人名称，选填。'

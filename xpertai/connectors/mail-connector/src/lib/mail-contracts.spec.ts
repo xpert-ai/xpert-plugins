@@ -17,15 +17,15 @@ import { mailAccountFingerprint, MailReferenceService } from './mail-reference.s
 import { base64WireLimit, inspectBodyStructure, sanitizeFilename } from './mime-utils.js'
 
 const credential = parseMailConnectorCredential({
-  email: 'HR@example.test',
+  email: 'OPS@example.test',
   password: ' private ',
   imapHost: ' IMAP.Example.Test ',
   smtpHost: ' SMTP.Example.Test '
 })
 const settings = normalizeMailSettings(credential)
 const form = {
-  email: ' HR@example.test ',
-  username: ' hr@example.test ',
+  email: ' OPS@example.test ',
+  username: ' ops@example.test ',
   imapHost: ' IMAP.example.test ',
   imapPort: ' 993 ',
   smtpHost: ' SMTP.example.test ',
@@ -99,7 +99,7 @@ describe('Mail Connector read and delivery contracts', () => {
   })
 
   it.each(['.pdf', '.docx', '.zip', '.PDF'])('keeps %s intact through RFC 2231 and UTF-16 boundaries', (suffix) => {
-    const file = '简历' + 'x'.repeat(177 - suffix.length) + '😀' + suffix
+    const file = '报告' + 'x'.repeat(177 - suffix.length) + '😀' + suffix
     expect(file.length).toBe(181)
     const [part] = inspectBodyStructure({
       type: 'application/octet-stream', disposition: 'attachment',
@@ -163,7 +163,7 @@ describe('Mail Connector read and delivery contracts', () => {
 
   it('binds message references and cursors to the account, folder, generation and UID without passwords', () => {
     const references = new MailReferenceService()
-    const locator = { folder: '招聘'.repeat(256), uidValidity: 1001, uid: 11 }
+    const locator = { folder: '通知'.repeat(256), uidValidity: 1001, uid: 11 }
     const messageRef = references.encodeMessage(locator, credential)
     const cursor = references.encodeCursor({ folder: 'INBOX', uidValidity: 1001, beforeUid: 11 }, credential)
     const raw = Buffer.from(messageRef, 'base64url').toString()
@@ -188,11 +188,11 @@ describe('Mail Connector read and delivery contracts', () => {
     const word = '=?UTF-8?B?' + Buffer.from('张三').toString('base64') + '?='
     expect(toAddressDtos('"张三, 研发" <zhang@example.test>')).toEqual([{ name: '张三, 研发', address: 'zhang@example.test' }])
     const message = { uid: 11, headers: Buffer.from(
-      'From: ' + word + ' <Zhang@example.test>\r\nReply-To: 团队: HR <hr@example.test>,\r\n 王五 <wang@example.test>;\r\n'
+      'From: ' + word + ' <Zhang@example.test>\r\nReply-To: 团队: Ops <ops@example.test>,\r\n 王五 <wang@example.test>;\r\n'
     ) } as FetchMessageObject
     const summary = mapMessageSummary('INBOX', 1, message, () => 'ref')
     expect(summary.from).toEqual([{ name: '张三', address: 'zhang@example.test' }])
-    expect(summary.replyTo).toEqual([{ name: 'HR', address: 'hr@example.test' }, { name: '王五', address: 'wang@example.test' }])
+    expect(summary.replyTo).toEqual([{ name: 'Ops', address: 'ops@example.test' }, { name: '王五', address: 'wang@example.test' }])
   })
 
   it.each([
