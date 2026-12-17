@@ -304,24 +304,44 @@ function parseXml(xml: string): Document {
   return document
 }
 
+function safeProviderText(value?: string | null): string | undefined {
+  if (!value || value.length > 2048) return undefined
+  const text = value.replace(/\s+/g, ' ').trim()
+  if (
+    !text ||
+    /[<>]|https?:\/\/|authorization|cookie|password|passwd|token|secret|api[ _-]?key|connection[ _-]?string|\b(?:pwd|bearer|basic|select)\b|(?:user(?:[ _-]?(?:name|id))?|uid|account|login)\s*[:=]/i.test(
+      text
+    )
+  )
+    return undefined
+  return text.slice(0, 240)
+}
+
 function throwForXmlaFault(document: Document): void {
   const fault = findElements(document, 'Fault')[0]
-  const providerErrors = findElements(document, 'Error')
-    .filter((element) => element.namespaceURI !== XML_SCHEMA_NAMESPACE)
-    .map(
-      (element) => element.getAttribute('Description') ?? element.getAttribute('description') ?? textContent(element)
+  const errors = findElements(document, 'Error').filter((element) => {
+    const parent = element.parentNode
+    return (
+      parent &&
+      isElement(parent) &&
+      ['detail', 'Detail', 'Messages', 'root', 'Cell'].includes(parent.localName) &&
+      element.namespaceURI !== XML_SCHEMA_NAMESPACE
     )
-    .filter((message): message is string => Boolean(message))
-
-  if (!fault && providerErrors.length === 0) {
-    return
-  }
-
-  const faultCode = fault ? (descendantText(fault, 'faultcode') ?? providerErrors[0]) : providerErrors[0]
-  const faultMessage = fault
-    ? (descendantText(fault, 'faultstring') ?? providerErrors.join('; '))
-    : providerErrors.join('; ')
-  throw new XmlaSoapFaultError(faultMessage || 'XMLA server returned a SOAP fault', faultCode, providerErrors)
+  })
+  if (!fault && !errors.length) return
+  const details = errors
+    .slice(0, 4)
+    .map((element) =>
+      safeProviderText(
+        element.getAttribute('Description') ?? element.getAttribute('description') ?? textContent(element)
+      )
+    )
+    .filter((message): message is string => !!message)
+  const code = safeProviderText((fault && descendantText(fault, 'faultcode')) || errors[0]?.getAttribute('ErrorCode'))
+  const reason = fault && safeProviderText(descendantText(fault, 'faultstring'))
+  const description = fault && safeProviderText(descendantText(fault, 'desc'))
+  const message = [...new Set([...details, description, reason].filter(Boolean))].join(' | ').slice(0, 512)
+  throw new XmlaSoapFaultError(message || 'XMLA server returned a SOAP fault', code, details)
 }
 
 function readFieldDefinitions(document: Document): XmlaFieldDefinition[] {

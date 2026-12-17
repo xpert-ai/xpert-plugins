@@ -675,3 +675,43 @@ describe('@xpert-ai/plugin-xmla', () => {
     await expect(result).rejects.toBeInstanceOf(XmlaSoapFaultError)
   })
 })
+
+describe('XMLA variable discovery and provider diagnostics', () => {
+  it('excludes provider credentials and oversized diagnostics from discovery errors', () => {
+    expect(() =>
+      parseXmlaRowset(
+        '<Envelope><Body><Fault><faultstring>Missing period</faultstring><detail>' +
+          '<Error Description="access_token=example"/><Error Description="User ID=sample"/>' +
+          '<Error Description="' +
+          'x'.repeat(2049) +
+          '"/></detail></Fault></Body></Envelope>'
+      )
+    ).toThrow(/^Missing period$/)
+  })
+  const payload = { catalog: 'BW', cube: 'INV' }
+  const query = { capability: 'xmla.metadata', operation: 'discover', payload }
+  const fixture = (problem?: Error) => {
+    const runner = createRunner(new FakeXmlaHttpClient(() => httpResponse('')))
+    const discover = jest.spyOn(runner, 'discover').mockImplementation(async (type) => {
+      if (type === 'MDSCHEMA_SAP_VARIABLES' && problem) throw problem
+      if (type === 'MDSCHEMA_CUBES') return { fields: [], rows: [{ CATALOG_NAME: 'BW', CUBE_NAME: 'INV' }] }
+      return { fields: [], rows: [] }
+    })
+    return { runner, discover }
+  }
+  it.each([
+    undefined,
+    new XmlaSoapFaultError('Unsupported rowset', '404', ['MDSCHEMA_SAP_VARIABLES not found']),
+    new Error('timeout'),
+    new XmlaSoapFaultError('Denied', '403', ['MDSCHEMA_SAP_VARIABLES access denied'])
+  ])('uses only the XMLA variable rowset for the selected cube %#', async (error) => {
+    const { runner, discover } = fixture(error)
+    const result = await runner.queryCapability(query)
+    expect(discover).toHaveBeenCalledWith(
+      'MDSCHEMA_SAP_VARIABLES',
+      expect.objectContaining({ restrictions: { CATALOG_NAME: 'BW', CUBE_NAME: 'INV' } })
+    )
+    expect(discover).not.toHaveBeenCalledWith('SAP_VARIABLES', expect.anything())
+    expect(result.warnings.map((w) => w.code)).toEqual(error ? ['SAP_VARIABLES_UNAVAILABLE'] : [])
+  })
+})

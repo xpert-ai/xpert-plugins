@@ -144,7 +144,8 @@ export async function discoverXmlaOlapMetadata(
   discover: XmlaDiscover,
   request: XmlaOlapMetadataRequest,
   dataSourceInfo?: string,
-  catalogDiscovery: XmlaCatalogDiscoveryMode = 'catalogs'
+  catalogDiscovery: XmlaCatalogDiscoveryMode = 'catalogs',
+  variableRowset: string = XMLA_DISCOVER_REQUEST.sapVariables
 ): Promise<XmlaOlapMetadata> {
   const warnings: XmlaOlapMetadataWarning[] = []
   const properties = (catalog?: string): XmlaRequestItems => ({
@@ -184,7 +185,7 @@ export async function discoverXmlaOlapMetadata(
         uniqueBy(cubeRows, (row) => requireXmlaString(row, 'CUBE_NAME')).map(async (cubeRow) => {
           const cube = cubeFromRow(catalog, cubeRow, dataSourceInfo)
           if (!request.cube) return cube
-          return discoverCubeMetadata(discover, cube, request, properties(catalog), warnings)
+          return discoverCubeMetadata(discover, cube, request, properties(catalog), warnings, variableRowset)
         })
       )
       return {
@@ -215,7 +216,8 @@ async function discoverCubeMetadata(
   cube: XmlaOlapCubeMetadata,
   request: XmlaOlapMetadataRequest,
   properties: XmlaRequestItems,
-  warnings: XmlaOlapMetadataWarning[]
+  warnings: XmlaOlapMetadataWarning[],
+  variableRowset: string
 ): Promise<XmlaOlapCubeMetadata> {
   const restrictions = { CATALOG_NAME: cube.catalog, CUBE_NAME: cube.uniqueName }
   const [dimensions, hierarchies, levels, measures] = await Promise.all([
@@ -241,7 +243,7 @@ async function discoverCubeMetadata(
       ? []
       : await optionalRows(
           discover,
-          XMLA_DISCOVER_REQUEST.sapVariables,
+          variableRowset,
           properties,
           restrictions,
           warnings,
@@ -407,7 +409,7 @@ function variableFromRow(row: XmlaRow): XmlaOlapVariableMetadata {
     technicalName: uniqueName,
     caption: firstText(row, 'VARIABLE_CAPTION') ?? uniqueName,
     description: firstText(row, 'DESCRIPTION'),
-    uid: firstText(row, 'VARIABLE_UID'),
+    uid: firstText(row, 'VARIABLE_UID', 'VARIABLE_GUID'),
     variableType: variableType(row.VARIABLE_TYPE),
     selectionType: selectionType(row.VARIABLE_SELECTION_TYPE),
     dataType: scalarText(row.DATA_TYPE),

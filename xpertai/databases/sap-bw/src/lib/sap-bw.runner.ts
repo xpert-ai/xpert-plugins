@@ -61,6 +61,10 @@ export class SapBwRunner extends XMLARunner {
     }
   }
 
+  protected override get metadataVariableRowset(): string {
+    return SAP_BW_VARIABLES_REQUEST
+  }
+
   protected override get metadataCatalogDiscovery(): 'catalogs' | 'cubes' {
     return this.options.catalog_discovery ?? 'catalogs'
   }

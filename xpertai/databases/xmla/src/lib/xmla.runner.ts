@@ -299,8 +299,13 @@ export class XMLARunner implements DBQueryRunner {
       (requestType, options) => this.discover(requestType, options),
       request,
       this.options.data_source_info,
-      this.metadataCatalogDiscovery
+      this.metadataCatalogDiscovery,
+      this.metadataVariableRowset
     )
+  }
+
+  protected get metadataVariableRowset(): string {
+    return XMLA_DISCOVER_REQUEST.sapVariables
   }
 
   protected get metadataCatalogDiscovery(): XmlaCatalogDiscoveryMode {

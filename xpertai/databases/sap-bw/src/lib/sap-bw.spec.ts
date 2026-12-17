@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
 import { AxiosHeaders } from 'axios'
 import type { AxiosRequestConfig, AxiosResponse } from 'axios'
 import { DATASOURCE_STRATEGY } from '@xpert-ai/plugin-sdk'
@@ -80,7 +81,7 @@ describe('@xpert-ai/plugin-sap-bw', () => {
   it('exports aligned database plugin metadata', () => {
     expect(plugin.meta).toMatchObject({
       name: '@xpert-ai/plugin-sap-bw',
-      version: '0.0.2',
+      version: JSON.parse(readFileSync(__dirname + '/../../package.json', 'utf8')).version,
       level: 'organization',
       category: 'database'
     })
@@ -361,4 +362,28 @@ describe('@xpert-ai/plugin-sap-bw', () => {
       })
     ])
   })
+})
+
+it('discovers mandatory BW variables through the metadata capability', async () => {
+  const runner = new SapBwRunner(options, () => new FakeSapBwClient())
+  const discover = jest.spyOn(runner, 'discover').mockImplementation(async (type) => ({
+    fields: [],
+    rows:
+      type === 'MDSCHEMA_CUBES'
+        ? [{ CATALOG_NAME: 'BW', CUBE_NAME: 'INV' }]
+        : type === 'SAP_VARIABLES'
+        ? [{ VARIABLE_NAME: '[END]', VARIABLE_ENTRY_TYPE: 1, VARIABLE_GUID: 'v1' }]
+        : []
+  }))
+  const result = await runner.queryCapability({
+    capability: 'xmla.metadata',
+    operation: 'discover',
+    payload: { catalog: 'BW', cube: 'INV' }
+  })
+  expect(result.catalogs[0].cubes[0].variables).toMatchObject([{ uniqueName: '[END]', mandatory: true, uid: 'v1' }])
+  expect(discover).toHaveBeenCalledWith(
+    'SAP_VARIABLES',
+    expect.objectContaining({ restrictions: { CATALOG_NAME: 'BW', CUBE_NAME: 'INV' } })
+  )
+  expect(discover).not.toHaveBeenCalledWith('MDSCHEMA_SAP_VARIABLES', expect.anything())
 })
