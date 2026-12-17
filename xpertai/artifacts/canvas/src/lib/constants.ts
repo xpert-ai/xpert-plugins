@@ -9,8 +9,16 @@ export const CANVAS_FEATURE = 'canvas'
 export const CANVAS_AGENT_CAPABILITY = 'agent-canvas'
 export const CANVAS_WORKBENCH_CAPABILITY = 'canvas-workbench'
 export const CANVAS_TEMPLATE_CAPABILITY = 'canvas-assistant-template'
+export const CANVAS_BOARD_VIEW_KEY = 'canvas_board'
 export const CANVAS_WORKBENCH_VIEW_KEY = 'canvas_workbench'
 export const CANVAS_REMOTE_ENTRY_KEY = 'canvas-workbench'
+export const CANVAS_CONTENT = 'canvas.documents'
+export const PROJECT_VIEWER_TYPE = 'canvas_project_readonly_viewer'
+export const BOARD_SNAPSHOT_TYPE = 'canvas_board_snapshot'
+export const BOARD_SHARE_KEY = 'public-snapshot'
+export const boardSnapshotSource = (resourceId: string) => ({
+  pluginName: CANVAS_PLUGIN_NAME, resourceType: BOARD_SNAPSHOT_TYPE, resourceId
+})
 export const CANVAS_ARTIFACT_RESOURCE_TYPE = 'canvas_readonly_viewer'
 export const CANVAS_ARTIFACT_SHARE_KEY = 'readonly-default'
 export const CANVAS_ARTIFACT_EXPORT_QUEUE = 'canvas.artifact-export'

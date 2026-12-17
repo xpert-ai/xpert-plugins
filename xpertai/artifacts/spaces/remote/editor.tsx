@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import { t, useLocale, i18n } from './i18n'
 import { Button, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@xpert-ai/plugin-shadcn-ui'
 import React, { useEffect, useRef, useState } from 'react'
@@ -122,7 +123,7 @@ export function PageEditor({ itemId, onSelect, onSaved, onReload, onStatus }: { 
   function add() {
     if (!editable) return
     const node = new Y.Map<string | Y.Text>()
-    node.set('id', crypto.randomUUID()); node.set('kind', 'paragraph'); node.set('text', new Y.Text())
+    node.set('id', createSecureUuid()); node.set('kind', 'paragraph'); node.set('text', new Y.Text())
     blocksArray().push([node])
   }
   return <section className="editor" aria-label={t('editor.label')}>

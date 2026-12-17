@@ -16,6 +16,26 @@ Use Canvas when a conversation needs a shared visual surface: project planning b
 - Live collaborator and Agent presence, plus explicit versions and viewport snapshot images stored in the Xpert workspace for visual inspection.
 - Human-controlled Artifact sharing: queue a strongly-bound tldraw revision/page, render it in the platform sandbox-browser pool, and publish a self-contained read-only viewer; this never creates a Canvas version or a duplicate publication model.
 
+## Spaces project library
+
+Enable both system plugins and set Canvas `projectLibraryMode` to `create`. Restart the API, then choose **Project → Library → New → Whiteboard**. Boards can be created in folders and reopened from the Whiteboard category or a project link without an Assistant. In ChatKit, select a bound project and open the board from Spaces. The catalog opens a dedicated on-demand board editor (`canvas__canvas_board`) whether or not the Assistant has Canvas tools. The full Canvas workbench stays independent. To draw on the original, enable both Spaces and Canvas middleware on the bound Assistant. Spaces stores the catalog reference. Canvas uses the platform Yjs document for collaboration. The saved indicator waits for the write acknowledgement. Keep the window open until pending changes sync after a disconnection.
+
+For local development with ChatKit’s sandboxed `about:srcdoc` iframe, run `pnpm build:local` in the Canvas package, then load that workspace build without rebuilding it. The iframe has no localhost hostname. The separate development assets are excluded from the npm package, ignored in production and removed on the next normal build. Use a valid `TLDRAW_LICENSE_KEY` or `XPERT_TLDRAW_LICENSE_KEY` for production.
+
+Project owners, managers and editors can create and edit boards in an active project. Members have read access. Only owners and managers can publish, replace or revoke a public snapshot. Anonymous visitors with the link can see only the published image.
+
+The default mode is `off`. Use `view` to stop new creation while keeping access and editing on existing boards. Mode `off` disables the project entry and public viewer while retaining data. Revoke links before disabling if they must remain invalid after reactivation.
+
+### Public snapshots
+
+The host and SDK must support `sharing.projectAccess = 'public-snapshot'` and `ArtifactShareInput.expectedActiveLinkId`. For local builds follow [local platform packages](../../../docs/local-platform-packages.md). Before release, update the SDK peer and development dependencies and lockfile to a published version with both additions.
+
+The platform owns the image, fixed Artifact version and public link. Configure a reachable HTTPS origin with the platform's `PUBLIC_BASE_URL` or `ARTIFACTS_PUBLIC_BASE_URL`. Static snapshots default to the API origin. Only loopback permits HTTP. Forward `/artifacts/share/:slug` to the API and redact the path in proxy logs. Project HTML exports cannot create a second public link.
+
+After confirmation, the browser renders every shape on the current page, including shapes outside the viewport. The server checks management access, board identity, revision, page and image format. It re-encodes the PNG and trusts the pixels submitted by the manager without rerendering the scene. Input is limited to 8 MiB of base64, 4096 pixels per side and 8 million pixels total. The viewer receives no scene records, other pages or collaboration session.
+
+Each board has at most one active public snapshot. A project link preserves project permissions. Owners and managers can reopen the dialog to copy the current link. Republishing invalidates the previous link. Later edits stay private. Revocation blocks future requests but cannot recall an image already displayed or saved.
+
 ## Screenshot Slots
 
 Add product screenshots here when they are ready. Suggested paths are only placeholders.
@@ -34,7 +54,7 @@ Add product screenshots here when they are ready. Suggested paths are only place
 3. Select a frame, image holder, annotation, or other shape and ask Canvas Assistant to act on that context.
 4. Let the Agent inspect a summary, list only the records needed for the next decision, and submit bounded stages; accepted Yjs updates appear in the open Workbench immediately.
 5. A human saves an explicit version from the Workbench version panel when a review milestone is reached, then restores or compares versions later.
-6. A human can open Share—or explicitly ask an Agent—to publish a fixed Artifact snapshot or keep one stable link on the latest explicitly published Artifact content. Public links require explicit confirmation.
+6. For personal boards, a human can open Share—or explicitly ask an Agent—to publish a fixed Artifact snapshot or keep one stable link on the latest explicitly published Artifact content. Public links require explicit confirmation.
 
 ## How Canvas Fits Into Xpert
 
@@ -67,6 +87,12 @@ Add product screenshots here when they are ready. Suggested paths are only place
 pnpm test
 pnpm build
 ```
+
+### Local browser acceptance
+
+With `XPERT_PLATFORM_PATH` set to the host checkout and Playwright Chromium installed there, run `node scripts/test-board-image.mjs`. This offline test checks that two offscreen Chinese labels appear in the exported PNG and that the live selection and camera stay unchanged. ChatKit's sandbox renders a read-only copy of the current page with system font fallbacks. Embedded iframes and videos cannot be published with this renderer.
+
+Run `node scripts/project-whiteboard-acceptance.mjs` on macOS with the source host and its Playwright Chromium installed. Set `XPERT_PLATFORM_PATH` to the host checkout and `CANVAS_E2E_FIXTURE` to a private JSON file with mode 0600. Use an isolated project with `org`, `project` and `users` fields. Each of `users.owner`, `users.editor` and `users.reader` supplies an `email` with a password in the `xpert-spaces-test-password` Keychain service. The reader has the member role. The script defaults to local API port 3333 and Cloud port 4300. Override these with `XPERT_API_URL` and `XPERT_WEB_URL`. Use the Chinese UI and set the public origin to the same API origin. The test creates a board, checks simultaneous edits and member access, publishes a synthetic image and revokes its link. It leaves the board in the fixture project.
 
 ### Collaboration lifecycle compatibility
 

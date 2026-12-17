@@ -1,3 +1,4 @@
+import { ProjectBoard } from './project-board.js'
 import { CanvasHeader, type HeaderPanel } from './canvas-header.js'
 import { CanvasDocumentPicker } from './canvas-document-picker.js'
 import { CanvasConversion } from './canvas-conversion.js'
@@ -85,7 +86,6 @@ import {
   invokeClientCommand,
   isObject as isRemoteObject,
   notify,
-  post,
   reportResize,
   requestData,
   setRuntimeText,
@@ -259,6 +259,9 @@ injectStyles()
 
 function App() {
   const [context, setContext] = React.useState<RemoteBridgeContext | null>(null)
+  const manifest = context?.manifest
+  const project = isRemoteObject(manifest) && (manifest.hostType === 'project' ||
+    (manifest.hostType === 'agent' && isRemoteObject(manifest.activation) && manifest.activation.projectResource === true))
   const [documents, setDocuments] = React.useState<DocumentItem[]>([])
   const [detail, setDetail] = React.useState<DetailPayload | null>(null)
   const [selectedId, setSelectedId] = React.useState('')
@@ -453,7 +456,7 @@ function App() {
   }, [selectedId])
 
   React.useEffect(() => {
-    startRemoteBridge(setContext, (event) => {
+    const stopBridge = startRemoteBridge(setContext, (event) => {
       const toolEvent = normalizeCanvasToolEvent(event)
       if (!toolEvent.matched) {
         canvasWorkbenchDebug.info('toolEvent.ignored', { ...toolEvent })
@@ -494,8 +497,8 @@ function App() {
         })
       )
     })
-    post('ready')
     return () => {
+      stopBridge()
       if (autosaveTimerRef.current !== null) {
         window.clearTimeout(autosaveTimerRef.current)
         autosaveTimerRef.current = null
@@ -506,7 +509,7 @@ function App() {
   React.useEffect(() => () => stopCollaboration(), [stopCollaboration])
 
   React.useEffect(() => {
-    if (!context) {
+    if (!context || project) {
       return
     }
     const changedScope = viewIdentityRef.current !== undefined && viewIdentityRef.current !== context.viewIdentity
@@ -1478,6 +1481,10 @@ function App() {
     activeArtifactShare.revision === getDetailWorkingCopyRevision(detail)
   )
 
+  if (context && project) return <ProjectBoard key={context.viewIdentity + ':' + String(context.initialQuery?.selectionId)} context={context}
+    assets={canvasTldrawAssetUrls} locale={tldrawLocale} scheme={hostColorScheme}
+    descriptor={toCollaborationDescriptor} apply={applyRemoteSnapshotToEditor} />
+
   return (
     <TooltipProvider delayDuration={250}>
       <div
@@ -1968,7 +1975,8 @@ function toCollaborationDescriptor(value: RemotePayloadValue | undefined, docume
   const object = asPayloadObject(value)
   const actorValue = asPayloadObject(object.actor)
   const actorType = actorValue.actorType === 'agent' || actorValue.actorType === 'system' ? actorValue.actorType : 'user'
-  const access = object.access === 'read' ? 'read' : 'write'
+  const access = object.access
+  if (access !== 'read' && access !== 'write') throw new Error('canvas.invalid_access')
   const descriptor: CanvasCollaborationDescriptor = {
     sessionId: requireRemoteString(object, 'sessionId'),
     clientKey: requireRemoteString(object, 'clientKey'),

@@ -1,6 +1,8 @@
+import { ProjectAccessRuntimeCapability } from '@xpert-ai/plugin-sdk'
 import 'reflect-metadata'
 
 jest.mock('@xpert-ai/plugin-sdk', () => ({
+  ProjectAccessRuntimeCapability: { id: 'platform.project.access' },
   pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`,
   CollaborationRuntimeCapability: { id: 'platform.collaboration' },
   SandboxJobsRuntimeCapability: { id: 'platform.sandbox-jobs' },
@@ -46,10 +48,18 @@ describe('CanvasArtifactExportService', () => {
     }
   }
 
+  it('denies project PUBLIC before queueing an HTML export', async () => {
+    const fixture = createFixture(snapshot)
+    await expect(fixture.service.requestPublish(scope, {
+      documentId: 'document-1', accessMode: 'public_link', userConfirmedPublicLink: true, baseRevision: 5
+    })).rejects.toThrow(/public snapshot/)
+    expect(fixture.queue.enqueue).not.toHaveBeenCalled()
+  })
+
   it('checks Action and pool health before persisting, stages a portable snapshot, and queues only the export id', async () => {
     const fixture = createFixture(snapshot)
     const result = await fixture.service.requestPublish(scope, {
-      documentId: 'document-1', accessMode: 'public_link', targetMode: 'version', userConfirmedPublicLink: true,
+      documentId: 'document-1', accessMode: 'organization_all', targetMode: 'version', userConfirmedPublicLink: true,
       baseRevision: 5, pageId: 'page:page'
     })
 
@@ -69,7 +79,7 @@ describe('CanvasArtifactExportService', () => {
   it('rejects a stale collaboration sequence before creating export state', async () => {
     const fixture = createFixture(snapshot)
     await expect(fixture.service.requestPublish(scope, {
-      documentId: 'document-1', accessMode: 'public_link', userConfirmedPublicLink: true, baseRevision: 4, pageId: 'page:page'
+      documentId: 'document-1', accessMode: 'organization_all', userConfirmedPublicLink: true, baseRevision: 4, pageId: 'page:page'
     })).rejects.toThrow(/current revision 5/i)
     expect(fixture.exportRepository.save).not.toHaveBeenCalled()
     expect(fixture.queue.enqueue).not.toHaveBeenCalled()
@@ -230,7 +240,9 @@ describe('CanvasArtifactExportService', () => {
       deleteFile: jest.fn()
     }
     const registry = {
-      get: (capability: unknown) => capability === CollaborationRuntimeCapability
+      get: (capability: unknown) => capability === ProjectAccessRuntimeCapability
+        ? { assertAssistant: async () => ({}), assertManage: async () => ({ projectId: 'project-1', role: 'owner', canManage: true, archived: false }) }
+        : capability === CollaborationRuntimeCapability
         ? collaboration
         : capability === SandboxJobsRuntimeCapability
           ? sandboxJobs

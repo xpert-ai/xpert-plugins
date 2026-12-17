@@ -12,6 +12,8 @@ export type CanvasActionType =
   | 'status_updated'
   | 'version_restored'
   | 'version_deleted'
+  | 'public_snapshot_published'
+  | 'public_snapshot_revoked'
   | 'artifact_published'
   | 'artifact_share_revoked'
   | 'artifact_share_failed'

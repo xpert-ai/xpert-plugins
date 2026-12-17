@@ -2,7 +2,7 @@ import { contentBackup } from './content-backup.js'
 import { ConflictException, Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Repository } from 'typeorm'
-import { Space, SpaceResourcePlacement } from './entities.js'
+import { Space, SpaceItem, SpaceResourcePlacement } from './entities.js'
 import { SpaceAccess } from './access.js'
 import { SpacesService } from './spaces.js'
 import { scoped } from './domain.js'
@@ -41,7 +41,9 @@ export class SpaceCatalog {
     const [types, editors] = await Promise.all([this.api.types(scope), this.runtime.require(ContentEditorsRuntimeCapability).list(scope)])
     // A file type can be browsable without supporting catalog.create. Keep creation
     // eligibility separate from navigation, using registered models rather than labels.
-    return types.filter(type => type.creatable !== false || editors.some(editor => editor.kind === 'file'
+    return types.filter(type => type.creatable !== false || editors.some(editor => editor.kind === 'resource'
+      ? editor.supports.some(model => model.typeId === type.typeId && model.modelId === type.modelId)
+      : editor.kind === 'file'
       && editor.resourceType?.typeId === type.typeId && editor.resourceType.modelId === type.modelId))
   }
   async attach(actor: SpaceActor, contentId: string, parentId: string | null) {
@@ -82,18 +84,55 @@ export class SpaceCatalog {
     await this.place(actor, space.id, item.contentId, input.parentId ?? null)
     return item
   }
+  private readonly creating = new Map<string, ReturnType<SpaceCatalog['createOnce']>>()
+
   async create(actor: SpaceActor, input: z.infer<typeof catalogCreate>) {
+    // A burst of identical submissions should not allocate a connection per waiter.
+    // Persistent deduplication and conflict checks still belong to the catalog/provider.
+    const key = JSON.stringify([actor.tenantId, actor.organizationId, actor.userId, actor.projectId, actor.assistantId,
+      input.requestId, input.providerKey, input.implementationKey, input.title, input.templateId, input.parentId])
+    const pending = this.creating.get(key)
+    if (pending) {
+      const receipt = await pending
+      const current = await this.api.get({ ...this.scope(actor), contentId: receipt.contentId })
+      return 'placementPending' in receipt ? { ...current, placementPending: true } : current
+    }
+    const request = this.createOnce(actor, input)
+    this.creating.set(key, request)
+    try { return await request } finally { this.creating.delete(key) }
+  }
+
+  private async createOnce(actor: SpaceActor, input: z.infer<typeof catalogCreate>) {
     const space = await this.spaces.workspace(actor)
     await this.parent(actor, space.id, input.parentId ?? null, true)
     const item = await this.api.create({ ...this.scope(actor), ...input })
-    await this.place(actor, space.id, item.contentId, input.parentId ?? null)
+    try {
+      await this.place(actor, space.id, item.contentId, input.parentId ?? null)
+    } catch {
+      // Creation already committed. Revalidate read access before returning the receipt.
+      const current = await this.api.get({ ...this.scope(actor), contentId: item.contentId })
+      return { ...current, placementPending: true }
+    }
     return item
   }
   private async place(actor: SpaceActor, spaceId: string, contentId: string, parentId: string | null) {
-    // Idempotent creation/copy does not reset a resource that someone has already moved.
+    // Recheck permissions after creation, before taking a connection for the row lock.
+    // Inside this transaction all folder checks must use that same connection.
+    await this.parent(actor, spaceId, parentId, true)
     await this.placements.manager.transaction(async manager => {
-      await manager.getRepository(Space).findOneOrFail({ where: { ...scoped(actor), id: spaceId }, lock: { mode: 'pessimistic_write' } })
-      await this.parent(actor, spaceId, parentId, true)
+      await manager.getRepository(Space).findOneOrFail({ where: { ...scoped(actor), id: spaceId,
+        projectId: actor.projectId, deleted: false }, lock: { mode: 'pessimistic_write' } })
+      const seen = new Set<string>()
+      let cursor = parentId
+      while (cursor) {
+        if (seen.has(cursor)) throw new ConflictException('spaces.version_conflict')
+        seen.add(cursor)
+        const folder = await manager.getRepository(SpaceItem).findOneByOrFail({ ...scoped(actor),
+          id: cursor, spaceId, kind: 'folder', deleted: false })
+        if (folder.syncStatus === 'pending') throw new ConflictException('spaces.version_conflict')
+        cursor = folder.parentId
+      }
+      // An idempotent retry must not reset an item that someone has already moved.
       await manager.getRepository(SpaceResourcePlacement).createQueryBuilder().insert().values({ ...scoped(actor), spaceId,
         contentId, parentId }).orIgnore().execute()
     })

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
     "rootDir": "src",
@@ -22,7 +23,7 @@
     "skipLibCheck": true,
     "importHelpers": true
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/locales/*.json", "src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
   "references": [
     {

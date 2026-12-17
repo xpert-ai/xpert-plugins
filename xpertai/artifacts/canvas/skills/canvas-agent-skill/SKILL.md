@@ -31,7 +31,7 @@ Before creating a new Canvas, call `canvas_list_typography_presets` and map the 
 9. Do not claim a canvas was saved unless the tool call succeeded. Tool results are the source of truth.
 10. Do not route logic from display text or localized labels. Use explicit fields such as `selection.type`, `selectedShapeIds`, `kind`, `status`, and `sourceType`.
 11. When the user asks what is currently visible, asks you to follow markups, asks for layout critique, or asks for image edits based on annotations, call `view_image` first with `env.canvasSnapshotImagePath` from trusted Workbench context.
-12. Call `canvas_publish_artifact_link` only after the user asks to share and, for `public_link`, explicitly confirms public access. Read `canvas_get_document` immediately before publishing and pass its current `workingCopyRevision` and `snapshotChecksum`. The tool waits for the asynchronous Canvas export and returns the usable link. Use `canvas_revoke_artifact_link` only when the user asks to revoke the active share.
+12. For project whiteboards, only owners and managers can publish or revoke PUBLIC snapshots in the board dialog. The HTML tools support only `organization_all` or `workspace_all` in a project. Call `canvas_publish_artifact_link` only after the user asks to share and, for `public_link`, explicitly confirms public access. Read `canvas_get_document` immediately before publishing and pass its current `workingCopyRevision` and `snapshotChecksum`. The tool waits for the asynchronous Canvas export and returns the usable link. Use `canvas_revoke_artifact_link` only when the user asks to revoke the active share.
 
 ## Progressive Read And Staged Write Flow
 
@@ -238,7 +238,7 @@ Record a failed generation, validation, import, inspection, image insertion, or 
 
 ### `canvas_publish_artifact_link`
 
-Publish or reuse a governed, read-only Canvas Artifact link without creating a Canvas version. Required inputs: `documentId` and the latest `baseRevision` from `canvas_get_document`. Pass `baseSnapshotChecksum` when available and `pageId` to select a page; otherwise the first page is published. Optional `accessMode` values are `public_link`, `organization_all`, and `workspace_all`; optional `targetMode` values are `version` and `latest`. Public access requires `userConfirmedPublicLink: true` only after explicit user confirmation. The tool waits for the sandbox export and returns the usable `shareUrl`.
+Publish or reuse a governed, read-only Canvas Artifact link without creating a Canvas version. Required inputs: `documentId` and the latest `baseRevision` from `canvas_get_document`. Pass `baseSnapshotChecksum` when available and `pageId` to select a page; otherwise the first page is published. For project HTML exports explicitly choose `organization_all` or `workspace_all`. Personal exports also support `public_link`. Optional `targetMode` values are `version` and `latest`. Public access requires `userConfirmedPublicLink: true` only after explicit user confirmation. The tool waits for the sandbox export and returns the usable `shareUrl`.
 
 ### `canvas_revoke_artifact_link`
 

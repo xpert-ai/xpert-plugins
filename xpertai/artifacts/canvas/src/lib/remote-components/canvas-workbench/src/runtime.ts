@@ -36,6 +36,13 @@ const pending = new Map<string, { resolve: (value: RemoteResponse) => void; reje
 
 let instanceId: string | null = null
 let requestSequence = 0
+let scopeRevision: number | undefined
+let closeHandler: ((resourceId: string) => Promise<boolean>) | undefined
+
+export function onPrepareClose(handler: typeof closeHandler) {
+  closeHandler = handler
+  return () => { if (closeHandler === handler) closeHandler = undefined }
+}
 let runtimeText = {
   requestTimeout: 'Request timed out',
   remoteRequestFailed: 'Remote request failed',
@@ -76,6 +83,7 @@ export function post(type: string, body?: RemotePayloadObject, transfer?: Transf
         channel: CHANNEL,
         protocolVersion: VERSION,
         instanceId,
+        scopeRevision,
         type
       },
       body || {}
@@ -193,6 +201,14 @@ export function setRuntimeText(nextText: Partial<typeof runtimeText>) {
 
 export function startRemoteBridge(setContext: (context: RemoteBridgeContext) => void, handleHostEvent: (event: RemotePayloadValue | undefined) => void) {
   let currentContext: RemoteBridgeContext | null = null
+  // Opening the first conversation can temporarily block init while ChatKit
+  // revalidates the frame. Only announce readiness again, never replay a request.
+  let readyTimer: ReturnType<typeof setTimeout> | undefined
+  let attempts = 0
+  function announceReady() {
+    post('ready')
+    if (++attempts < 60) readyTimer = setTimeout(announceReady, 1000)
+  }
 
   function applyRemoteTheme(theme: RemotePayloadValue | undefined) {
     const remoteUi = (window as RemoteUIWindow).XpertRemoteUI
@@ -210,7 +226,7 @@ export function startRemoteBridge(setContext: (context: RemoteBridgeContext) => 
     setTimeout(reportResize, 0)
   }
 
-  window.addEventListener('message', (event) => {
+  function receive(event: MessageEvent) {
     if (event.source !== parent) return
     const message = event.data as RemoteMessage
     if (!isObject(message) || message.channel !== CHANNEL || message.protocolVersion !== VERSION) {
@@ -218,7 +234,10 @@ export function startRemoteBridge(setContext: (context: RemoteBridgeContext) => 
     }
 
     if (message.type === 'init') {
-      instanceId = typeof message.instanceId === 'string' ? message.instanceId : null
+      if (typeof message.instanceId !== 'string' || !message.instanceId) return
+      clearTimeout(readyTimer)
+      instanceId = message.instanceId
+      scopeRevision = typeof message.scopeRevision === 'number' ? message.scopeRevision : undefined
       setCanvasDebugHostConfig(message.debug)
       const viewIdentity = `${instanceId}:${String(message.scopeRevision ?? 0)}`
       if (currentContext?.viewIdentity && currentContext.viewIdentity !== viewIdentity) {
@@ -254,6 +273,26 @@ export function startRemoteBridge(setContext: (context: RemoteBridgeContext) => 
       return
     }
 
+    if (message.type === 'hostEvent' && isObject(message.event) && message.event.type === 'view.context.changed' &&
+        isObject(message.event.data) && typeof message.event.data.revision === 'number' && message.event.data.revision > (scopeRevision ?? -1)) {
+      scopeRevision = message.event.data.revision
+      for (const item of pending.values()) item.reject(new Error('Canvas view scope changed'))
+      pending.clear()
+      currentContext = { ...currentContext, viewIdentity: instanceId + ':' + scopeRevision }
+      setContext(currentContext)
+      return
+    }
+    if (message.scopeRevision !== scopeRevision && message.type !== 'error') return
+    if (message.type === 'editorEvent' && message.kind === 'prepareClose' && typeof message.resourceId === 'string') {
+      const revision = scopeRevision, previous = instanceId
+      const reply = (ready: boolean) => {
+        if (revision === scopeRevision && previous === instanceId) post('closePrepared', { requestId: message.requestId, ready })
+      }
+      if (closeHandler) void closeHandler(message.resourceId).then(reply, () => reply(false))
+      else reply(false)
+      return
+    }
+
     if (isThemeMessage(message)) {
       applyHostTheme(extractThemeFromMessage(message))
       return
@@ -285,7 +324,14 @@ export function startRemoteBridge(setContext: (context: RemoteBridgeContext) => 
         item.resolve(message)
       }
     }
-  })
+  }
+
+  window.addEventListener('message', receive)
+  announceReady()
+  return () => {
+    clearTimeout(readyTimer)
+    window.removeEventListener('message', receive)
+  }
 }
 
 function summarizeHostEvent(event: RemotePayloadValue | undefined): RemotePayloadObject {

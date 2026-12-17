@@ -1,3 +1,6 @@
+import { createLibraryBoard, LIBRARY_MODE, type LibraryMode } from './canvas-library.js'
+import { boardTitle } from './canvas-labels.js'
+import { CANVAS_BOARD_VIEW_KEY, CANVAS_CONTENT, CANVAS_ICON, CANVAS_PROVIDER_KEY, CANVAS_REMOTE_ENTRY_KEY } from './constants.js'
 import { isCanvasSnapshot } from './canvas-snapshot.validation.js'
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
@@ -10,36 +13,37 @@ import { CanvasDocument } from './entities/index.js'
 import { CanvasService } from './canvas.service.js'
 import type { CanvasScope, CanvasJsonValue } from './types.js'
 
-export const CANVAS_CONTENT = 'canvas.documents'
 const model = { typeId: 'xpert.canvas', modelId: 'canvas.tldraw', schemaVersion: '2', editProtocol: { id: 'platform.yjs', version: '2' } }
 
 @Injectable()
 @ContentEditorProvider('canvas.tldraw')
 export class CanvasContentEditor {
   readonly descriptor: ResourceContentEditorRegistration = { kind: 'resource', key: 'canvas.tldraw', protocolVersion: 2,
-    title: 'Canvas', view: { providerKey: 'canvas', viewKey: 'canvas_workbench', entry: 'canvas-workbench' },
+    title: 'Canvas', view: { providerKey: CANVAS_PROVIDER_KEY, viewKey: CANVAS_BOARD_VIEW_KEY, entry: CANVAS_REMOTE_ENTRY_KEY },
     supports: [1, 2].map(version => ({ ...model, schemaVersion: String(version), editProtocol: { id: 'platform.yjs', version: String(version) }, access: ['view', 'edit'] })) }
 }
 
-/** Native Canvas identity participates in the Project catalog; snapshots stay in Canvas. */
+/** The project catalog uses the original Canvas document. Artifact owns public snapshots. */
 @Injectable()
 @ContentResourceProvider(CANVAS_CONTENT)
 export class CanvasContentProvider implements IContentResourceProvider {
   readonly title = 'Canvas documents'
   constructor(private readonly service: CanvasService,
     @InjectRepository(CanvasDocument) private readonly documents: Repository<CanvasDocument>,
-    @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry) {}
+    @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry,
+    @Inject(LIBRARY_MODE) readonly libraryMode: LibraryMode = 'off') {}
   private where(input: ContentDocumentScope) { return { tenantId: input.actor.tenantId, organizationId: input.actor.organizationId, projectId: input.projectId } }
   private async access(input: ContentDocumentScope) {
     const api = this.runtime.require(ProjectAccessRuntimeCapability)
     const access = input.assistantId ? await api.assertAssistant({ ...input, assistantId: input.assistantId })
       : (await api.listReadable({ actor: input.actor, projectIds: [input.projectId] }))[0]
-    if (!access) throw new ForbiddenException('canvas.access_denied')
+    if (!access || access.projectId !== input.projectId) throw new ForbiddenException('canvas.access_denied')
     return access
   }
   private scope(input: ContentDocumentScope): CanvasScope { return { ...input.actor, projectId: input.projectId, assistantId: input.assistantId } }
   async authorize(input: ContentResourceRequest) {
-    const doc = await this.documents.findOneBy({ id: input.resourceId, tenantId: input.actor.tenantId, organizationId: input.actor.organizationId })
+    const doc = await this.documents.findOne({ where: { id: input.resourceId, tenantId: input.actor.tenantId,
+      organizationId: input.actor.organizationId }, select: { projectId: true, title: true, status: true } })
     if (!doc?.projectId) throw new ForbiddenException('canvas.access_denied')
     const scope = { actor: input.actor, projectId: doc.projectId }, access = await this.access(scope)
     const api = this.runtime.require(ProjectAccessRuntimeCapability)
@@ -49,8 +53,16 @@ export class CanvasContentProvider implements IContentResourceProvider {
       canWrite: !access.archived && ['owner', 'manager', 'editor'].includes(access.role), canManage: access.canManage }
   }
   readonly catalog: ContentCatalogProvider = {
-    types: [{ ...model, creatable: false, title: { en_US: 'Canvas', zh_Hans: '画布' }, implementationKey: 'canvas.tldraw',
-      implementationTitle: { en_US: 'Canvas', zh_Hans: '画布' }, defaultEditorKey: 'canvas.tldraw' }],
+    types: [],
+    listTypes: async input => {
+      if (this.libraryMode === 'off') return []
+      const access = await this.access(input)
+      const title = boardTitle
+      return [{ ...model, title, implementationTitle: title, implementationKey: 'canvas.tldraw',
+        icon: { type: 'svg', value: CANVAS_ICON, color: '#0f766e' },
+        creatable: this.libraryMode === 'create' && !access.archived && ['owner', 'manager', 'editor'].includes(access.role),
+        defaultEditorKey: 'canvas.tldraw' }]
+    },
     discover: async input => {
       await this.access(input)
       const offset = Number(input.cursor ?? 0)
@@ -69,14 +81,36 @@ export class CanvasContentProvider implements IContentResourceProvider {
       return { revision: input.expectedRevision, sections: records.map(record => ({ anchor: { kind: 'canvas-element', id: record.id },
         text: canvasText(record.props?.richText ?? record.props?.text ?? '') })) }
     },
-    create: async () => { throw new BadRequestException('canvas.creation_requires_workbench') }
+    create: async input => {
+      if (this.libraryMode !== 'create') throw new ForbiddenException('canvas.library_disabled')
+      await this.access(input)
+      await this.runtime.require(ProjectAccessRuntimeCapability).assertEdit(input)
+      return { providerKey: CANVAS_CONTENT, resourceId: await createLibraryBoard(this.documents, this.service, input) }
+    }
   }
   private async describe(input: ContentSourceInput): Promise<ContentResourceSnapshot> {
     await this.access(input)
-    const detail = await this.service.getDocument(this.scope(input), { documentId: input.sourceResourceId })
-    return { ...model, projectId: input.projectId, title: detail.item.title.slice(0, 200), revision: String(detail.workingCopyRevision),
-      updatedAt: detail.item.updatedAt!.toISOString(), deleted: detail.item.status === 'archived', source: { kind: 'managed' },
+    const row = await this.documents.findOneOrFail({ where: { ...this.where(input), id: input.sourceResourceId },
+      select: { title: true, updatedAt: true, status: true, workingCopyRevision: true } })
+    const collaboration = await this.service.ensureCollaborationDocument(input.sourceResourceId)
+    const version = String(collaboration.schemaVersion)
+    return { ...model, schemaVersion: version, editProtocol: { ...model.editProtocol, version },
+      projectId: input.projectId, title: row.title.slice(0, 200), revision: String(collaboration.sequenceNumber),
+      updatedAt: row.updatedAt!.toISOString(), deleted: row.status === 'archived', source: { kind: 'managed' },
       defaultEditorKey: 'canvas.tldraw', allowedActions: [] }
+  }
+
+  async resolveBoard(input: ContentDocumentScope, documentId: string, contentId?: string) {
+    if (this.libraryMode === 'off') throw new ForbiddenException('canvas.library_disabled')
+    const access = await this.access(input)
+    const catalog = this.runtime.require(ContentResourcesRuntimeCapability).catalog
+    const item = contentId ? await catalog.get({ ...input, contentId })
+      : await catalog.register({ ...input, source: { providerKey: CANVAS_CONTENT, resourceId: documentId } })
+    if (item.deleted || item.resourceRef.providerKey !== CANVAS_CONTENT || item.resourceRef.resourceId !== documentId ||
+        item.projectId !== input.projectId || item.typeId !== model.typeId) throw new ForbiddenException('canvas.invalid_binding')
+    return { contentId: item.contentId, title: item.title, revision: Number(item.revision),
+      canWrite: item.canWrite && !access.archived && item.schemaVersion === '2',
+      canManage: !access.archived && access.canManage && ['owner', 'manager'].includes(access.role) }
   }
   async convert(scope: CanvasScope, input: { documentId: string; expectedRevision: string; requestId: string; title: string; target?: 'workbook' | 'document' }) {
     if (!scope.tenantId || !scope.organizationId || !scope.userId || !scope.projectId) throw new ForbiddenException('canvas.project_required')

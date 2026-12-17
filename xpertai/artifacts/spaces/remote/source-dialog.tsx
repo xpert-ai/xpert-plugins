@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import { t, useLocale, i18n, useMessage } from './i18n'
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -34,14 +35,14 @@ export function SourceDialog({ spaceId, parentId, destination, onClose, onDone, 
   const [searched, setSearched] = useState(false)
   const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null), [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(true), [error, setError] = useMessage(''), [loaded, setLoaded] = useState(false)
-  const requestId = useRef(crypto.randomUUID()), alive = useRef(true)
+  const requestId = useRef(createSecureUuid()), alive = useRef(true)
   async function loadSources() {
     setBusy(true); setError('')
     try { const result = sourcesSchema.parse(await action('source.list', {})); if (alive.current) { setSources(result.items); setBindingId(result.items.find((x) => x.available)?.bindingId ?? ''); setLoaded(true) } }
     catch (error) { if (alive.current) setError(message(error)) } finally { if (alive.current) setBusy(false) }
   }
   useEffect(() => { alive.current = true; void loadSources(); return () => { alive.current = false } }, [])
-  function resetPreview() { setPreview(null); setConfirmed(false); requestId.current = crypto.randomUUID() }
+  function resetPreview() { setPreview(null); setConfirmed(false); requestId.current = createSecureUuid() }
   async function search(more = false) {
     setBusy(true); setError(''); resetPreview()
     try {

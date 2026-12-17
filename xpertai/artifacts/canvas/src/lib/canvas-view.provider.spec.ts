@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { randomUUID } from 'node:crypto'
 jest.mock('./canvas-content.provider.js', () => ({ CanvasContentProvider: class CanvasContentProvider {} }))
 jest.mock('@xpert-ai/plugin-sdk', () => ({
   pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`,
@@ -13,6 +14,9 @@ jest.mock('fractional-indexing', () => ({
   generateKeyBetween: jest.fn(() => 'a1')
 }))
 jest.mock('tldraw', () => ({
+  DocumentRecordType: { create: () => ({ id: 'document:document', typeName: 'document' }) },
+  PageRecordType: { createId: () => 'page:page', create: () => ({ id: 'page:page', typeName: 'page' }) },
+  getIndexAbove: () => 'a1',
   createTLStore: () => ({
     getStoreSnapshot: () => ({ schema: { mock: true }, store: {} }),
     migrateSnapshot: (snapshot: object) => snapshot,
@@ -27,6 +31,7 @@ import type { XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
 import {
   ASSISTANT_CHAT_SEND_MESSAGE_COMMAND,
   ASSISTANT_CONTEXT_SET_COMMAND,
+  CANVAS_BOARD_VIEW_KEY,
   CANVAS_MIDDLEWARE_TOOL_NAMES,
   CANVAS_REMOTE_ENTRY_KEY,
   CANVAS_WORKBENCH_VIEW_KEY
@@ -309,7 +314,54 @@ it('rejects old browser protocol before opening an editable session', async () =
 it('uses the host-authorized runtime Project scope when creating a Canvas', async () => {
   const createDocument = jest.fn().mockResolvedValue({ item: { id: 'new' } })
   const provider = new CanvasViewProvider({ createDocument } as unknown as CanvasService)
-  await provider.executeViewAction({ ...hostContext, runtimeScope: { projectId: 'project-from-host', conversationId: null, dataScopeKey: 'project:project-from-host', workspaceFiles: { catalog: 'projects', scopeId: 'project-from-host' } } }, CANVAS_WORKBENCH_VIEW_KEY,
+  await provider.executeViewAction({ ...hostContext, capabilities: { features: ['canvas'] }, runtimeScope: { projectId: 'project-from-host', conversationId: null, dataScopeKey: 'project:project-from-host', workspaceFiles: { catalog: 'projects', scopeId: 'project-from-host' } } }, CANVAS_WORKBENCH_VIEW_KEY,
     'create_document', { input: { title: 'Scoped Canvas', collaborationSchemaVersion: 2 } })
   expect(createDocument).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'project-from-host', userId: 'user' }), expect.anything())
+})
+
+it.each([['spaces'], ['spaces', 'canvas']].map(features => ({ features })))('isolates the ChatKit board from the Assistant workbench with $features', async ({ features }) => {
+  const projectId = randomUUID(), contentId = randomUUID(), documentId = randomUUID()
+  const context: XpertResolvedViewHostContext = {
+    hostType: 'agent', hostId: randomUUID(), tenantId: randomUUID(), organizationId: randomUUID(), userId: randomUUID(),
+    slots: [], capabilities: { features },
+    runtimeScope: {
+      projectId, conversationId: null, dataScopeKey: 'project:' + projectId,
+      projectAccess: { role: 'member', canRead: true, canUse: true, canEdit: false, canManage: false },
+      workspaceFiles: { catalog: 'projects', scopeId: projectId }
+    }
+  }
+  const resolveBoard = jest.fn().mockResolvedValue({ contentId, title: 'Board', canWrite: false, canManage: false })
+  const createCollaborationSession = jest.fn().mockResolvedValue({ access: 'read' })
+  const provider = new CanvasViewProvider({ createCollaborationSession } as never, undefined, undefined,
+    { libraryMode: 'create', resolveBoard } as never)
+  const views = provider.getViewManifests(context, 'agent.workbench')
+  expect(views).toHaveLength(2)
+  const board = views.find(view => view.key === CANVAS_BOARD_VIEW_KEY)
+  expect(board?.actions?.map(item => item.key)).toEqual(['open_document', 'board.publish', 'board.revoke', 'board.publication'])
+  expect(board).toMatchObject({
+    key: CANVAS_BOARD_VIEW_KEY, slot: 'agent.workbench', hostType: 'agent', activation: { projectResource: true },
+    workbench: { openMode: 'on-demand', menu: { enabled: false } }
+  })
+  expect(provider.getViewManifests({ ...context, runtimeScope: undefined }, 'agent.workbench')).toEqual([])
+  expect(provider.getViewManifests({ ...context, hostState: { restricted: true } }, 'agent.workbench')).toEqual([])
+  expect(provider.getViewManifests({ ...context, capabilities: { features: ['canvas'] } }, 'agent.workbench.fixed')[0])
+    .toMatchObject({ activation: { requiredFeatures: ['canvas'] }, workbench: { menu: { enabled: true } } })
+  const workbench = views.find(view => view.key === CANVAS_WORKBENCH_VIEW_KEY)
+  if (features.includes('canvas')) {
+    expect(workbench).toMatchObject({ activation: { requiredFeatures: ['canvas'] }, workbench: { menu: { enabled: true } } })
+    expect(workbench?.actions?.some(item => item.key === 'board.publish')).toBe(false)
+  } else {
+    expect(workbench?.visible).toBe(false)
+    expect(workbench?.actions).toEqual(board?.actions)
+    expect((await provider.executeViewAction(context, CANVAS_WORKBENCH_VIEW_KEY, 'delete_document', {})).success).toBe(false)
+  }
+  const result = await provider.getViewData(context, CANVAS_BOARD_VIEW_KEY, { selectionId: documentId, parameters: { contentId } })
+  expect(result.meta).toMatchObject({ documentId, contentId, title: 'Board' })
+  expect(resolveBoard).toHaveBeenCalledWith(expect.objectContaining({ projectId, assistantId: context.hostId }), documentId, contentId)
+  const input = { documentId, contentId, collaborationSchemaVersion: 2 }
+  const call = (action: string) => provider.executeViewAction(context, CANVAS_BOARD_VIEW_KEY, action, { input, targetId: documentId })
+  expect((await call('open_document')).success).toBe(true)
+  expect(createCollaborationSession).toHaveBeenCalledWith(expect.objectContaining({ projectId, assistantId: context.hostId }), documentId, 'read')
+  expect((await call('delete_document')).success).toBe(false)
+  expect((await call('board.publish')).success).toBe(false)
 })

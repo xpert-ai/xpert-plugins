@@ -9,6 +9,9 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
   ProjectAccessRuntimeCapability: { id: 'platform.project.access' }
 }))
 jest.mock('tldraw', () => ({
+  DocumentRecordType: { create: () => ({ id: 'document:document', typeName: 'document' }) },
+  PageRecordType: { createId: () => 'page:page', create: () => ({ id: 'page:page', typeName: 'page' }) },
+  getIndexAbove: () => 'a1',
   createTLStore: () => createMockTlStore()
 }))
 
@@ -46,6 +49,7 @@ class FakeRepository<T extends FakeEntity> {
   records: T[] = []
   private sequence = 0
   manager?: {
+    delete: jest.Mock
     transaction<R>(callback: (manager: { getRepository(): FakeRepository<T> }) => Promise<R>): Promise<R>
   }
 
@@ -235,7 +239,7 @@ describe('CanvasService', () => {
       get: (capability: unknown) => capability === CollaborationRuntimeCapability
         ? collaboration
         : capability === ProjectAccessRuntimeCapability
-          ? { assertEdit: async () => ({}), assertManage: async () => ({}), assertAssistant: async () => ({}), listReadable: async () => [{}] }
+          ? { assertEdit: async () => ({}), assertManage: async () => ({}), assertAssistant: async ({ assistantId }) => { if (assistantId === 'unbound') throw new Error('unbound'); return {} }, listReadable: async () => [{}] }
         : typeof externalGet === 'function'
           ? externalGet.call(runtimeRegistry, capability)
           : undefined
@@ -253,6 +257,7 @@ describe('CanvasService', () => {
     versionRepository = new FakeRepository<CanvasDocumentVersion>()
     logRepository = new FakeRepository<CanvasActionLog>()
     documentRepository.manager = {
+      delete: jest.fn(),
       transaction: async (callback) => callback({ getRepository: () => documentRepository })
     }
     service = createService()
@@ -323,7 +328,7 @@ describe('CanvasService', () => {
     ).rejects.toThrow('Canvas document was not found')
   })
 
-  it('authorizes collaboration only for the exact Xpert-owned Canvas resource', async () => {
+  it('allows separately authorized Assistants on the same Project and denies an unbound Assistant', async () => {
     const scope = testScope()
     const created = await service.createDocument(scope, { title: 'Scoped collaboration canvas' })
     const baseContext = {
@@ -338,7 +343,41 @@ describe('CanvasService', () => {
     }
 
     await expect(service.authorizeCollaborationDocument({ ...baseContext, xpertId: scope.assistantId })).resolves.toBe(true)
-    await expect(service.authorizeCollaborationDocument({ ...baseContext, xpertId: 'another-assistant' })).resolves.toBe(false)
+    await expect(service.authorizeCollaborationDocument({ ...baseContext, xpertId: 'another-assistant' })).resolves.toBe(true)
+    await expect(service.authorizeCollaborationDocument({ ...baseContext, xpertId: 'unbound' })).resolves.toBe(false)
+  })
+
+  it('ignores an out-of-order projection after a newer sequence has committed', async () => {
+    const scope = testScope()
+    const created = await service.createDocument(scope, { title: 'Ordered canvas' })
+    const doc = createCanvasYDoc(createEmptyCanvasSnapshot())
+    const event = { ...scope, documentId: 'session', resourceId: created.item.id, providerKey: 'canvas.document',
+      operation: 'materialize' as const, origin: 'test', ...encodeCanvasYDoc(doc) }
+    await service.materializeCollaborationDocument({ ...event, sequenceNumber: 12 })
+    await service.materializeCollaborationDocument({ ...event, sequenceNumber: 11 })
+    expect(documentRepository.records[0].workingCopyRevision).toBe(12)
+    doc.destroy()
+  })
+
+  it('verifies differing snapshots at the same sequence, including an untrusted origin string', async () => {
+    const scope = testScope()
+    const original = snapshotWithText('original', 'shape:original')
+    const created = await service.createDocument(scope, { title: 'Same sequence', snapshot: original })
+    const state = await service.ensureCollaborationDocument(created.item.id)
+    const event = { ...scope, documentId: state.id, resourceId: created.item.id, providerKey: 'canvas.document',
+      operation: 'materialize' as const, origin: 'canvas:canonical-read', sequenceNumber: state.sequenceNumber }
+    const stale = createCanvasYDoc(snapshotWithText('stale', 'shape:stale'))
+    const canonical = createCanvasYDoc(original)
+    try {
+      await service.materializeCollaborationDocument({ ...event, ...encodeCanvasYDoc(stale) })
+      expect(documentRepository.records[0].autosaveSnapshot?.store['shape:original']).toBeDefined()
+      documentRepository.records[0].autosaveSnapshot = createEmptyCanvasSnapshot()
+      await service.materializeCollaborationDocument({ ...event, ...encodeCanvasYDoc(canonical) })
+      expect(documentRepository.records[0].autosaveSnapshot?.store['shape:original']).toBeDefined()
+    } finally {
+      stale.destroy()
+      canonical.destroy()
+    }
   })
 
   it('patches records and rejects invalid snapshot records', async () => {

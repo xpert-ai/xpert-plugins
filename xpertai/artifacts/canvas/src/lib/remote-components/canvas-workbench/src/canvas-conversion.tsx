@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import React, { createElement as h } from 'react'
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@xpert-ai/plugin-shadcn-ui'
 import { createRemoteI18n, RemoteI18nProvider, useRemoteLocale } from '@xpert-ai/plugin-shadcn-ui/i18n'
@@ -43,7 +44,7 @@ export function CanvasConversion({ open, onOpenChange, disabled, locale, revisio
               if (created && !changed) { await openContent(created.contentId); onOpenChange(false) }
               else {
                 const key = `${target}:${revision}`
-                if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }
+                if (request.current?.key !== key) request.current = { key, id: createSecureUuid() }
                 const contentId = await convert(request.current.id, target, revision)
                 setReceipts(previous => ({ ...previous, [target]: { contentId, revision } }))
               }

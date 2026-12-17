@@ -59,15 +59,37 @@ test('native file categories remain discoverable without catalog creation or Off
   const pdf = { typeId: 'xpert.pdf', modelId: 'pdf.native', creatable: false }
   const unrelated = { typeId: 'document', modelId: 'unavailable.document', creatable: false }
   const generic = { typeId: 'xpert.file', modelId: 'spaces.file', creatable: false }
-  let types = [word, office, pdf, unrelated, generic]
+  const board = { typeId: 'xpert.canvas', modelId: 'canvas.tldraw', creatable: false }
+  let types = [word, office, pdf, unrelated, generic, board]
   const scope = { actor, projectId: 'project', assistantId: undefined }
   const service = new SpaceCatalog({ require: (key: unknown) => key === ContentResourcesRuntimeCapability
     ? { catalog: { types: async (input: object) => { assert.deepEqual(input, scope); return types } } }
     : { list: async (input: object) => { assert.deepEqual(input, scope); return [
       { kind: 'file', resourceType: word }, { kind: 'file', resourceType: pdf },
-      { kind: 'resource', resourceType: generic }
+      { kind: 'resource', supports: [board] }
     ] } } } as never, {} as never, {} as never, {} as never)
-  assert.deepEqual(await service.types(actor), [word, office, pdf])
+  assert.deepEqual(await service.types(actor), [word, office, pdf, board])
   types = [word, pdf, unrelated, generic]
   assert.deepEqual(await service.types(actor), [word, pdf])
+})
+
+test('identical in-flight native creates return one receipt, retain it on folder failure and reauthorize waiters', async () => {
+  const actor = { tenantId: 't', organizationId: 'o', projectId: 'project', userId: 'user' }
+  const request = { requestId: 'r', title: 'Board', providerKey: 'canvas.documents', implementationKey: 'canvas.tldraw', parentId: 'folder' }
+  let created = 0, checked = 0, revoked = false
+  const catalog = {
+    create: async () => { created++; return { contentId: 'content' } },
+    get: async () => { checked++; if (revoked) throw new Error('revoked'); return { contentId: 'content' } }
+  }
+  const placements = { manager: { transaction: async () => { throw new Error('folder disappeared') } } }
+  const access = { resource: async () => ({ space: { id: 'space' }, item: { id: 'folder', kind: 'folder' } }) }
+  const service = new SpaceCatalog({ require: () => ({ catalog }) } as never, placements as never,
+    { workspace: async () => ({ id: 'space' }) } as never, access as never)
+  const receipts = await Promise.all(Array.from({ length: 10 }, () => service.create(actor, request)))
+  assert.equal(created, 1)
+  assert.equal(checked, 10)
+  for (const receipt of receipts) assert.deepEqual(receipt, { contentId: 'content', placementPending: true })
+  revoked = true
+  await assert.rejects(service.create(actor, request), /revoked/)
+  assert.equal(created, 2)
 })

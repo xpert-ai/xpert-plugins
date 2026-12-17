@@ -16,6 +16,31 @@ Canvas 是面向 Xpert 和 data-xpert 的 Agentic 可视化工作空间。它把
 - 实时显示协作者和 Agent presence；关键节点仍可保存显式版本，视口快照继续写入 Xpert 工作区供视觉检查。
 - 人工控制 Artifact 分享：把已同步的 tldraw revision/page 绑定后排队，在平台 sandbox-browser 池中渲染并发布自包含只读查看器；不会创建 Canvas 版本，也不会新增重复的发布模型。
 
+## Spaces 项目资料库
+
+启用 Canvas 和 Spaces 两个系统插件。将 Canvas 的 `projectLibraryMode` 配置为 `create` 并重启 API 后，进入「项目 → 资料库 → 新建 → 白板」。可从当前文件夹创建，也可从白板分类或项目链接重新打开。独立项目资料库无需绑定 Assistant。在 ChatKit 内，请先选择已绑定的项目，再从「协作空间 → 白板」打开。无论 Assistant 是否启用了 Canvas 工具，资料库都按需加载独立的单板编辑器（`canvas__canvas_board`）。要让 Assistant 直接在原件绘制，请为绑定的 Assistant 同时启用 Spaces 和 Canvas 中间件。通用画布工作台仍独立可用。平台目录保存原件引用，内容由 Canvas 和平台 Yjs 共同管理，编辑器收到写入确认后才显示已保存。断线时保留当前窗口内尚未确认的修改，重连前请勿强行关闭窗口。
+
+本地 ChatKit 的沙箱 iframe 使用 `about:srcdoc`，没有 localhost 主机名。开发时在 Canvas 目录执行 `pnpm build:local`，再让平台直接加载该工作区构建（部署时跳过重复构建）。开发资源不会打入 npm 包，生产环境忽略它们，普通构建会清除它们。生产部署请配置有效的 `TLDRAW_LICENSE_KEY` 或 `XPERT_TLDRAW_LICENSE_KEY`。
+
+| 访问者 | 打开原件 | 新建与共编 | 发布或撤销公开快照 |
+| --- | --- | --- | --- |
+| 项目 owner、manager | 可以 | 可以 | 可以 |
+| 项目 editor | 可以 | 可以 | 不可以 |
+| 项目 member | 只读 | 不可以 | 不可以 |
+| 匿名持链接者 | 不可以 | 不可以 | 只能查看该次发布的图片 |
+
+配置默认是 `off`。切到 `view` 可停止新建，保留已有白板的项目访问和编辑。切到 `off` 会停用项目入口及公开查看，保留数据。需要永久废止链接时，先在白板上撤销。
+
+### 公开当前页
+
+宿主和 SDK 需支持 `sharing.projectAccess = 'public-snapshot'` 和 `ArtifactShareInput.expectedActiveLinkId`。本地构建请参考[链接本地平台包](../../../docs/local-platform-packages.md)。正式发布前需将 SDK 的 peer 依赖、开发依赖及锁文件更新到包含这两项变更的已发布版本。
+
+平台统一存储图片、固定版本及分享链接。可通过平台的 `PUBLIC_BASE_URL` 或 `ARTIFACTS_PUBLIC_BASE_URL` 设置访客可达的 HTTPS 地址，默认使用 API 地址。仅回环地址允许 HTTP。反向代理应将 `/artifacts/share/:slug` 转发给 API，并在日志中隐藏链接。项目白板的 HTML 导出不允许另行发布 PUBLIC 链接。
+
+选择「公开快照」并确认后，浏览器渲染当前页全部图形，包括视区外的内容。服务端校验管理角色、原件、修订、页面和图片格式，解码后重新编码 PNG。服务端信任管理者提交的像素，不会再次渲染白板来逐像素比对。Base64 输入最大 8 MiB，单边最多 4096 像素，总计最多 800 万像素。访客不能读取图形源数据、其他页面或协作会话。
+
+每块白板只保留一个有效的公开快照。点击「复制项目链接」不会授予匿名访问权。项目所有者和管理者可重新打开对话框复制当前有效的链接。重发会替换旧链接，编辑原件不会自动更新快照。撤销阻止后续读取，已经打开或另存的副本仍可能存在。
+
 ## 效果截图位
 
 后续可以把产品截图放在这里。下方路径只是建议占位，替换成实际图片即可。
@@ -34,7 +59,7 @@ Canvas 是面向 Xpert 和 data-xpert 的 Agentic 可视化工作空间。它把
 3. 用户选择图片占位框、批注、图形或页面区域，并让 Canvas Assistant 基于当前选择继续处理。
 4. Agent 先读取摘要，只分页查询下一步需要的 records，再分阶段提交有界补丁；Yjs update 被接受后会立即出现在打开的 Workbench 中。
 5. 到达评审节点时，由人工在 Workbench 版本面板点击“新建版本”，之后可以恢复历史版本或追踪修改记录。
-6. 人工可在“分享”面板中操作，或明确要求 Agent 发布固定 Artifact 快照，也可以让一个稳定链接跟随最近一次明确发布的 Artifact 内容；公开链接必须二次确认。
+6. 个人白板可在“分享”面板中操作，或明确要求 Agent 发布固定 Artifact 快照，也可以让一个稳定链接跟随最近一次明确发布的 Artifact 内容；公开链接必须二次确认。
 
 ## 在 Xpert 中的组成
 
@@ -67,6 +92,12 @@ Canvas 是面向 Xpert 和 data-xpert 的 Agentic 可视化工作空间。它把
 pnpm test
 pnpm build
 ```
+
+### 本地浏览器验收
+
+将 `XPERT_PLATFORM_PATH` 指向已安装 Playwright Chromium 的宿主源码，执行 `node scripts/test-board-image.mjs`。离线测试检查导出的 PNG 是否包含视区外的两个中文标签，并核对原件的选区和镜头未变。ChatKit 沙箱通过当前页的只读副本生成快照，字体可能回退到系统字体。当前页含嵌入式 iframe 或视频时，此方式暂不支持发布。
+
+在 macOS 本机安装宿主的 Playwright Chromium，设置 `XPERT_PLATFORM_PATH` 指向宿主源码，`CANVAS_E2E_FIXTURE` 指向权限为 0600 的私有 JSON 文件。使用隔离测试项目，在文件里提供 `org`、`project` 和 `users`。`users.owner`、`users.editor`、`users.reader` 各含一个 `email`，密码保存在钥匙串服务 `xpert-spaces-test-password`，reader 对应项目 member。默认连接本机 API 3333 和 Cloud 4300，可通过 `XPERT_API_URL` 与 `XPERT_WEB_URL` 覆盖。使用简体中文界面，将公开链接地址设为 API 同源。运行 `node scripts/project-whiteboard-acceptance.mjs` 将创建测试白板，验证三人共编和只读限制、发布合成图片并撤销链接。测试白板会保留在隔离项目中。
 
 ### 协作生命周期兼容
 

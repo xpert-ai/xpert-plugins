@@ -1,4 +1,7 @@
 {
+  "catalog.placementPending": "已创建，暂时无法确认是否放入目标文件夹。可直接打开，或稍后从全部内容中移动。",
+  "catalog.createdRetry": "已创建，可重试打开此内容。",
+  "catalog.reopen": "重新打开",
   "bridge.contextChanged": "空间上下文已切换",
   "bridge.requestFailed": "请求失败",
   "bridge.closed": "空间已关闭",

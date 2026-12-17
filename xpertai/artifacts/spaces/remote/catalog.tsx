@@ -1,3 +1,4 @@
+import { createSecureUuid } from '@xpert-ai/plugin-sdk/browser'
 import React, { useState } from 'react'
 import { z } from 'zod/v3'
 import type { I18nObject } from '@xpert-ai/contracts'
@@ -11,7 +12,7 @@ import { itemSchema, localizedLabel, type Item } from './model'
 export { localizedLabel } from './model'
 export const implementationSchema = z.object({ typeId: z.string(), title: localizedLabel, icon: itemSchema.shape.icon, providerKey: z.string(), implementationKey: z.string(), implementationTitle: localizedLabel, creatable: z.boolean().optional(), templates: z.array(z.object({ id: z.string(), title: localizedLabel, description: localizedLabel.optional() })).optional() })
 export type Implementation = z.infer<typeof implementationSchema>
-export const catalogItemSchema = z.object({ contentId: z.string(), icon: itemSchema.shape.icon, presentation: itemSchema.shape.presentation, sourceSync: itemSchema.shape.sourceSync, preview: itemSchema.shape.preview, availability: itemSchema.shape.availability, parentId: z.string().nullable().optional(), placementVersion: z.number().optional(), canWrite: z.boolean(), title: z.string(), typeId: z.string(), revision: z.string(), updatedAt: z.string(), deleted: z.boolean(), defaultEditorKey: z.string(), allowedActions: z.array(z.string()), compatibleEditors: itemSchema.shape.compatibleEditors })
+export const catalogItemSchema = z.object({ placementPending: z.boolean().optional(), contentId: z.string(), icon: itemSchema.shape.icon, presentation: itemSchema.shape.presentation, sourceSync: itemSchema.shape.sourceSync, preview: itemSchema.shape.preview, availability: itemSchema.shape.availability, parentId: z.string().nullable().optional(), placementVersion: z.number().optional(), canWrite: z.boolean(), title: z.string(), typeId: z.string(), revision: z.string(), updatedAt: z.string(), deleted: z.boolean(), defaultEditorKey: z.string(), allowedActions: z.array(z.string()), compatibleEditors: itemSchema.shape.compatibleEditors })
 export const catalogPageSchema = z.object({ items: z.array(catalogItemSchema), hasMore: z.boolean(), nextCursor: z.string().optional() })
 // Manifest labels use the platform locale convention; translate once at the adapter boundary.
 export function useCatalogLabel() {
@@ -30,7 +31,7 @@ export function CatalogRenameDialog({ item, duplicate = false, onClose, onDone, 
   run: (work: () => Promise<void>) => Promise<void>; busy: boolean
 }) {
   const [title, setTitle] = useState(duplicate ? t('catalog.copyTitle', { title: item.title }) : item.title)
-  const [requestId] = useState(() => crypto.randomUUID())
+  const [requestId] = useState(() => createSecureUuid())
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}><DialogContent>
     <DialogHeader><DialogTitle>{duplicate ? t('catalog.duplicate') : t('catalog.rename')}</DialogTitle><DialogDescription>{t('catalog.permissions')}</DialogDescription></DialogHeader>
     <form onSubmit={event => { event.preventDefault(); void run(async () => {

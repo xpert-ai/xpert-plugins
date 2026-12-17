@@ -1,4 +1,7 @@
 {
+  "catalog.placementPending": "Created, but folder placement could not be confirmed. You can open this item or move it from All.",
+  "catalog.createdRetry": "Created. Try opening this item again.",
+  "catalog.reopen": "Open item",
   "bridge.contextChanged": "The space context has changed.",
   "bridge.requestFailed": "The request failed.",
   "bridge.closed": "The space is closed.",

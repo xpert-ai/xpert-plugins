@@ -1,3 +1,4 @@
+import { requireShareManager } from './canvas-project-access.js'
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import type { FindOptionsWhere, Repository } from 'typeorm'
@@ -20,7 +21,7 @@ import type {
   WorkspaceFilesApi
 } from '@xpert-ai/plugin-sdk'
 import { CanvasActionLog, CanvasDocument } from './entities/index.js'
-import { CANVAS_ARTIFACT_RESOURCE_TYPE, CANVAS_ARTIFACT_SHARE_KEY, CANVAS_PLUGIN_NAME } from './constants.js'
+import { boardSnapshotSource, CANVAS_ARTIFACT_RESOURCE_TYPE, CANVAS_ARTIFACT_SHARE_KEY, CANVAS_PLUGIN_NAME, PROJECT_VIEWER_TYPE } from './constants.js'
 import type { CanvasJsonObject, CanvasScope } from './types.js'
 import { CanvasArtifactViewerService } from './canvas-artifact-viewer.service.js'
 
@@ -68,13 +69,14 @@ export class CanvasArtifactService {
   }
 
   async getShare(scope: CanvasScope, documentId: string) {
-    await this.requireDocument(scope, documentId)
+    const document = await this.requireDocument(scope, documentId)
     const artifacts = this.optionalArtifacts()
     if (!artifacts) return null
-    const artifact = await this.findCanvasArtifact(artifacts, documentId)
-    if (!artifact) return null
-    const link = await artifacts.getArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY })
-    return link ? compactArtifactShare(documentId, link) : null
+    for await (const artifact of this.viewerArtifacts(artifacts, document)) {
+      const link = await artifacts.getArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY })
+      if (link) return compactArtifactShare(documentId, link)
+    }
+    return null
   }
 
   async publish(scope: CanvasScope, input: PublishCanvasArtifactInput) {
@@ -109,6 +111,8 @@ export class CanvasArtifactService {
     if (accessMode === 'workspace_all' && !document.workspaceId && !scope.workspaceId && !document.projectId && !scope.projectId) {
       throw new BadRequestException('Workspace sharing requires a workspace- or project-scoped Canvas document.')
     }
+    if (document.projectId && accessMode === 'public_link')
+      throw new BadRequestException('Publish a project whiteboard from its public snapshot dialog.')
     const targetMode: ArtifactLinkVersionMode = input.targetMode === 'latest' ? 'latest' : 'version'
     const artifacts = this.artifacts()
     const workspaceFiles = this.workspaceFiles()
@@ -132,15 +136,14 @@ export class CanvasArtifactService {
       })
 
       stage = 'artifact'
+      const resourceType = document.projectId ? PROJECT_VIEWER_TYPE : CANVAS_ARTIFACT_RESOURCE_TYPE
+      const type = { pluginName: CANVAS_PLUGIN_NAME, resourceType }
+      const source = { ...type, resourceId: input.documentId }
       const artifact =
-        (await this.findCanvasArtifact(artifacts, input.documentId)) ??
+        (await artifacts.findArtifactBySource(source)) ??
         (await artifacts.createArtifact({
-          source: {
-            pluginName: CANVAS_PLUGIN_NAME,
-            resourceType: CANVAS_ARTIFACT_RESOURCE_TYPE,
-            resourceId: input.documentId,
-            checksum: currentChecksum
-          },
+          source: { ...source, checksum: currentChecksum },
+          ...(document.projectId ? { type } : {}),
           kind: 'html',
           title: document.title,
           description: document.description,
@@ -196,6 +199,7 @@ export class CanvasArtifactService {
       })
 
       stage = 'artifact_share'
+      await requireShareManager(this.runtimeCapabilities, scope, document)
       const shareResult = await artifacts.ensureArtifactShare({
         artifactId: artifact.id,
         shareKey: CANVAS_ARTIFACT_SHARE_KEY,
@@ -240,9 +244,11 @@ export class CanvasArtifactService {
   async revoke(scope: CanvasScope, documentId: string) {
     const document = await this.requireDocument(scope, documentId)
     const artifacts = this.artifacts()
-    const artifact = await this.findCanvasArtifact(artifacts, documentId)
-    if (!artifact) return { documentId, revoked: false, message: 'Canvas document has no active Artifact share.' }
-    const revoked = await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY })
+    let revoked = false
+    for await (const artifact of this.viewerArtifacts(artifacts, document)) {
+      const link = await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY })
+      if (link) revoked = true
+    }
     if (!revoked) return { documentId, revoked: false, message: 'Canvas document has no active Artifact share.' }
     await this.writeLog(scope, document, {
       action: 'artifact_share_revoked',
@@ -252,40 +258,60 @@ export class CanvasArtifactService {
   }
 
   async archiveForDocument(scope: CanvasScope, document: CanvasDocument) {
+    await requireShareManager(this.runtimeCapabilities, scope, document)
     const artifacts = this.optionalArtifacts()
     if (!artifacts || !document.id) return false
-    const artifact = await this.findCanvasArtifact(artifacts, document.id)
-    if (!artifact) return false
-    await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY }).catch((error) => {
-      if (!isMissingArtifactError(error)) throw error
-    })
-    await artifacts.archiveArtifact(artifact.id).catch((error) => {
-      if (!isMissingArtifactError(error)) throw error
-    })
-    return true
+    let found = false
+    if (document.projectId) {
+      const snapshot = await artifacts.findArtifactBySource(boardSnapshotSource(document.id))
+      if (snapshot) {
+        await artifacts.archiveArtifact(snapshot.id)
+        found = true
+      }
+    }
+    for await (const artifact of this.viewerArtifacts(artifacts, document)) {
+      found = true
+      await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY }).catch((error) => {
+        if (!isMissingArtifactError(error)) throw error
+      })
+      await artifacts.archiveArtifact(artifact.id).catch((error) => {
+        if (!isMissingArtifactError(error)) throw error
+      })
+    }
+    return found
   }
 
   async deleteForDocument(scope: CanvasScope, document: CanvasDocument) {
+    await requireShareManager(this.runtimeCapabilities, scope, document)
     const artifacts = this.optionalArtifacts()
     if (!artifacts || !document.id) return false
-    const artifact = await this.findCanvasArtifact(artifacts, document.id, true)
-    if (!artifact) return false
-    const versions = await artifacts.listArtifactVersions({ artifactId: artifact.id, status: 'all' }).catch(() => [] as ArtifactVersionRecord[])
-    await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY }).catch((error) => {
-      if (!isMissingArtifactError(error)) throw error
-    })
-    await artifacts.deleteArtifact(artifact.id).catch((error) => {
-      if (!isMissingArtifactError(error)) throw error
-    })
-    const files = this.optionalWorkspaceFiles()
-    if (files) {
-      await Promise.all(versions.map(async (version) => {
-        const reference = version.workspaceFileRef
-        if (!reference?.filePath) return
-        await files.deleteFile(reference).catch(() => undefined)
-      }))
+    let found = false
+    if (document.projectId) {
+      const snapshot = await artifacts.findArtifactBySource(boardSnapshotSource(document.id))
+      if (snapshot) {
+        await artifacts.deleteArtifact(snapshot.id)
+        found = true
+      }
     }
-    return true
+    for await (const artifact of this.viewerArtifacts(artifacts, document, true)) {
+      found = true
+      const versions = await artifacts.listArtifactVersions({ artifactId: artifact.id, status: 'all' }).catch(() => [] as ArtifactVersionRecord[])
+      await artifacts.revokeArtifactShare({ artifactId: artifact.id, shareKey: CANVAS_ARTIFACT_SHARE_KEY }).catch((error) => {
+        if (!isMissingArtifactError(error)) throw error
+      })
+      await artifacts.deleteArtifact(artifact.id).catch((error) => {
+        if (!isMissingArtifactError(error)) throw error
+      })
+      const files = this.optionalWorkspaceFiles()
+      if (files) {
+        await Promise.all(versions.map(async (version) => {
+          const reference = version.workspaceFileRef
+          if (!reference?.filePath) return
+          await files.deleteFile(reference).catch(() => undefined)
+        }))
+      }
+    }
+    return found
   }
 
   private artifacts() {
@@ -308,13 +334,16 @@ export class CanvasArtifactService {
     return this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability) as WorkspaceFilesApi | undefined
   }
 
-  private findCanvasArtifact(artifacts: ArtifactsApi, documentId: string, includeDeleted = false) {
-    return artifacts.findArtifactBySource({
-      pluginName: CANVAS_PLUGIN_NAME,
-      resourceType: CANVAS_ARTIFACT_RESOURCE_TYPE,
-      resourceId: documentId,
-      includeDeleted
-    })
+  // Keep existing personal and legacy HTML links accessible for inspection and cleanup.
+  // New project exports never write versions or shares to the legacy file type.
+  private async *viewerArtifacts(artifacts: ArtifactsApi, document: CanvasDocument, includeDeleted = false) {
+    const types = document.projectId ? [PROJECT_VIEWER_TYPE, CANVAS_ARTIFACT_RESOURCE_TYPE] : [CANVAS_ARTIFACT_RESOURCE_TYPE]
+    for (const resourceType of types) {
+      const artifact = await artifacts.findArtifactBySource({
+        pluginName: CANVAS_PLUGIN_NAME, resourceType, resourceId: document.id, includeDeleted
+      })
+      if (artifact) yield artifact
+    }
   }
 
   private async requireDocument(scope: CanvasScope, documentId: string) {
@@ -323,6 +352,7 @@ export class CanvasArtifactService {
       where: scopedWhere(scope, { id: normalizedId }) as FindOptionsWhere<CanvasDocument>
     })
     if (!document) throw new NotFoundException('Canvas document was not found.')
+    await requireShareManager(this.runtimeCapabilities, scope, document)
     return document
   }
 

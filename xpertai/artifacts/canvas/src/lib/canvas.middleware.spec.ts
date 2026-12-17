@@ -17,6 +17,9 @@ jest.mock('fractional-indexing', () => ({
   generateKeyBetween: jest.fn(() => 'a1')
 }))
 jest.mock('tldraw', () => ({
+  DocumentRecordType: { create: () => ({ id: 'document:document', typeName: 'document' }) },
+  PageRecordType: { createId: () => 'page:page', create: () => ({ id: 'page:page', typeName: 'page' }) },
+  getIndexAbove: () => 'a1',
   createTLStore: () => ({
     getStoreSnapshot: () => ({ schema: { mock: true }, store: {} }),
     migrateSnapshot: (snapshot: object) => snapshot,

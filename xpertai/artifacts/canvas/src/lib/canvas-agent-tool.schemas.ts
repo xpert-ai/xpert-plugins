@@ -67,8 +67,8 @@ const shapeTextSchema = z.string().min(1).max(8_000)
 const shapePlacementFields = {
   id: shapeIdSchema.optional(),
   parentId: shapeParentIdSchema.optional(),
-  x: coordinateSchema.describe('Canvas x coordinate in page space.'),
-  y: coordinateSchema.describe('Canvas y coordinate in page space.'),
+  x: coordinateSchema.describe('Left edge in page coordinates before rotation, not the center.'),
+  y: coordinateSchema.describe('Top edge in page coordinates before rotation, not the center.'),
   rotation: z.number().finite().min(-100_000).max(100_000).optional().describe('Rotation in radians; defaults to 0.'),
   opacity: z.number().finite().min(0).max(1).optional().describe('Opacity from 0 to 1; defaults to 1.'),
   isLocked: z.boolean().optional().describe('Defaults to false.')
@@ -96,7 +96,7 @@ const createGeoShapeSchema = z.object({
   geo: geoShapeSchema.optional().describe('Geometry; defaults to rectangle.'),
   width: dimensionSchema.optional().describe('Defaults to 100.'),
   height: dimensionSchema.optional().describe('Defaults to 100.'),
-  text: z.string().max(8_000).optional().describe('Optional plain-text label.'),
+  text: z.string().max(8_000).optional().describe('Plain text inside the shape. Allow enough width for the label and padding, e.g. 160px for four short CJK characters at medium size.'),
   color: shapeColorSchema.optional(),
   labelColor: shapeColorSchema.optional(),
   fill: shapeFillSchema.optional(),
@@ -146,7 +146,7 @@ const createArrowShapeSchema = z.object({
   font: shapeFontSchema.optional(),
   bend: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
   arrowheadStart: arrowheadSchema.optional(),
-  arrowheadEnd: arrowheadSchema.optional()
+  arrowheadEnd: arrowheadSchema.optional().describe('Defaults to arrow. Use none for undirected connections such as mind maps.')
 }).strict()
 
 const createTextShapePayloadSchema = createTextShapeSchema.omit({ type: true })

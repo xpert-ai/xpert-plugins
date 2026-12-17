@@ -6,6 +6,10 @@ import { build, transform } from 'esbuild'
 import { localTranslationsPlugin } from './local-translations.mjs'
 
 const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+// Local ChatKit uses about:srcdoc, so browser tooling cannot infer localhost
+// from location. Build a separate development bundle only on explicit request.
+const development = process.argv.includes('--development')
+const mode = development ? 'development' : 'production'
 const remoteRoot = join(packageRoot, 'src', 'lib', 'remote-components')
 const workspaceRoot = join(packageRoot, '..', '..', '..')
 const shadcnUiSourceEntry = join(workspaceRoot, 'packages', 'shadcn-ui', 'dist', 'index.js')
@@ -76,6 +80,8 @@ function localWorkspacePackagesPlugin() {
 async function bundleComponent(componentName) {
   const componentDir = join(remoteRoot, componentName)
   const sourceDir = join(componentDir, 'src')
+  const destination = development ? join(packageRoot, 'dist', 'lib', 'remote-components', componentName) : componentDir
+  const filename = development ? 'app.development' : 'app'
   const entryPoint = join(sourceDir, 'main.tsx')
 
   if (!existsSync(entryPoint)) {
@@ -89,7 +95,7 @@ async function bundleComponent(componentName) {
     format: 'iife',
     platform: 'browser',
     target: ['es2020'],
-    conditions: ['@xpert-plugins-starter/source', 'production'],
+    conditions: ['@xpert-plugins-starter/source', mode],
     outdir: componentDir,
     entryNames: 'app',
     assetNames: 'assets/[name]-[hash]',
@@ -108,7 +114,7 @@ async function bundleComponent(componentName) {
       js: ';'
     },
     define: {
-      'process.env.NODE_ENV': '"production"',
+      'process.env.NODE_ENV': JSON.stringify(mode),
       'process.env.IS_PREACT': '"false"'
     }
   })
@@ -118,9 +124,9 @@ async function bundleComponent(componentName) {
   }
   const cssOutput = result.outputFiles?.find((outputFile) => outputFile.path.endsWith('.css'))
   return {
-    outputPath: join(componentDir, 'app.js'),
+    outputPath: join(destination, filename + '.js'),
     text: normalizeGeneratedOutput(jsOutput.text),
-    cssOutputPath: join(componentDir, 'app.css'),
+    cssOutputPath: join(destination, filename + '.css'),
     cssText: cssOutput ? normalizeGeneratedOutput(cssOutput.text) : ''
   }
 }

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
     "strict": true,
@@ -13,7 +14,7 @@
     "emitDecoratorMetadata": true,
     "useDefineForClassFields": false
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/locales/*.json", "src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["dist", "node_modules"],
   "references": [
     {

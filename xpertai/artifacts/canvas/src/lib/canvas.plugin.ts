@@ -1,3 +1,7 @@
+import { CanvasProjectViewerType } from './canvas-project-viewer.type.js'
+import { CanvasBoardSnapshotType } from './canvas-board-snapshot.type.js'
+import { CanvasBoardSnapshotService } from './canvas-board-snapshot.service.js'
+import { CanvasCreateReceipt } from './canvas-library.js'
 import { CanvasContentProvider, CanvasContentEditor } from './canvas-content.provider.js'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import type { IOnPluginBootstrap, IOnPluginDestroy } from '@xpert-ai/plugin-sdk'
@@ -12,12 +16,15 @@ import { CanvasArtifactViewerService } from './canvas-artifact-viewer.service.js
 import { CanvasArtifactExportService } from './canvas-artifact-export.service.js'
 import { CanvasArtifactExportProcessor } from './canvas-artifact-export.processor.js'
 
-export const CANVAS_ENTITIES = [CanvasDocument, CanvasDocumentVersion, CanvasActionLog, CanvasArtifactExport]
+export const CANVAS_ENTITIES = [CanvasCreateReceipt, CanvasDocument, CanvasDocumentVersion, CanvasActionLog, CanvasArtifactExport]
 
 @XpertServerPlugin({
   imports: [TypeOrmModule.forFeature(CANVAS_ENTITIES)],
   entities: CANVAS_ENTITIES,
   providers: [
+    CanvasBoardSnapshotService,
+    CanvasBoardSnapshotType,
+    CanvasProjectViewerType,
     CanvasArtifactViewerService,
     CanvasArtifactService,
     CanvasArtifactExportService,

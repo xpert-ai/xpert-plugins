@@ -1,3 +1,4 @@
+import { requireShareManager } from './canvas-project-access.js'
 import {
   BadRequestException,
   ConflictException,
@@ -149,12 +150,14 @@ export class CanvasArtifactExportService {
 
   async requestPublish(scope: CanvasScope, input: RequestCanvasArtifactExportInput) {
     const tenantId = requireText(scope.tenantId, 'Canvas tenantId is required before an Artifact export can be queued.')
+    const document = await this.requireDocument(scope, input.documentId)
     const capability = await this.getCapabilities()
     if (!capability.available) throw new ServiceUnavailableException(`${capability.reason}: ${capability.message}`)
     if (!this.queue) throw new ServiceUnavailableException('Platform Managed Queue is unavailable.')
-    const document = await this.requireDocument(scope, input.documentId)
     if (document.status === 'archived') throw new BadRequestException('Archived Canvas documents cannot be shared.')
     const accessMode = normalizeAccessMode(input.accessMode)
+    if (document.projectId && accessMode === 'public_link')
+      throw new BadRequestException('Publish a project whiteboard from its public snapshot dialog.')
     const targetMode: ArtifactLinkVersionMode = input.targetMode === 'latest' ? 'latest' : 'version'
     validateShareScope(document, scope, accessMode, input.userConfirmedPublicLink === true)
     const requestedRevision = normalizeRevision(input.baseRevision)
@@ -278,6 +281,7 @@ export class CanvasArtifactExportService {
 
   async getExport(scope: CanvasScope, exportId: string) {
     const record = await this.requireExport(scope, exportId)
+    await this.requireDocument(scope, record.documentId)
     if (this.queue && record.queueJobId && (record.status === 'queued' || record.status === 'running')) {
       const job = await this.queue.getJob({ jobId: record.queueJobId, executionPool: 'sandbox-browser' }).catch(() => null)
       if (job?.state === 'failed') {
@@ -501,6 +505,7 @@ export class CanvasArtifactExportService {
       where: scopedExportWhere(scope, { id: requireText(documentId, 'Canvas document id is required.') }) as FindOptionsWhere<CanvasDocument>
     })
     if (!document) throw new NotFoundException('Canvas document was not found.')
+    await requireShareManager(this.runtimeCapabilities, scope, document)
     return document
   }
 

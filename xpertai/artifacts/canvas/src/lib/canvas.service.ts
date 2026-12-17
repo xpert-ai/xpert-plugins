@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { createHash, randomUUID } from 'node:crypto'
 import { extname } from 'node:path'
 import { generateKeyBetween } from 'fractional-indexing'
-import { ILike, Repository } from 'typeorm'
+import { ILike, IsNull, Repository } from 'typeorm'
 import type { FindOptionsWhere } from 'typeorm'
 import * as Y from 'yjs'
 import { CollaborationRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
@@ -626,6 +626,10 @@ export class CanvasService {
       ...(query.status ? { status: query.status } : {}),
       ...(query.kind ? { kind: query.kind } : {})
     }) as FindOptionsWhere<CanvasDocument>
+    if (!scope.projectId) {
+      baseWhere.projectId = IsNull()
+      baseWhere.createdById = normalizeRequired(scope.userId, 'Canvas actor is required.')
+    }
     const where = search
       ? [
           { ...baseWhere, title: ILike(`%${search}%`) },
@@ -794,11 +798,19 @@ export class CanvasService {
 
   async updateDocumentStatus(scope: CanvasScope, input: UpdateCanvasDocumentStatusInput) {
     const document = await this.requireDocument(scope, input.documentId)
-    if (input.status === 'archived') await this.artifactService?.archiveForDocument(scope, document)
+    if (input.status === 'archived') {
+      await this.artifactService?.archiveForDocument(scope, document)
+    }
     document.status = input.status
     document.lastEditedById = scope.userId ?? null
     document.lastEditedAt = new Date()
-    await this.documentRepository.save(document)
+    if (input.status === 'archived' && document.projectId) {
+      await this.documentRepository.update({ id: document.id }, {
+        status: document.status, lastEditedById: document.lastEditedById, lastEditedAt: document.lastEditedAt
+      })
+    } else {
+      await this.documentRepository.save(document)
+    }
     await this.writeLog(scope, {
       documentId: document.id,
       action: input.status === 'archived' ? 'document_archived' : 'status_updated',
@@ -925,8 +937,8 @@ export class CanvasService {
     const versions = await this.versionRepository.find({
       where: scopedWhere(scope, { documentId: document.id })
     })
-    await this.artifactExportService?.deleteForDocument(scope, document.id as string)
     await this.artifactService?.deleteForDocument(scope, document)
+    await this.artifactExportService?.deleteForDocument(scope, document.id as string)
     const workspaceFiles = this.runtimeCapabilities?.get<CanvasWorkspaceFilesApi>(CANVAS_WORKSPACE_FILES_RUNTIME_CAPABILITY)
     if (workspaceFiles) {
       const cleanupTargets = [
@@ -1019,10 +1031,10 @@ export class CanvasService {
     return { ...detail, collab: await this.createCollaborationSession(scope, documentId) }
   }
 
-  async createCollaborationSession(scope: CanvasScope, documentId: string) {
+  async createCollaborationSession(scope: CanvasScope, documentId: string, access: 'read' | 'write' = 'write') {
     await this.requireDocument(scope, documentId)
     const document = await this.ensureCollaborationDocument(documentId)
-    const session = await this.collaboration().createSession({ documentId: document.id, access: 'write' })
+    const session = await this.collaboration().createSession({ documentId: document.id, access: document.schemaVersion === 2 ? access : 'read' })
     return { ...session, canvasDocumentId: documentId, schemaVersion: document.schemaVersion }
   }
 
@@ -1041,8 +1053,8 @@ export class CanvasService {
   async authorizeCollaborationDocument(context: CollaborationProviderContext) {
     if (!context.tenantId) return false
     const where = scopedWhere(collaborationScope(context), { id: context.resourceId }) as FindOptionsWhere<CanvasDocument>
-    if (context.xpertId) where.assistantId = context.xpertId
     const document = await this.documentRepository.findOne({ where })
+    if (!document?.projectId && context.xpertId && document?.assistantId !== context.xpertId) return false
     return document ? authorizeCanvasCollaboration(document, context, this.runtimeCapabilities) : false
   }
 
@@ -1062,24 +1074,39 @@ export class CanvasService {
   /** Idempotently project the authoritative record map into the CanvasDocument query model. */
   async materializeCollaborationDocument(event: CollaborationMaterializationEvent) {
     const scope = collaborationScope(event)
-    const snapshot = normalizeSnapshotInput(materializeCanvasYDoc(decodeCanvasYDoc(event.stateBase64)))
-    await this.documentRepository.manager.transaction(async (manager) => {
+    const snapshot = collaborationSnapshot(event.stateBase64)
+    const checksum = checksumSnapshot(snapshot)
+    const project = (verified: boolean) => this.documentRepository.manager.transaction(async manager => {
       const repository = manager.getRepository(CanvasDocument)
       const document = await repository.findOne({
         where: scopedWhere(scope, { id: event.resourceId }),
         lock: { mode: 'pessimistic_write' }
       })
       if (!document) throw new NotFoundException('Canvas document was not found during collaboration materialization.')
+      const current = currentWorkingCopyRevision(document)
+      if (current > event.sequenceNumber) return 'done'
+      if (current === event.sequenceNumber && document.autosaveSnapshot) {
+        const same = checksumSnapshot(document.autosaveSnapshot) === checksum
+        if (same && document.snapshotChecksum === checksum) return 'done'
+        if (!same && !verified) return 'verify'
+      }
       document.autosaveSnapshot = snapshot
       document.autosaveUpdatedAt = new Date()
       document.autosaveBaseVersionId = document.currentVersionId ?? null
       document.workingCopyRevision = event.sequenceNumber
-      document.snapshotChecksum = checksumSnapshot(snapshot)
+      document.snapshotChecksum = checksum
       if (event.updateBase64 && document.status !== 'archived') document.status = 'draft'
       document.lastEditedById = scope.userId ?? scope.assistantId ?? event.actor?.presenceId ?? null
       document.lastEditedAt = new Date()
       await repository.save(document)
+      return 'done'
     })
+    // A conflicting projection at the same sequence needs an authoritative
+    // read. Release the row lock first and recheck the sequence on return.
+    if (await project(false) !== 'verify') return
+    const state = await this.collaboration().getDocumentState({ documentId: event.documentId })
+    if (state.sequenceNumber !== event.sequenceNumber || state.document.resourceId !== event.resourceId) return
+    if (checksumSnapshot(collaborationSnapshot(state.updateBase64)) === checksum) await project(true)
   }
 
   createAgentCollaborationActor(scope: CanvasScope, documentId: string) {
@@ -1182,12 +1209,17 @@ export class CanvasService {
     return this.requireCanonicalDocument(scope, documentId)
   }
 
-  private ensureCollaborationDocument(documentId: string) {
-    return this.collaboration().ensureDocument({
-      providerKey: CANVAS_COLLABORATION_PROVIDER_KEY,
-      resourceId: documentId,
-      schemaVersion: CANVAS_COLLABORATION_SCHEMA_VERSION
-    })
+  async ensureCollaborationDocument(documentId: string) {
+    const identity = { providerKey: CANVAS_COLLABORATION_PROVIDER_KEY, resourceId: documentId }
+    const api = this.collaboration()
+    try {
+      return await api.ensureDocument({ ...identity, schemaVersion: CANVAS_COLLABORATION_SCHEMA_VERSION })
+    } catch (error) {
+      // Concurrent initializers can race the host's read-before-insert. Resolve the
+      // committed winner through the normal authenticated read, never reseed it.
+      if (!(error instanceof Error) || !('code' in error) || error.code !== '23505') throw error
+      return api.getDocument(identity)
+    }
   }
 
   /** Repair a stale SQL projection before reads, versions, exports, or Agent mutations. */
@@ -1480,6 +1512,11 @@ export class CanvasService {
       })
     )
   }
+}
+
+function collaborationSnapshot(stateBase64: string) {
+  const doc = decodeCanvasYDoc(stateBase64)
+  try { return normalizeSnapshotInput(materializeCanvasYDoc(doc)) } finally { doc.destroy() }
 }
 
 function normalizeSnapshotInput(snapshot: CanvasSnapshotData | CanvasJsonObject | null | undefined): CanvasSnapshotData {

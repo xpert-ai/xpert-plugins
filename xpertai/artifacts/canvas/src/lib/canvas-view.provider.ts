@@ -1,3 +1,5 @@
+import { CanvasBoardSnapshotService } from './canvas-board-snapshot.service.js'
+import { CanvasProjectView, isLibraryHost, libraryManifest } from './canvas-project-view.js'
 import { z } from 'zod/v3'
 import { CanvasContentProvider } from './canvas-content.provider.js'
 import { Injectable, Optional } from '@nestjs/common'
@@ -28,6 +30,7 @@ import {
   AGENT_WORKBENCH_MAIN_SLOT,
   ASSISTANT_CHAT_SEND_MESSAGE_COMMAND,
   ASSISTANT_CONTEXT_SET_COMMAND,
+  CANVAS_BOARD_VIEW_KEY,
   CANVAS_FEATURE,
   CANVAS_ICON,
   CANVAS_MIDDLEWARE_TOOL_NAMES,
@@ -76,10 +79,6 @@ type CanvasWorkbenchViewData = XpertViewDataResult & {
   }
 }
 
-type ProjectScopedViewHostContext = XpertResolvedViewHostContext & {
-  projectId?: string | null
-}
-
 @Injectable()
 @ViewExtensionProvider(CANVAS_PROVIDER_KEY)
 export class CanvasViewProvider implements IXpertViewExtensionProvider {
@@ -89,18 +88,38 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     private readonly artifactService?: CanvasArtifactService,
     @Optional()
     private readonly artifactExportService?: CanvasArtifactExportService,
-    @Optional() private readonly contentProvider?: CanvasContentProvider
+    @Optional() private readonly contentProvider?: CanvasContentProvider,
+    @Optional() private readonly publications?: CanvasBoardSnapshotService
   ) {}
 
   supports(context: XpertResolvedViewHostContext) {
-    return context.hostType === 'agent'
+    return context.hostType === 'agent' || (context.hostType === 'project' && context.hostState?.restricted !== true &&
+      Boolean(this.contentProvider && this.contentProvider.libraryMode !== 'off'))
   }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (context.hostType !== 'agent' || (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) {
-      return []
+    if (context.hostState?.restricted === true) return []
+    const boardEnabled = this.contentProvider && this.contentProvider.libraryMode !== 'off'
+    if (context.hostType === 'project') {
+      return slot === 'project.content' && boardEnabled ? boardViews('project') : []
     }
-    const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
+    if (context.hostType !== 'agent') return []
+    if (isLibraryHost(context)) {
+      if (!context.runtimeScope?.projectAccess?.canRead) return []
+      const full = context.capabilities?.features?.includes(CANVAS_FEATURE)
+      if (slot === 'agent.workbench') {
+        // ChatKit only reads legacy slots when the unified slot is empty.
+        const editor = boardEnabled ? boardViews('agent', !full) : []
+        return full ? [...this.workbench(slot), ...editor] : editor
+      }
+      if (!full) return []
+    }
+    if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
+    return this.workbench(slot)
+  }
+
+  private workbench(slot: string): XpertExtensionViewManifest[] {
+    const fixed = slot !== AGENT_WORKBENCH_MAIN_SLOT
 
     return [
       {
@@ -240,7 +259,7 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     viewKey: string,
     component: XpertRemoteComponentViewSchema['component']
   ): Promise<XpertRemoteComponentEntry> {
-    if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY || component.entry !== CANVAS_REMOTE_ENTRY_KEY) {
+    if ((viewKey !== CANVAS_WORKBENCH_VIEW_KEY && viewKey !== CANVAS_BOARD_VIEW_KEY) || component.entry !== CANVAS_REMOTE_ENTRY_KEY) {
       return {
         html: '<!doctype html><html><body>Unsupported Canvas component.</body></html>',
         contentType: 'text/html; charset=utf-8'
@@ -248,11 +267,13 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     }
 
     const componentDir = join(moduleDir, 'remote-components', CANVAS_REMOTE_ENTRY_KEY)
-    const appScript = await readFile(join(componentDir, 'app.js'), 'utf8')
-    const appCssPath = join(componentDir, 'app.css')
+    const development = process.env.NODE_ENV !== 'production' && existsSync(join(componentDir, 'app.development.js'))
+    const bundle = development ? 'app.development' : 'app'
+    const appScript = await readFile(join(componentDir, bundle + '.js'), 'utf8')
+    const appCssPath = join(componentDir, bundle + '.css')
     const appCss = existsSync(appCssPath) ? await readFile(appCssPath, 'utf8') : ''
-    const react = await readPackageFile('react', 'umd/react.production.min.js')
-    const reactDom = await readPackageFile('react-dom', 'umd/react-dom.production.min.js')
+    const react = await readPackageFile('react', development ? 'umd/react.development.js' : 'umd/react.production.min.js')
+    const reactDom = await readPackageFile('react-dom', development ? 'umd/react-dom.development.js' : 'umd/react-dom.production.min.js')
 
     return {
       html: renderRemoteReactIframeHtml({
@@ -272,9 +293,11 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     viewKey: string,
     query: XpertViewQuery
   ): Promise<XpertViewDataResult> {
-    if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY) {
-      return {}
+    if (isBoardView(context, viewKey)) {
+      const result = await this.project().read(context, query)
+      return { ...result, meta: { ...result.meta, tldrawLicenseKey: getTldrawLicenseKey() } }
     }
+    if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
     const requestedDocumentId = getStringParameter(query.parameters, 'documentId') ?? query.selectionId
     const documents = await this.service.searchDocuments(scope, {
@@ -333,11 +356,9 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     actionKey: string,
     request: XpertViewActionRequest
   ): Promise<XpertViewActionResult> {
-    if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY) {
-      return failure('Unsupported view', '不支持的视图')
-    }
-
     try {
+      if (isBoardView(context, viewKey)) return { success: true, refresh: false, data: await this.project().action(context, actionKey, request) }
+      if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY) return failure('Unsupported view', '不支持的视图')
       const scope = scopeFromContext(context)
       if (actionKey === 'refresh') {
         return success('Canvas view refreshed', 'Canvas 视图已刷新')
@@ -579,6 +600,11 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     }
   }
 
+  private project() {
+    if (!this.contentProvider || this.contentProvider.libraryMode === 'off') throw new Error('canvas.library_disabled')
+    return new CanvasProjectView(this.contentProvider, this.service, this.publications)
+  }
+
   async executeViewFileAction(
     context: XpertResolvedViewHostContext,
     viewKey: string,
@@ -589,7 +615,7 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
     if (viewKey !== CANVAS_WORKBENCH_VIEW_KEY) {
       return failure('Unsupported view', '不支持的视图')
     }
-    if (actionKey !== 'import_snapshot_file') {
+    if (context.hostType !== 'agent' || isBoardView(context, viewKey) || actionKey !== 'import_snapshot_file') {
       return failure('Unsupported file action', '不支持的文件操作')
     }
 
@@ -630,6 +656,18 @@ export class CanvasViewProvider implements IXpertViewExtensionProvider {
 async function readPackageFile(packageName: string, relativePath: string) {
   const packageRoot = dirname(requireFromHere.resolve(`${packageName}/package.json`))
   return readFile(join(packageRoot, relativePath), 'utf8')
+}
+
+// Preserve previously resolved canvas_workbench links only on hosts where
+// that key represented a single board, never shadow the full workbench.
+function boardViews(hostType: 'agent' | 'project', legacy = true): XpertExtensionViewManifest[] {
+  const board = libraryManifest(hostType)
+  return legacy ? [board, { ...board, key: CANVAS_WORKBENCH_VIEW_KEY, visible: false }] : [board]
+}
+
+function isBoardView(context: XpertResolvedViewHostContext, key: string) {
+  return key === CANVAS_BOARD_VIEW_KEY || (key === CANVAS_WORKBENCH_VIEW_KEY && isLibraryHost(context) &&
+    (context.hostType === 'project' || !context.capabilities?.features?.includes(CANVAS_FEATURE)))
 }
 
 function scopeFromContext(context: XpertResolvedViewHostContext): CanvasScope {
@@ -790,8 +828,7 @@ function isChineseLocale(locale: string | null | undefined) {
 }
 
 function getProjectId(context: XpertResolvedViewHostContext) {
-  const scoped = context as ProjectScopedViewHostContext
-  const projectId = context.runtimeScope?.projectId ?? scoped.projectId
+  const projectId = context.runtimeScope?.projectId
   return typeof projectId === 'string' && projectId.trim() ? projectId.trim() : null
 }
 

@@ -228,7 +228,7 @@ export class CanvasMiddleware implements IAgentMiddlewareStrategy<Record<string,
           {
             name: CANVAS_PUBLISH_ARTIFACT_LINK_TOOL_NAME,
             description:
-              'Create or reuse a governed read-only HTML Artifact link for a synchronized Canvas page. Call canvas_get_document immediately before publishing and pass its workingCopyRevision and snapshotChecksum. Public links require explicit user confirmation; download is disabled. The tool waits for the Canvas export to finish and returns the usable share URL.',
+              'Create or reuse a governed read-only HTML Artifact link for a synchronized Canvas page. Call canvas_get_document immediately before publishing and pass its workingCopyRevision and snapshotChecksum. For projects only organization_all or workspace_all is supported. Owners and managers publish project PUBLIC snapshots in the board dialog. Personal public links require explicit user confirmation. Download is disabled. The tool waits for the Canvas export to finish and returns the usable share URL.',
             schema: publishArtifactLinkSchema,
             verboseParsingErrors: true
           }
@@ -239,7 +239,7 @@ export class CanvasMiddleware implements IAgentMiddlewareStrategy<Record<string,
           ),
           {
             name: CANVAS_REVOKE_ARTIFACT_LINK_TOOL_NAME,
-            description: 'Revoke the active governed Artifact link for a Canvas document.',
+            description: 'Revoke the HTML viewer link for a Canvas document. Owners and managers revoke project PUBLIC snapshots in the board dialog.',
             schema: revokeArtifactLinkSchema,
             verboseParsingErrors: true
           }

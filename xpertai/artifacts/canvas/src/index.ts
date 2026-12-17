@@ -1,3 +1,4 @@
+import { LIBRARY_MODE } from './lib/canvas-library.js'
 import { APP_COVER } from './lib/constants.js'
 import { appConfig } from './lib/app-config.js'
 import { readFileSync } from 'node:fs'
@@ -35,6 +36,7 @@ const packageJson = JSON.parse(readFileSync(join(moduleDir, '../package.json'), 
 }
 
 const ConfigSchema = z.object({
+  projectLibraryMode: z.enum(['off', 'view', 'create']).default('off'),
   tldrawLicenseKey: z.string().optional()
 })
 const text = (en_US: string, zh_Hans: string): I18nObject => ({ en_US, zh_Hans })
@@ -242,7 +244,10 @@ const plugin: CanvasXpertPlugin = {
   templates: canvasTemplates,
   register(ctx) {
     ctx.logger.log('register canvas plugin')
-    return { module: CanvasPlugin, global: true }
+    const config = ConfigSchema.parse(ctx.config ?? {})
+    return { module: CanvasPlugin, global: true, providers: [
+      { provide: LIBRARY_MODE, useValue: config.projectLibraryMode }
+    ] }
   },
   async onStart(ctx) {
     ctx.logger.log('canvas plugin started')

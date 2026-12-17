@@ -1,6 +1,8 @@
+import { ProjectAccessRuntimeCapability } from '@xpert-ai/plugin-sdk'
 import 'reflect-metadata'
 
 jest.mock('@xpert-ai/plugin-sdk', () => ({
+  ProjectAccessRuntimeCapability: { id: 'platform.project.access' },
   pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`,
   ArtifactsRuntimeCapability: { id: 'platform.artifacts' },
   WorkspaceFilesRuntimeCapability: { id: 'platform.workspace.files' },
@@ -21,7 +23,6 @@ describe('CanvasArtifactService', () => {
     tenantId: 'tenant-1',
     organizationId: 'org-1',
     workspaceId: 'workspace-1',
-    projectId: 'project-1',
     userId: 'user-1',
     assistantId: 'assistant-1'
   }
@@ -63,6 +64,26 @@ describe('CanvasArtifactService', () => {
       presentation: expect.objectContaining({ safeHtmlProfile: 'interactive', allowDownload: false })
     }))
     expect(await service.getShare(scope, 'canvas-1')).toEqual(expect.objectContaining({ shareUrl: '/artifacts/share/canvas-1' }))
+  })
+
+  it('prevents project HTML exports from creating a second public link', async () => {
+    const fixture = createFixture({ ...document, projectId: 'project-1' })
+    const project = { ...scope, projectId: 'project-1' }
+    await expect(fixture.service.publish(project, publishInput())).rejects.toThrow(/public snapshot/)
+    await expect(fixture.service.publishBoundExport(project, publishInput())).rejects.toThrow(/public snapshot/)
+    expect(fixture.artifacts.createArtifact).not.toHaveBeenCalled()
+  })
+
+  it('pins authenticated project HTML exports to the restricted viewer type', async () => {
+    const fixture = createFixture({ ...document, projectId: 'project-1' })
+    const project = { ...scope, projectId: 'project-1' }
+    await fixture.service.publish(project, publishInput({ accessMode: 'organization_all' }))
+    const type = { pluginName: '@xpert-ai/plugin-canvas', resourceType: 'canvas_project_readonly_viewer' }
+    expect(fixture.artifacts.findArtifactBySource).toHaveBeenCalledWith({ ...type, resourceId: document.id })
+    expect(fixture.artifacts.createArtifact).toHaveBeenCalledWith(expect.objectContaining({ type, kind: 'html' }))
+    expect(fixture.artifacts.ensureArtifactShare).toHaveBeenCalledWith(expect.objectContaining({
+      access: { mode: 'organization_all', userConfirmedPublicLink: null }
+    }))
   })
 
   it('rejects a stale working-copy export before creating Artifact content', async () => {
@@ -172,7 +193,9 @@ function createFixture(document: CanvasDocument) {
     save: jest.fn(async (value) => value)
   }
   const registry = {
-    get: (capability: unknown) => capability === ArtifactsRuntimeCapability
+    get: (capability: unknown) => capability === ProjectAccessRuntimeCapability
+        ? { assertAssistant: async () => ({}), assertManage: async () => ({ projectId: 'project-1', role: 'owner', canManage: true, archived: false }) }
+        : capability === ArtifactsRuntimeCapability
       ? artifacts
       : capability === WorkspaceFilesRuntimeCapability
         ? files

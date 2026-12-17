@@ -1,4 +1,4 @@
-import { createTLStore } from 'tldraw'
+import { DocumentRecordType, PageRecordType, TLDOCUMENT_ID, getIndexAbove, createTLStore } from 'tldraw'
 import type { CanvasJsonObject, CanvasJsonValue, CanvasRecord, CanvasSnapshotData } from './types.js'
 
 export class CanvasSnapshotValidationError extends Error {
@@ -32,6 +32,8 @@ export function isCanvasSnapshot(value: CanvasSnapshotCandidate): value is Canva
 
 export function createEmptyCanvasSnapshot(): NormalizedCanvasSnapshot {
   const store = createTLStore()
+  store.put([DocumentRecordType.create({ id: TLDOCUMENT_ID }),
+    PageRecordType.create({ id: PageRecordType.createId('page'), name: 'Page 1', index: getIndexAbove() })])
   const snapshot = store.getStoreSnapshot()
   return normalizeCanvasSnapshot({
     schema: snapshot.schema as object as CanvasJsonValue,
