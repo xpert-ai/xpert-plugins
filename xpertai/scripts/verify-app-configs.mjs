@@ -1,26 +1,25 @@
 import 'reflect-metadata'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { appDirectories } from './app-directories.mjs'
 
-const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const appsRoot = join(workspace, 'apps')
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
-const apps = readdirSync(appsRoot).filter((name) => existsSync(join(appsRoot, name, 'package.json'))).sort()
+const apps = appDirectories()
 const selected = process.argv[2]
 
 // Load each packaged entry independently so different SDK versions cannot share registries.
 if (!selected) {
-  for (const app of apps) {
+  for (const app of apps.keys()) {
     const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), app], { stdio: 'inherit', timeout: 60000 })
     assert.equal(result.status, 0, `${app}: application contract verification failed`)
   }
-  console.log(`Verified ${apps.length} application descriptors and template links.`)
+  console.log(`Verified ${apps.size} application descriptors and template links.`)
 } else {
-  assert.ok(apps.includes(selected), 'Unknown application directory')
-  const root = join(appsRoot, selected)
+  const root = apps.get(selected)
+  assert.ok(root, 'Unknown application directory')
   const pkg = readJson(join(root, 'package.json'))
   const { default: plugin } = await import(pathToFileURL(join(root, pkg.main)).href)
   assert.equal(plugin.meta.version, pkg.version, `${selected}: runtime version differs from package.json`)

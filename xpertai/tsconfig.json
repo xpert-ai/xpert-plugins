@@ -187,7 +187,7 @@
       "path": "./packages/vstore-chroma"
     },
     {
-      "path": "./apps/docx-editor"
+      "path": "./artifacts/docx-editor"
     },
     {
       "path": "./apps/excalidraw"
@@ -199,7 +199,7 @@
       "path": "./apps/drawio"
     },
     {
-      "path": "./apps/office-editor"
+      "path": "./artifacts/office-editor"
     },
     {
       "path": "./skills/documents"
@@ -226,16 +226,16 @@
       "path": "./models/mimo"
     },
     {
-      "path": "./apps/presentation-studio"
+      "path": "./artifacts/presentation-studio"
     },
     {
       "path": "./packages/design-fonts"
     },
     {
-      "path": "./apps/canvas"
+      "path": "./artifacts/canvas"
     },
     {
-      "path": "./apps/motion"
+      "path": "./artifacts/motion"
     },
     {
       "path": "./apps/pencil"
@@ -244,7 +244,7 @@
       "path": "./skills/pdf"
     },
     {
-      "path": "./apps/sites"
+      "path": "./artifacts/sites"
     },
     {
       "path": "./apps/cut"
@@ -358,16 +358,16 @@
       "path": "./apps/maps"
     },
     {
-      "path": "./apps/spaces"
+      "path": "./artifacts/spaces"
     },
     {
-      "path": "./apps/markdown-editor"
+      "path": "./artifacts/markdown-editor"
     },
     {
-      "path": "./apps/pptx-editor"
+      "path": "./artifacts/pptx-editor"
     },
     {
-      "path": "./apps/pdf-viewer"
+      "path": "./artifacts/pdf-viewer"
     }
   ]
 }

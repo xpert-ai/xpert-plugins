@@ -33,8 +33,8 @@ jobs:
 
       - name: Build plugin and verify Action Bundle
         run: |
-          pnpm --dir xpertai/apps/presentation-studio build
-          pnpm --dir xpertai/apps/presentation-studio verify:sandbox-action
+          pnpm --dir xpertai/artifacts/presentation-studio build
+          pnpm --dir xpertai/artifacts/presentation-studio verify:sandbox-action
 
       - name: Require immutable Browser Runtime
         shell: bash
@@ -52,10 +52,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Smoke PDF and PPTX with Browser Runtime
-        run: node xpertai/apps/presentation-studio/scripts/smoke-sandbox-action.mjs --image "$BROWSER_RUNTIME_IMAGE"
+        run: node xpertai/artifacts/presentation-studio/scripts/smoke-sandbox-action.mjs --image "$BROWSER_RUNTIME_IMAGE"
 
       - name: Upload Action Bundle manifest
         uses: actions/upload-artifact@v4
         with:
           name: presentation-sandbox-action
-          path: xpertai/apps/presentation-studio/dist/sandbox-actions/presentation-export/action.json
+          path: xpertai/artifacts/presentation-studio/dist/sandbox-actions/presentation-export/action.json

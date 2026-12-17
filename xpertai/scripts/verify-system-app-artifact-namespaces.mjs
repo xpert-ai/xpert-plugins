@@ -1,11 +1,10 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inspectPluginMetadata } from '../../scripts/check-plugin-metadata.mjs'
+import { appDirectories } from './app-directories.mjs'
 
-const workspaceRoot = new URL('../', import.meta.url)
-const appsRoot = new URL('./apps/', workspaceRoot)
 const namespacePattern = /^[a-z][a-z0-9_]*$/
 const failures = []
 let systemAppCount = 0
@@ -16,13 +15,8 @@ const files = new Set(execFileSync('git', ['ls-files', '--cached', '--others', '
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
-for (const appName of readdirSync(appsRoot).sort()) {
-  const appDir = join(appsRoot.pathname, appName)
+for (const [appName, appDir] of appDirectories()) {
   const packagePath = join(appDir, 'package.json')
-  if (!statSync(appDir).isDirectory() || !existsSync(packagePath)) {
-    continue
-  }
-
   const packageJson = readJson(packagePath)
   const indexPath = join(appDir, 'src/index.ts')
   const indexSource = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : ''

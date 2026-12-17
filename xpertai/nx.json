@@ -32,10 +32,10 @@
         }
       },
       "exclude": [
-        "apps/spaces/*",
-        "apps/markdown-editor/*",
-        "apps/pptx-editor/*",
-        "apps/pdf-viewer/*"
+        "artifacts/spaces/*",
+        "artifacts/markdown-editor/*",
+        "artifacts/pptx-editor/*",
+        "artifacts/pdf-viewer/*"
       ]
     },
     {
@@ -53,10 +53,10 @@
     {
       "plugin": "@nx/js/typescript",
       "include": [
-        "apps/spaces/*",
-        "apps/markdown-editor/*",
-        "apps/pptx-editor/*",
-        "apps/pdf-viewer/*"
+        "artifacts/spaces/*",
+        "artifacts/markdown-editor/*",
+        "artifacts/pptx-editor/*",
+        "artifacts/pdf-viewer/*"
       ],
       "options": {
         "typecheck": {

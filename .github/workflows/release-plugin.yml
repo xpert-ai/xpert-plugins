@@ -61,7 +61,7 @@ jobs:
             community:
               - "community/**"
             presentation_action:
-              - "xpertai/apps/presentation-studio/**"
+              - "xpertai/artifacts/presentation-studio/**"
 
       - name: Detect pending changesets
         id: pending

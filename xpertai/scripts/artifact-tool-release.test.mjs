@@ -18,13 +18,13 @@ const text = (path) => readFile(join(repo, path), 'utf8');
 const artifactName = '@xpert-ai/artifact-tool';
 
 test('Office resolves the shared XLSX implementation from the locked workspace dependency', async () => {
-  const office = await json('xpertai/apps/office-editor/package.json');
+  const office = await json('xpertai/artifacts/office-editor/package.json');
   const lock = yaml(await text('xpertai/pnpm-lock.yaml'));
   assert.equal(office.dependencies[artifactName], 'workspace:^');
-  assert.deepEqual(lock.importers['apps/office-editor'].dependencies[artifactName], {
+  assert.deepEqual(lock.importers['artifacts/office-editor'].dependencies[artifactName], {
     specifier: 'workspace:^', version: 'link:../../../packages/artifact-tool'
   });
-  const officeRequire = createRequire(join(repo, 'xpertai/apps/office-editor/package.json'));
+  const officeRequire = createRequire(join(repo, 'xpertai/artifacts/office-editor/package.json'));
   assert.equal(await realpath(officeRequire.resolve(`${artifactName}/xlsx`)),
     await realpath(join(repo, 'packages/artifact-tool/src/xlsx.mjs')));
 });

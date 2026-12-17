@@ -1,6 +1,7 @@
 packages:
   - ../packages/*
   - apps/*
+  - artifacts/*
   - packages/*
   - integrations/*
   - examples/*

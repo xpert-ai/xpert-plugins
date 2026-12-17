@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const port = Number(process.env.WORKBENCH_E2E_PORT ?? 4319)
-const assets = { sites: 'apps/sites/dist/lib/remote-components/sites-workbench', review: 'apps/code-review/dist/remote-components/code-review' }
+const assets = { sites: 'artifacts/sites/dist/lib/remote-components/sites-workbench', review: 'apps/code-review/dist/remote-components/code-review' }
 for (const path of Object.values(assets)) for (const name of ['app.js', 'app.css']) readFileSync(resolve(root, path, name))
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')

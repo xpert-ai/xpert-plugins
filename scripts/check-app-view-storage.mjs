@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const appRoots = [
   join(repositoryRoot, 'xpertai', 'apps'),
+  join(repositoryRoot, 'xpertai', 'artifacts'),
   join(repositoryRoot, 'community', 'apps')
 ]
 const sourceExtensions = new Set(['.js', '.jsx', '.ts', '.tsx', '.vue', '.html'])

@@ -2,6 +2,14 @@
 
 # compiled output
 dist
+# Presentation Studio ships these vendored theme modules as source assets.
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/
+/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/**
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/theme-runtime/
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/theme-runtime/generated-runtime-manifest.json
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/theme-runtime/theme1[34].module.mjs
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/theme-runtime/generated-chunks/
+!/artifacts/presentation-studio/assets/upstream/dashiai-ppt/project/dist/theme-runtime/generated-chunks/*.mjs
 tmp
 out-tsc
 packages/**/coverage
