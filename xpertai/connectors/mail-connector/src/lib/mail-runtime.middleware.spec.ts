@@ -29,10 +29,10 @@ type MockTool = {
 
 describe('MailRuntimeMiddleware', () => {
   const credentialData = {
-    email: 'hr@company.com',
-    username: 'hr@company.com',
+    email: 'ops@company.com',
+    username: 'ops@company.com',
     password: 'secret',
-    senderName: 'HR Team',
+    senderName: 'Operations Team',
     imapHost: 'imap.company.com',
     imapPort: 993,
     imapSecurity: 'tls',
@@ -43,7 +43,7 @@ describe('MailRuntimeMiddleware', () => {
   }
 
   const operationId = '11111111-1111-4111-8111-111111111111'
-  const sendArgs = { operationId, to: ['alice@example.test'], subject: 'Interview', text: 'Hello' }
+  const sendArgs = { operationId, to: ['alice@example.test'], subject: 'Meeting', text: 'Hello' }
   const replyArgs = { operationId, messageRef: 'ref-1', text: 'Hello' }
   const accepted = { operationId, messageId: '<1@company.com>', deliveryState: 'accepted', accepted: sendArgs.to, rejected: [] }
 
@@ -52,7 +52,7 @@ describe('MailRuntimeMiddleware', () => {
     const sendEmailFromWorkspace = jest.fn().mockResolvedValue(accepted)
     const mailService = {
       getEmail: jest.fn().mockResolvedValue({
-        subject: 'Interview', from: [{ address: 'alice@example.test' }], replyTo: [], references: []
+        subject: 'Meeting', from: [{ address: 'alice@example.test' }], replyTo: [], references: []
       }),
       sendEmailFromWorkspace
     } as unknown as MailProtocolService
@@ -150,14 +150,14 @@ describe('MailRuntimeMiddleware', () => {
       searchEmails: jest.fn().mockResolvedValue({ folder: 'INBOX', uidValidity: 1, items: [], hasMore: false }),
       getEmail: jest.fn().mockResolvedValue({
         messageRef: 'ref-1',
-        messageId: '<msg-2@candidate.com>',
+        messageId: '<msg-2@example.org>',
         inReplyTo: '<msg-1@company.com>',
         references: ['<msg-0@company.com>', '<msg-1@company.com>'],
         uid: 2,
         uidValidity: 1,
-        subject: 'Frontend Engineer Application',
-        from: [{ name: 'Alice', address: 'alice@candidate.com' }],
-        to: [{ address: 'hr@company.com' }],
+        subject: 'Quarterly Report',
+        from: [{ name: 'Alice', address: 'alice@example.org' }],
+        to: [{ address: 'ops@company.com' }],
         cc: [],
         replyTo: [],
         flags: [],
@@ -165,19 +165,19 @@ describe('MailRuntimeMiddleware', () => {
         starred: false,
         hasAttachments: true,
         attachmentCount: 1,
-        text: 'Please see attached resume.',
+        text: 'Please see the attached report.',
         truncated: false,
         attachments: []
       }),
       downloadEmailAttachment: jest.fn().mockResolvedValue({
-        name: 'resume.pdf',
-        filename: 'resume.pdf',
-        filePath: 'mail-attachments/2-2-resume.pdf',
-        workspacePath: '/workspace/mail-attachments/2-2-resume.pdf',
+        name: 'report.pdf',
+        filename: 'report.pdf',
+        filePath: 'mail-attachments/2-2-report.pdf',
+        workspacePath: '/workspace/mail-attachments/2-2-report.pdf',
         fileRef: {
           source: 'platform.workspace.files',
-          filePath: 'mail-attachments/2-2-resume.pdf',
-          workspacePath: '/workspace/mail-attachments/2-2-resume.pdf'
+          filePath: 'mail-attachments/2-2-report.pdf',
+          workspacePath: '/workspace/mail-attachments/2-2-report.pdf'
         },
         mimeType: 'application/pdf',
         sizeBytes: 100,
@@ -188,7 +188,7 @@ describe('MailRuntimeMiddleware', () => {
         operationId: '11111111-1111-4111-8111-111111111111',
         messageId: '<11111111-1111-4111-8111-111111111111.xpert@company.com>',
         deliveryState: 'accepted',
-        accepted: ['alice@candidate.com'],
+        accepted: ['alice@example.org'],
         rejected: []
       }),
       setFlags: jest.fn().mockResolvedValue({ messageRef: 'ref-1', status: 'updated', read: true })
@@ -258,8 +258,8 @@ describe('MailRuntimeMiddleware', () => {
     const sendTool = tools.find((item) => item.name === 'send_email')!
     const sendArgs = {
       operationId: '11111111-1111-4111-8111-111111111111',
-      to: ['alice@candidate.com'],
-      subject: 'Interview Invitation',
+      to: ['alice@example.org'],
+      subject: 'Meeting Invitation',
       html: '<p>Hello Alice</p>'
     }
     const preview = (await sendTool.invoke(sendArgs)) as { status: string; confirmationHandle: string }
@@ -287,7 +287,7 @@ describe('MailRuntimeMiddleware', () => {
       operationId: '22222222-2222-4222-8222-222222222222',
       messageRef: 'ref-1',
       replyAll: false,
-      text: 'Thank you for applying!'
+      text: 'Thank you for the report!'
     }
     const replyPreview = (await replyTool.invoke(replyArgs)) as { status: string; confirmationHandle: string }
     expect(replyPreview.status).toBe('confirmation_required')
@@ -298,8 +298,8 @@ describe('MailRuntimeMiddleware', () => {
       confirmed: true
     })
     const replyCall = (mailService.sendEmailFromWorkspace as jest.Mock).mock.calls[1][1]
-    expect(replyCall.subject).toBe('Re: Frontend Engineer Application')
-    expect(replyCall.inReplyTo).toBe('<msg-2@candidate.com>')
-    expect(replyCall.references).toEqual(['<msg-0@company.com>', '<msg-1@company.com>', '<msg-2@candidate.com>'])
+    expect(replyCall.subject).toBe('Re: Quarterly Report')
+    expect(replyCall.inReplyTo).toBe('<msg-2@example.org>')
+    expect(replyCall.references).toEqual(['<msg-0@company.com>', '<msg-1@company.com>', '<msg-2@example.org>'])
   })
 })
