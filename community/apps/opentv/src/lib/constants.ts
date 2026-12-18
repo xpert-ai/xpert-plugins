@@ -9,4 +9,4 @@ export const TEMPLATE_PROVIDER_KEY = 'opentv.templates'
 export const TEMPLATE_KEY = 'opentv-studio-assistant'
 export const UPSTREAM_REF = 'ab749aca736c3dffad1af84d90a7124316debe2e'
 export const OPENTV_ICON = 'ri-movie-2-line'
-export const ACTION_KEYS = ['refresh'] as const
+export const ACTION_KEYS = ['refresh', 'create_project'] as const
