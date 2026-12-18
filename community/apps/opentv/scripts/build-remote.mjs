@@ -11,7 +11,7 @@ const check = process.argv.includes('--check')
 
 const html = await readFile(source, 'utf8')
 const template = await readFile(templateSource, 'utf8')
-if (!html.includes('OpenTV Studio') || !html.includes('opentv:refresh')) {
+if (!html.includes('OpenTV Studio') || !html.includes('xpert.view.action')) {
   throw new Error('The remote entry is missing the OpenTV smoke-test surface')
 }
 
