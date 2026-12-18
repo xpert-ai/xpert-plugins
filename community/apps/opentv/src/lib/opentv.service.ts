@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { randomUUID } from 'node:crypto'
 import { Repository } from 'typeorm'
 import type { XpertBusinessToolContext } from '@xpert-ai/plugin-sdk'
+import { UPSTREAM_REF } from './constants.js'
 import { OpenTvActionLog } from './entities/opentv-action-log.entity.js'
 import { OpenTvAsset } from './entities/opentv-asset.entity.js'
 import { OpenTvCanvas } from './entities/opentv-canvas.entity.js'
@@ -132,7 +133,7 @@ export class OpenTvService {
     const canvas = selected ? await this.getCanvas(scope, selected.id) : null
     const jobs = selected ? await this.jobs.find({ where: { ...scope, projectId: selected.id }, order: { updatedAt: 'DESC' }, take: 5 }) : []
     return {
-      upstream: { repository: 'nexu-io/opentv', ref: 'ab749aca736c3dffad1af84d90a7124316debe2e' },
+      upstream: { repository: 'nexu-io/opentv', ref: UPSTREAM_REF },
       projects,
       selectedProjectId: selected?.id || null,
       canvas,
