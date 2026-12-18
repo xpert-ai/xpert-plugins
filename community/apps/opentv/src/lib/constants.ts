@@ -1,0 +1,12 @@
+export const PLUGIN_NAME = '@xpert-ai/plugin-opentv'
+export const PLUGIN_NAMESPACE = 'opentv'
+export const FEATURE = 'opentv.studio'
+export const PROVIDER_KEY = 'opentv.studio.workbench'
+export const VIEW_KEY = 'opentv.studio'
+export const REMOTE_ENTRY = 'opentv.studio.remote'
+export const TOOL_PROVIDER_KEY = 'opentv.tools'
+export const TEMPLATE_PROVIDER_KEY = 'opentv.templates'
+export const TEMPLATE_KEY = 'opentv-studio-assistant'
+export const UPSTREAM_REF = 'ab749aca736c3dffad1af84d90a7124316debe2e'
+export const OPENTV_ICON = 'ri-movie-2-line'
+export const ACTION_KEYS = ['refresh', 'create_project'] as const

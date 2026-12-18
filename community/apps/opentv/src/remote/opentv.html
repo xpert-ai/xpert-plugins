@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTV Studio</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d1018;color:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#111626 0%,#0b0d13 58%,#17101a 100%);min-height:100vh}
+button{font:inherit;color:inherit}.app{min-height:100vh;padding:18px;display:flex;flex-direction:column;gap:14px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,#ef4444,#f97316);font-weight:800;box-shadow:0 8px 24px #ef444455}.title{font-size:16px;font-weight:750;letter-spacing:.01em}.sub{font-size:11px;color:#8e96a8;margin-top:2px}.badge{font-size:10px;color:#fda4af;border:1px solid #7f1d3b;background:#3a1024;padding:5px 8px;border-radius:999px;letter-spacing:.06em}.toolbar{display:flex;gap:8px;align-items:center}.btn{border:1px solid #30384b;background:#171d2a;padding:7px 11px;border-radius:8px;font-size:12px;cursor:pointer}.btn:hover{border-color:#64748b;background:#20283a}.btn.primary{background:#dc2626;border-color:#f87171}.layout{display:grid;grid-template-columns:190px minmax(0,1fr) 220px;gap:12px;flex:1;min-height:470px}.panel{border:1px solid #252d3d;background:#121722cc;border-radius:13px;box-shadow:0 12px 32px #0003;overflow:hidden}.panel-head{display:flex;align-items:center;justify-content:space-between;padding:12px 13px;border-bottom:1px solid #252d3d;font-size:12px;font-weight:700}.panel-head small{font-size:10px;color:#778197;font-weight:500}.project{padding:11px 12px;border-bottom:1px solid #202737;cursor:pointer}.project.active{background:linear-gradient(90deg,#3b1325,#1b1725);border-left:2px solid #f87171;padding-left:10px}.project-name{font-size:12px;font-weight:650}.project-meta{font-size:10px;color:#7c879b;margin-top:5px}.stage{margin:13px 12px 0;color:#788397;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.canvas{position:relative;min-height:470px;background-image:radial-gradient(#293245 1px,transparent 1px);background-size:22px 22px}.canvas:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#141a27aa,#0d1119cc);pointer-events:none}.canvas-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 14px}.canvas-name{font-size:12px;font-weight:700}.canvas-rev{font-size:10px;color:#8290a8}.graph{position:relative;z-index:1;height:390px;margin:0 14px}.edge{position:absolute;height:1px;background:linear-gradient(90deg,#6b7280,#ef4444);transform-origin:left center;opacity:.75}.node{position:absolute;width:122px;padding:11px;border:1px solid #344057;background:#1a2130;border-radius:10px;box-shadow:0 10px 20px #0005}.node .node-icon{font-size:15px}.node .node-title{font-size:11px;font-weight:700;margin-top:7px}.node .node-status{font-size:10px;color:#8b98ae;margin-top:4px}.node.done{border-color:#18815e;background:#10261f}.node.running{border-color:#d97706;background:#2c2110}.node.failed{border-color:#dc2626;background:#30141b}.n1{left:5%;top:22px}.n2{left:29%;top:112px}.n3{left:52%;top:32px}.n4{left:53%;top:232px}.n5{left:77%;top:130px}.edge.e1{left:17%;top:85px;width:117px;transform:rotate(26deg)}.edge.e2{left:41%;top:164px;width:111px;transform:rotate(-28deg)}.edge.e3{left:41%;top:166px;width:111px;transform:rotate(20deg)}.edge.e4{left:65%;top:100px;width:115px;transform:rotate(20deg)}.status-row{position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 14px}.status{font-size:10px;color:#a7b0c1;border:1px solid #2d3749;border-radius:7px;padding:5px 8px;background:#151b28}.status b{color:#e8edf7;font-weight:650}.side-item{padding:10px 12px;border-bottom:1px solid #202737;font-size:11px}.side-item b{display:block;color:#d7ddea;margin-bottom:4px}.side-item span{font-size:10px;color:#7e899c}.checks{display:flex;flex-direction:column;gap:8px;padding:12px}.check{display:flex;align-items:center;gap:8px;font-size:11px;color:#b7c0d0}.dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 9px #34d399}.dot.orange{background:#f59e0b;box-shadow:0 0 9px #f59e0b}.footer{display:flex;justify-content:space-between;color:#69758a;font-size:10px;padding:0 2px}.toast{position:fixed;right:18px;bottom:18px;padding:9px 12px;border:1px solid #374151;background:#1b2230;color:#dbe5f4;border-radius:8px;font-size:11px;opacity:0;transform:translateY(8px);transition:.2s}.toast.show{opacity:1;transform:translateY(0)}@media(max-width:900px){.layout{grid-template-columns:160px minmax(0,1fr)}.right{display:none}}@media(max-width:620px){.layout{grid-template-columns:1fr}.left{display:none}.canvas{min-height:430px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><div class="mark">O</div><div><div class="title">OpenTV Studio</div><div class="sub">Xpert plugin foundation · graph-first production workspace</div></div></div>
+    <div class="toolbar"><span class="badge">UPSTREAM PINNED</span><button class="btn" id="refresh">刷新</button><button class="btn primary" id="new-project">新建项目</button></div>
+  </div>
+  <div class="layout">
+    <section class="panel left">
+      <div class="panel-head"><span>Projects</span><small id="project-count">2</small></div>
+      <div class="project active" data-project="demo"><div class="project-name">Neon City · Episode 01</div><div class="project-meta">Canvas rev 12 · active</div></div>
+      <div class="project" data-project="draft"><div class="project-name">Moonlit Archive</div><div class="project-meta">Canvas rev 3 · draft</div></div>
+      <div class="stage">Migration status</div>
+      <div class="side-item"><b>Entities</b><span>Project · Canvas · Asset · Job</span></div>
+      <div class="side-item"><b>Tools</b><span>6 Xpert-native operations</span></div>
+      <div class="side-item"><b>Assistant</b><span>OpenTV Studio template</span></div>
+    </section>
+    <section class="panel">
+      <div class="canvas">
+        <div class="canvas-head"><div><div class="canvas-name">Neon City · Episode 01</div><div class="canvas-rev">Graph canvas · revision 12 · optimistic save enabled</div></div><span class="badge">SYNCED</span></div>
+        <div class="graph">
+          <div class="edge e1"></div><div class="edge e2"></div><div class="edge e3"></div><div class="edge e4"></div>
+          <div class="node done n1"><div class="node-icon">✦</div><div class="node-title">Story brief</div><div class="node-status">ready</div></div>
+          <div class="node running n2"><div class="node-icon">▤</div><div class="node-title">Script</div><div class="node-status">assistant review</div></div>
+          <div class="node done n3"><div class="node-icon">◈</div><div class="node-title">Storyboard</div><div class="node-status">done</div></div>
+          <div class="node n4"><div class="node-icon">▣</div><div class="node-title">Video shots</div><div class="node-status">queued</div></div>
+          <div class="node n5"><div class="node-icon">↗</div><div class="node-title">Publish</div><div class="node-status">pending</div></div>
+        </div>
+        <div class="status-row"><span class="status"><b>Scope</b> tenant / workspace / Assistant</span><span class="status"><b>Storage</b> Xpert TypeORM entities</span><span class="status"><b>Runtime</b> Xpert Tools</span></div>
+      </div>
+    </section>
+    <section class="panel right">
+      <div class="panel-head"><span>Runtime</span><small>foundation</small></div>
+      <div class="checks">
+        <div class="check"><span class="dot"></span>Project entity ready</div>
+        <div class="check"><span class="dot"></span>Canvas revision guard ready</div>
+        <div class="check"><span class="dot"></span>Assistant template loaded</div>
+        <div class="check"><span class="dot orange"></span>Upstream adapter boundary</div>
+      </div>
+      <div class="panel-head"><span>Upstream</span><small>OpenTV</small></div>
+      <div class="side-item"><b>nexu-io/opentv</b><span>ab749aca · contract adapter</span></div>
+      <div class="side-item"><b>Tracked paths</b><span>schema · store · MCP · agent runtime</span></div>
+      <div class="side-item"><b>Upgrade</b><span>sync:upstream:update → review adapter</span></div>
+    </section>
+  </div>
+  <div class="footer"><span>OpenTV UI is served by the Xpert remote-component view provider.</span><span>v0.1.0</span></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const toast = (text) => { const node = document.getElementById('toast'); node.textContent = text; node.classList.add('show'); setTimeout(() => node.classList.remove('show'), 1800) }
+const emit = (actionKey, input = {}) => { window.parent.postMessage({ type: 'xpert.view.action', actionKey, input }, '*') }
+document.getElementById('refresh').addEventListener('click', () => { emit('refresh'); toast('已请求刷新工作台数据') })
+document.getElementById('new-project').addEventListener('click', () => { emit('create_project', { name: 'Untitled OpenTV Project' }); toast('已把新建项目请求交给 Xpert Tools') })
+document.querySelectorAll('.project').forEach((node) => node.addEventListener('click', () => {
+  document.querySelectorAll('.project').forEach((item) => item.classList.remove('active'))
+  node.classList.add('active')
+  toast('已切换项目视图')
+}))
+window.addEventListener('message', (event) => {
+  const message = event.data
+  if (message && message.type === 'xpert.view.data' && message.item) toast('工作台数据已同步')
+})
+</script>
+</body>
+</html>
