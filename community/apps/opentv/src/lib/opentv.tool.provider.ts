@@ -1,4 +1,4 @@
-import { XpertTool, XpertToolProvider, type XpertBusinessToolContext, type XpertToolProviderInstance } from '@xpert-ai/plugin-sdk'
+import { XpertTool, XpertToolProvider, type XpertBusinessToolContext } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { TOOL_PROVIDER_KEY, OPENTV_ICON } from './constants.js'
 import { OpenTvService } from './opentv.service.js'
@@ -36,7 +36,7 @@ const tool = (name: string, description: string, inputSchema: z.ZodTypeAny) => (
   icon: { type: 'svg', value: OPENTV_ICON, color: '#ef4444' },
   label: { en_US: 'OpenTV Studio', zh_Hans: 'OpenTV Studio' }
 })
-export class OpenTvToolProvider implements XpertToolProviderInstance {
+export class OpenTvToolProvider {
   constructor(private readonly service: OpenTvService) {}
 
   @XpertTool(tool('opentv_list_projects', 'List OpenTV projects in the current tenant, workspace and Assistant scope.', listProjectsSchema))
@@ -73,7 +73,7 @@ export class OpenTvToolProvider implements XpertToolProviderInstance {
 
   @XpertTool(tool('opentv_save_canvas', 'Save an OpenTV graph canvas with optimistic revision protection.', saveCanvasSchema))
   async saveCanvas(input: z.infer<typeof saveCanvasSchema>, context: XpertBusinessToolContext) {
-    const result = await this.service.saveCanvas(this.service.scope(context), input)
+    const result = await this.service.saveCanvas(this.service.scope(context), { ...input, graph: input.graph ?? {} })
     await this.service.logTool(this.service.scope(context), 'opentv_save_canvas', input, result)
     return result
   }
