@@ -29,6 +29,11 @@ export const opentvTemplates: XpertTemplateContribution[] = [{
   providerKey: TEMPLATE_PROVIDER_KEY,
   dependencies: {
     plugins: [PLUGIN_NAME],
-    toolsets: [{ pluginName: PLUGIN_NAME, provider: TOOL_PROVIDER_KEY }]
+    toolsets: [{
+      pluginName: PLUGIN_NAME,
+      provider: TOOL_PROVIDER_KEY,
+      templateNodeKey: 'Tools_OpenTV',
+      targetAgentKey: 'Agent_OpenTV'
+    }]
   }
 }]
