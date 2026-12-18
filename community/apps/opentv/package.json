@@ -32,8 +32,8 @@
     "build": "tsc -p tsconfig.json && node scripts/build-remote.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.remote.json --noEmit",
     "remote:check": "node scripts/build-remote.mjs --check",
-    "sync:upstream": "node scripts/sync-upstream.mjs --check",
-    "sync:upstream:update": "node scripts/sync-upstream.mjs --update"
+    "sync:upstream": "node scripts/sync-upstream-latest.mjs --check",
+    "sync:upstream:update": "node scripts/sync-upstream-latest.mjs --update"
   },
   "peerDependencies": {
     "@langchain/core": "^0.3.72",
