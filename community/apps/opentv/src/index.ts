@@ -95,3 +95,5 @@ export { plugin }
 export * from './lib/constants.js'
 export * from './lib/entities/index.js'
 export * from './lib/opentv.service.js'
+export * from './lib/opentv.types.js'
+export * from './lib/upstream-adapter.js'
