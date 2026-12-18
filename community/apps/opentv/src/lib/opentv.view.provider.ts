@@ -49,7 +49,7 @@ export class OpenTvViewProvider implements IXpertViewExtensionProvider {
       dataSource: { mode: 'platform', querySchema: { supportsParameters: true }, cache: { enabled: false } },
       actions: ACTION_KEYS.map((key) => ({
         key,
-        label: { en_US: 'Refresh', zh_Hans: '刷新' },
+        label: { en_US: key === 'refresh' ? 'Refresh' : 'New project', zh_Hans: key === 'refresh' ? '刷新' : '新建项目' },
         actionType: 'invoke',
         placement: 'toolbar'
       }))
@@ -65,15 +65,24 @@ export class OpenTvViewProvider implements IXpertViewExtensionProvider {
     context: XpertResolvedViewHostContext,
     viewKey: string,
     actionKey: string,
-    _request: XpertViewActionRequest
+    request: XpertViewActionRequest
   ): Promise<XpertViewActionResult> {
     this.assertView(viewKey)
-    if (actionKey !== 'refresh') return { success: false, data: { code: 'not_found' } }
-    return { success: true, data: await this.service.getWorkbench(this.scope(context)) }
+    const scope = this.scope(context)
+    if (actionKey === 'refresh') return { success: true, data: await this.service.getWorkbench(scope) }
+    if (actionKey === 'create_project') {
+      const input = request.input as { name?: string; description?: string }
+      const project = await this.service.createProject(scope, {
+        name: input?.name || 'Untitled OpenTV Project',
+        description: input?.description || null
+      })
+      return { success: true, data: project }
+    }
+    return { success: false, data: { code: 'not_found' } }
   }
 
   async getRemoteComponentEntry(
-    context: XpertResolvedViewHostContext,
+    _context: XpertResolvedViewHostContext,
     viewKey: string,
     component: XpertRemoteComponentViewSchema['component']
   ): Promise<XpertRemoteComponentEntry> {
