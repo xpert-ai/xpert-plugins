@@ -1,0 +1,14 @@
+{
+  "repository": "nexu-io/opentv",
+  "ref": "ab749aca736c3dffad1af84d90a7124316debe2e",
+  "checkedAt": "2026-12-18T11:34:27Z",
+  "integrationMode": "contract-adapter",
+  "trackedPaths": [
+    "README.zh-CN.md",
+    "server/projects/schema.ts",
+    "server/projects/store.ts",
+    "server/mcp/tools.ts",
+    "server/agents/runtime.ts",
+    "mcp/index.ts"
+  ]
+}
