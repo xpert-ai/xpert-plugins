@@ -372,6 +372,9 @@ importers:
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
+      sql.js:
+        specifier: 1.13.0
+        version: 1.13.0
       typeorm:
         specifier: 0.3.24
         version: 0.3.24(reflect-metadata@0.2.2)(sql.js@1.13.0)
