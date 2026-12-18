@@ -105,7 +105,11 @@ export function checkReleaseDependencies({ root, staged = false, workspace, pnpm
         throw new Error(`${name}: frozen dependency validation failed.\n${error.message}\n` +
           `Run pnpm -C ${name} install --lockfile-only --no-frozen-lockfile --ignore-scripts, then stage the manifests and lockfile together.`)
       }
-      if (!inputs.get(`${name}/pnpm-lock.yaml`)?.equals(readFileSync(path.join(cwd, 'pnpm-lock.yaml')))) {
+      const expectedLock = inputs.get(`${name}/pnpm-lock.yaml`)
+      const generatedLock = readFileSync(path.join(cwd, 'pnpm-lock.yaml'))
+      if (!expectedLock?.equals(generatedLock)) {
+        const diff = spawnSync('diff', ['-u', '-', path.join(cwd, 'pnpm-lock.yaml')], { input: expectedLock ?? Buffer.alloc(0), encoding: 'utf8' })
+        console.error(diff.stdout ?? '')
         throw new Error(`${name}: frozen validation unexpectedly changed the lockfile`)
       }
       log(`${name}: ${staged ? 'staged' : 'working-tree'} dependencies pass pnpm ${actual} frozen validation`)
