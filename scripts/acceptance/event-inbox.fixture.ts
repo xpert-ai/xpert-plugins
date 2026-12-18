@@ -11,7 +11,6 @@ import { DataSource, Table, fixture, url } from '../../xpertai/apps/code-review/
 export const host = process.env.XPERT_EVENT_HOST_ROOT
 if (!url || !host) throw new Error('Set XPERT_EVENT_HOST_ROOT and XPERT_PIPELINE_TEST_DATABASE_URL')
 const storeModule = pathToFileURL(path.join(host, 'packages/server-ai/src/agent-event/agent-event.store.ts')).href
-export const procurement = '../../community/apps/procurement-quote-comparison/dist/lib/'
 export const lark = '../../xpertai/integrations/lark/dist/lib/'
 
 // Optional hand-off to the platform browser suite. Only these disposable database scenarios call it.

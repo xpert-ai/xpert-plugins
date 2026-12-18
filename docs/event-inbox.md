@@ -40,7 +40,7 @@ export const eventTypes = [
 
 信封必填字段为 `sourceEventId`、`bindingRevision`、`type`、`schemaVersion`、`occurredAt`、`subject: { kind, key }` 和 `fact: { key, revision, sha256 }`。绑定及类型版本是正整数，事实修订是非空字符串；时间为带时区的 ISO 日期时间，摘要为 64 位小写十六进制 SHA-256。`subject` 标识要串行处理的业务对象，`fact` 指向插件保存的那个版本。业务载荷和凭据保留在来源存储中。
 
-在同一绑定内重投时复用原信封，包括原发生时间、类型版本、事实键、修订和摘要。平台按 `bindingId + sourceEventId` 去重；同键同信封返回原回执，同键异文返回 `identity_conflict`。可选的 `PluginEventJournal` 支持以 PostgreSQL 事务保存路由、快照、发布回执和决定，表的声明与部署归插件负责。[采购来源事务与实体](../community/apps/procurement-quote-comparison/src/lib/event-journal.ts)
+在同一绑定内重投时复用原信封，包括原发生时间、类型版本、事实键、修订和摘要。平台按 `bindingId + sourceEventId` 去重；同键同信封返回原回执，同键异文返回 `identity_conflict`。可选的 `PluginEventJournal` 支持以 PostgreSQL 事务保存路由、快照、发布回执和决定，表的声明与部署归插件负责。[采购来源事务与实体](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/src/lib/event-journal.ts)
 
 `handle` 的返回值有三种。业务操作已记录时返回 `{ status: 'handled', operationKey, resultRef: { kind, key } }`；按规则跳过时返回 `{ status: 'ignored', reasonCode }`；授权或业务前置条件阻止处理时返回 `{ status: 'blocked', reasonCode }`。短暂失败可以抛错交给平台退避。通知送达和模型运行完成仍由渠道与运行记录证明。
 
@@ -56,7 +56,7 @@ export const eventTypes = [
 
 若较新的报价事件缺少可识别的报价系列（`series`），工作台显示「当前报价版本待核实」，`inspect` 返回 `quoteVersionStatus: "unverified"`。`publish_check` 此时不能新增提醒；已发布的提醒仍可按原修订查看。
 
-同一风险在同一修订下再次到期时，第二张回执通过 `inspect` 关联到已有提醒。重复调用 `publish_check` 返回 `already_published` 和原提醒 ID。事件收件箱可以分别追溯两次到期，采购工作台只展示一条提醒。工作台发布和供应商答复分别记录，旧风险发布情况无法核实时显示「待核实」。[采购领域命令](../community/apps/procurement-quote-comparison/src/lib/quote-follow-up.ts)
+同一风险在同一修订下再次到期时，第二张回执通过 `inspect` 关联到已有提醒。重复调用 `publish_check` 返回 `already_published` 和原提醒 ID。事件收件箱可以分别追溯两次到期，采购工作台只展示一条提醒。工作台发布和供应商答复分别记录，旧风险发布情况无法核实时显示「待核实」。[采购领域命令](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/src/lib/quote-follow-up.ts)
 
 ## 为视图提供标题、结果与会话
 
@@ -72,7 +72,7 @@ export const eventTypes = [
 | 采购比价 · `procurement.quote` · `procurement` | `procurement.quote.revised`（报价修订）、`procurement.follow_up.due`（跟进到期） | 以案例为分区，以报价系列和修订标识事实。首版为基线，交期延迟时创建一次 `procurement-risk`。同内容的第二份文档有独立解析记录，重解析保留最新业务修订。 | 该次解析写入不可变事实的会话 ID，按绑定、来源事件和摘要回读。 |
 | 飞书 · `lark.inbound` · `lark` | `lark.message.received`（飞书入站消息）、`lark.card.action`（卡片操作） | Webhook 和 WebSocket 进入同一捕获流程。使用消息 ID 或卡片事件 ID 去重，按 `lark-chat` 分区；同一原卡的竞争操作重验实际点击者，已处理的回执引用 `lark-dispatch`。 | 已提交派发保存的会话，或同一 Handoff 运行的成功出站记录。派发结局未知时保留待核对状态。 |
 
-新增类型可沿用以上模式。例如，为普通用户消息增加分类之前，先确定真实来源、声明类型版本与分类键，再由该来源发布事件。[Code Review 实现](../xpertai/apps/code-review/src/review-event-source.ts) · [采购实现](../community/apps/procurement-quote-comparison/src/lib/quote-events.ts) · [飞书实现](../xpertai/integrations/lark/src/lib/lark-event-source.ts)
+新增类型可沿用以上模式。例如，为普通用户消息增加分类之前，先确定真实来源、声明类型版本与分类键，再由该来源发布事件。[Code Review 实现](../xpertai/apps/code-review/src/review-event-source.ts) · [采购实现](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/src/lib/quote-events.ts) · [飞书实现](../xpertai/integrations/lark/src/lib/lark-event-source.ts)
 
 ## 从领域结果发布主动通知
 
@@ -85,9 +85,9 @@ export const eventTypes = [
 | `defer(context, ref, retryAt)` | 实现该方法的插件只扫描已到期的待交接记录。单个输出交接失败后推迟到指定时间重试。不可变引用或确认冲突时传入 `null`，隔离该项并保留待交接记录。已确认记录不受影响。 |
 | `resolveForRecipient(context, ref)` | 按当前用户、绑定和业务版本授权。可见时提供标题、可选结果字段和会话引用。失效返回 `superseded`，越权返回 `forbidden`，暂时无法判定返回 `unavailable`。 |
 
-采购使用 `procurement.delivery_check`。两张到期回执可以关联同一个 `DeliveryCheck.id`，只在首次发布时写入交接标记。Code Review 使用 `code_review.result`，以评审运行 ID 和 head SHA 标识结果，复核 `evidenceUserId` 的领域权限。通知中心可查看授权的评审状态、提交和可用摘要。飞书作为投递渠道，由平台按本人偏好、已验证身份和指定的集成调用。外发只使用标题。[采购策略](../community/apps/procurement-quote-comparison/src/lib/delivery-check-output.ts) · [评审策略](../xpertai/apps/code-review/src/review-event-source.ts) · [飞书渠道](../xpertai/integrations/lark/src/lib/lark-channel.strategy.ts)
+采购使用 `procurement.delivery_check`。两张到期回执可以关联同一个 `DeliveryCheck.id`，只在首次发布时写入交接标记。Code Review 使用 `code_review.result`，以评审运行 ID 和 head SHA 标识结果，复核 `evidenceUserId` 的领域权限。通知中心可查看授权的评审状态、提交和可用摘要。飞书作为投递渠道，由平台按本人偏好、已验证身份和指定的集成调用。外发只使用标题。[采购策略](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/src/lib/delivery-check-output.ts) · [评审策略](../xpertai/apps/code-review/src/review-event-source.ts) · [飞书渠道](../xpertai/integrations/lark/src/lib/lark-channel.strategy.ts)
 
-升级已有业务库时先应用两个插件的增量 SQL，再装载新生产者。新增字段保留旧记录。历史评审和采购提醒不会被标记为待发。已应用首版发件箱迁移的环境还需应用交接重试迁移。[采购升级 SQL](../community/apps/procurement-quote-comparison/migrations/20261116-agent-output.sql) · [评审升级 SQL](../xpertai/apps/code-review/migrations/20261116-agent-output.sql) · [采购交接重试 SQL](../community/apps/procurement-quote-comparison/migrations/20261116-output-handoff-retry.sql) · [评审交接重试 SQL](../xpertai/apps/code-review/migrations/20261116-output-handoff-retry.sql)
+升级已有业务库时先应用两个插件的增量 SQL，再装载新生产者。新增字段保留旧记录。历史评审和采购提醒不会被标记为待发。已应用首版发件箱迁移的环境还需应用交接重试迁移。[采购升级 SQL](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/migrations/20261116-agent-output.sql) · [评审升级 SQL](../xpertai/apps/code-review/migrations/20261116-agent-output.sql) · [采购交接重试 SQL](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/migrations/20261116-output-handoff-retry.sql) · [评审交接重试 SQL](../xpertai/apps/code-review/migrations/20261116-output-handoff-retry.sql)
 
 ### 让接收人决定一个业务事项
 
@@ -95,11 +95,11 @@ export const eventTypes = [
 
 工作台调用 `WorkbenchDecisionCapability.submit`，提交 `{ schemaVersion: 1, requestId, sourceRevision, requestVersion, choice, commandId }`。飞书按钮使用宿主的投递尝试 ID，引用回复携带原卡消息和私聊标识。宿主校验来源绑定、发送人和原卡，使用持久化的输出引用组装同一契约。来源插件在业务事务内复核操作人、版本、选项，并按输入和请求去重。采购插件在这里将 `sourceRevision` 解释为报价修订。
 
-同一请求在工作台和飞书并发提交时，由采购插件在案例事务中确定唯一决定并发布一次续跑。报价替换后，用户须在新修订上重新确认。[采购决定](../community/apps/procurement-quote-comparison/src/lib/delivery-decision.ts)
+同一请求在工作台和飞书并发提交时，由采购插件在案例事务中确定唯一决定并发布一次续跑。报价替换后，用户须在新修订上重新确认。[采购决定](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/src/lib/delivery-decision.ts)
 
 ### 启用采购延期决定
 
-应用[采购决定迁移](../community/apps/procurement-quote-comparison/migrations/20261117-delay-decisions.sql)和[报价修订上下文迁移](../community/apps/procurement-quote-comparison/migrations/20261117-quote-revision-context.sql)后，在案例的「采购人决定」中选择「启用交期延期确认」。采购报价事实保存原始报价。交期比较基准和会话线程与报价在同一事务中保存。交期缺失会使已发出的请求失效。再次取得有效交期时，用此前可核验的承诺日判断是否需要重新确认。
+应用[采购决定迁移](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/migrations/20261117-delay-decisions.sql)和[报价修订上下文迁移](https://github.com/xpertai-enterprise/industry-solutions/tree/main/manufacturing/apps/procurement-quote-comparison/migrations/20261117-quote-revision-context.sql)后，在案例的「采购人决定」中选择「启用交期延期确认」。采购报价事实保存原始报价。交期比较基准和会话线程与报价在同一事务中保存。交期缺失会使已发出的请求失效。再次取得有效交期时，用此前可核验的承诺日判断是否需要重新确认。
 
 ## 验证接入
 

@@ -16,14 +16,14 @@ From this repository root, preview the exact package paths and affected links:
 
 ```sh
 node scripts/use-platform-packages.mjs --dry-run \
-  ../xpert-pro community/apps/margin-improvement community/apps/order-evidence
+  ../xpert-pro /path/to/industry-solutions/finance/apps/margin-improvement /path/to/industry-solutions/manufacturing/apps/order-evidence
 ```
 
 Apply the same plan by omitting `--dry-run`:
 
 ```sh
 node scripts/use-platform-packages.mjs \
-  ../xpert-pro community/apps/margin-improvement community/apps/order-evidence
+  ../xpert-pro /path/to/industry-solutions/finance/apps/margin-improvement /path/to/industry-solutions/manufacturing/apps/order-evidence
 ```
 
 The existing positional command remains supported. Quote paths containing spaces.
@@ -38,7 +38,7 @@ package directory containing its `package.json`, after building it:
 ```sh
 node scripts/use-platform-packages.mjs --dry-run \
   --chatkit-types ../chatkit-js/packages/chatkit \
-  ../xpert-pro community/apps/order-evidence
+  ../xpert-pro /path/to/industry-solutions/manufacturing/apps/order-evidence
 ```
 
 This additionally links the ChatKit package inside both host packages'
