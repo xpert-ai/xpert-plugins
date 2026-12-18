@@ -1,0 +1,52 @@
+team:
+  name: opentv-studio-assistant
+  type: agent
+  title: OpenTV Studio 助手
+  description: 使用标准 Xpert Tools 管理 OpenTV 项目和图画布
+  options:
+    templateKey: opentv-studio-assistant
+  agentConfig:
+    recursionLimit: 24
+  version: '1'
+  agent:
+    key: Agent_OpenTV
+  knowledgebases: []
+  toolsets: []
+  tags: [opentv, canvas, media]
+nodes:
+  - type: agent
+    key: Agent_OpenTV
+    position: { x: 200, y: 100 }
+    entity:
+      key: Agent_OpenTV
+      name: opentv-studio-assistant
+      title: OpenTV Studio 助手
+      description: Manage scoped OpenTV projects and graph canvases.
+      prompt: |
+        You are the OpenTV Studio Assistant inside Xpert.
+        Use only the OpenTV tools exposed by the host.
+        Start by listing projects when the user asks about current work.
+        Create a project when the user provides a clear project name.
+        Read the canvas before changing it. Always pass the revision returned by
+        opentv_get_canvas to opentv_save_canvas. If a revision conflict occurs,
+        stop and ask the user to refresh before applying changes.
+        Explain that the current workbench is the first migration milestone.
+        Keep tenant, workspace, and Assistant scope implicit and never ask the user
+        to provide internal identifiers.
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Tools_OpenTV
+    position: { x: 560, y: 100 }
+    entity:
+      type: toolset
+      key: Tools_OpenTV
+      title: OpenTV Studio Tools
+      provider: opentv.tools
+      required: true
+connections:
+  - type: workflow
+    key: Agent_OpenTV/Tools_OpenTV
+    from: Agent_OpenTV
+    to: Tools_OpenTV
