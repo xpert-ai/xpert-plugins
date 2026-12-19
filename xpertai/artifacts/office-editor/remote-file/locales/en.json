@@ -1,4 +1,7 @@
 {
+  "preview.failed": "This version cannot be previewed. The file may be damaged or unsupported.",
+  "preview.range": "Showing up to 200 rows and 100 columns per sheet.",
+  "preview.sheet": "Worksheet",
   "bridge.contextChanged": "The space context has changed.",
   "bridge.requestFailed": "The request failed.",
   "bridge.closed": "The space is closed.",

@@ -3,6 +3,7 @@ import { installShadcnThemeVars } from '@xpert-ai/plugin-shadcn-ui/theme'
 import { z } from 'zod/v3'
 const channel = 'xpertai.remote_component'
 const envelope = z.object({ channel: z.literal(channel), protocolVersion: z.literal(1), type: z.string(),
+  manifest: z.object({ key: z.string() }).optional(),
   instanceId: z.string().optional(), scopeRevision: z.number().optional(), requestId: z.string().optional(),
   data: z.unknown(), result: z.unknown(), message: z.string().optional(), code: z.string().optional(),
   event: z.object({ type: z.string(), data: z.object({ revision: z.number().optional() }).optional() }).optional(),
@@ -22,8 +23,8 @@ function post(type: string, payload: object = {}) {
 }
 /** Host-scoped transient feedback; it must not consume space in the document canvas. */
 export const notify = (level: 'success' | 'error', message: string) => post('notify', { level, message })
-export function connect(ready: (query: unknown) => void) {
-  let lastQuery: string | undefined
+export function connect(ready: (query: unknown, viewKey?: string) => void) {
+  let lastQuery: string | undefined, viewKey: string | undefined
   let initialized = false, attempts = 0, initialQuery: unknown
   let timer: ReturnType<typeof setTimeout> | undefined
   const readyAgain = () => { if (initialized) return; post('ready'); if (++attempts < 60) timer = setTimeout(readyAgain, 1000) }
@@ -55,15 +56,16 @@ export function connect(ready: (query: unknown) => void) {
       document.documentElement.style.colorScheme = message.theme?.mode ?? 'light'
       appearanceListeners.forEach(listener => listener())
       initialQuery = message.initialQuery
-      const query = JSON.stringify(message.initialQuery)
-      if (changed || query !== lastQuery) { lastQuery = query; ready(message.initialQuery) }
+      viewKey = message.manifest?.key
+      const query = JSON.stringify([viewKey, message.initialQuery])
+      if (changed || query !== lastQuery) { lastQuery = query; ready(message.initialQuery, viewKey) }
       post('resize', { height: window.innerHeight, viewportBound: true }); return
     }
     if (host && message.instanceId === host.instanceId && message.type === 'hostEvent' && message.event?.type === 'view.context.changed') {
       const revision = message.event.data?.revision
       if (revision !== undefined && revision > (host.scopeRevision ?? -1)) {
         for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new DOMException(t('bridge.contextChanged'), 'AbortError')) }
-        pending.clear(); host = { ...host, scopeRevision: revision }; ready(initialQuery)
+        pending.clear(); host = { ...host, scopeRevision: revision }; ready(initialQuery, viewKey)
       }
       return
     }

@@ -1,4 +1,5 @@
 {
+  "preview.failed": "无法预览此版本，文件可能已损坏或格式不受支持。",
   "bridge.contextChanged": "编辑器上下文已变化。",
   "bridge.requestFailed": "请求失败。",
   "bridge.closed": "编辑器已关闭。",

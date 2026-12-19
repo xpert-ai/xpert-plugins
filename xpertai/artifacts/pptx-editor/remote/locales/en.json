@@ -1,4 +1,5 @@
 {
+  "preview.failed": "This version cannot be previewed. The file may be damaged or unsupported.",
   "ppt.newRevision": "A newer version is available. Your draft is preserved; download it or reload the latest version.",
   "ppt.collaborators": "{{count}} online",
   "ppt.reconnecting": "Reconnecting…",

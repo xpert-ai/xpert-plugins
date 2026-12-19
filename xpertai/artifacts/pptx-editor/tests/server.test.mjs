@@ -11,8 +11,8 @@ const source = { providerKey:'spaces', resourceId:uuid(6) }, key = 'pptx_editor.
 
 test('declares on-demand Project resource activation for the real ChatKit slot and Cloud', () => {
   const view = new PptxView({})
-  for(const slot of ['agent.workbench','agent.workbench.main','agent.workbench.fixed']) {
-    const [manifest] = view.getViewManifests(context,slot)
+  {
+    const [manifest] = view.getViewManifests(context, 'agent.workbench')
     assert.equal(manifest.slot,'agent.workbench')
     assert.equal(manifest.activation.projectResource,true)
     assert.equal(manifest.workbench.openMode,'on-demand')
@@ -67,4 +67,22 @@ test('cover reads retain trusted Project scope and reject forged references or d
     { ...request, fileKey: JSON.stringify({ ...cover, sha256: '../../private' }) }]) {
     await assert.rejects(view.resolveViewFile(context, key, changed), error => error.getStatus() === 400)
   }
+})
+
+test('version preview is available without a Project and has no file or mutation authority', async () => {
+  const view = new PptxView({})
+  const scope = { ...context, runtimeScope: {} }
+  const preview = view.getViewManifests(scope, 'agent.workbench').find(item => item.key === 'pptx_editor.preview')
+  assert.equal(preview.workbench.menu.enabled, false)
+  assert.deepEqual(preview.activation, { requiredFeatures: ['platform.workspace-files'] })
+  assert.equal(view.getViewManifests(scope, 'agent.workbench.fixed').length, 0)
+  assert.equal(preview.actions, undefined)
+  assert.equal(preview.fileAccess, undefined)
+  assert.deepEqual(preview.clientCommands, [{ key:'workbench.office.preview.read', required:true }])
+  assert.match((await view.getRemoteComponentEntry(scope, preview.key, preview.view.component)).html, /workbench.office.preview.read/)
+  for (const action of ['file.read', 'file.session', 'templates.create', 'templates.import', 'file.save'])
+    await assert.rejects(view.executeViewAction(context, preview.key, action, {}), { status: 400 })
+  await assert.rejects(view.executeViewFileAction(context, preview.key, 'file.save', {}, {}), { status: 400 })
+  await assert.rejects(view.resolveViewFile(context, preview.key, {}), { status: 400 })
+  await assert.rejects(view.getRemoteComponentEntry(scope, preview.key, { entry:'pptx-editor' }), { status: 400 })
 })

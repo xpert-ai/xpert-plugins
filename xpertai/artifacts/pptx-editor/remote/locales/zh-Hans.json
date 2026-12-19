@@ -1,4 +1,5 @@
 {
+  "preview.failed": "无法预览此版本，文件可能已损坏或格式不受支持。",
   "ppt.newRevision": "已有新版本。当前修改已保留，可先下载草稿，或重新加载最新版本。",
   "ppt.collaborators": "{{count}} 人在线",
   "ppt.reconnecting": "正在恢复协作连接…",

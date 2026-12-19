@@ -1,4 +1,7 @@
 {
+  "preview.failed": "无法预览此版本，文件可能已损坏或格式不受支持。",
+  "preview.range": "每张工作表最多显示 200 行和 100 列。",
+  "preview.sheet": "工作表",
   "bridge.contextChanged": "空间上下文已切换",
   "bridge.requestFailed": "请求失败",
   "bridge.closed": "空间已关闭",

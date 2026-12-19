@@ -130,7 +130,7 @@ function normalizeGeneratedOutput(text) {
   return text.replace(/[ \t]+$/gm, '')
 }
 
-const outputs = await Promise.all([...componentNames.map(bundleComponent), buildFileView(), buildWorkbookView()])
+const outputs = await Promise.all([...componentNames.map(bundleComponent), buildFileView(), buildFileView(true), buildWorkbookView()])
 
 if (process.argv.includes('--check')) {
   let hasOutdatedOutput = false

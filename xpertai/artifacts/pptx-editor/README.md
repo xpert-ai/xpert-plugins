@@ -42,3 +42,12 @@ Source: [dataelement/dsh-desktop](https://github.com/dataelement/dsh-desktop/tre
 Run `node scripts/import-dsh-templates.mjs /path/to/clean/pinned/dsh-desktop` to reproduce the library. This runs the reviewed upstream generators and native PPTD compiler; it does not install or run the DSH host. Two upstream native-table layouts produce duplicate shape IDs; migration repairs those unreferenced duplicates, recorded per variant in `catalog.json`. Build/verify checks asset hashes and includes the assets/licenses in `dist/assets/templates`, so runtime generation is offline.
 
 Tests compile all 192 layouts in both languages through the native composition engine and exercise enterprise master/media preservation, text/table/chart/image fills, independent duplicate pages and notes, stale source revisions, permissions, retry receipts and invalid slots. Uploaded documents are bounded before decompression; parsing/composition runs in the existing limited Worker pool.
+
+## Read-only conversation deliveries
+
+The hidden `agent.workbench` View `pptx_editor.views__pptx_editor.preview` renders one delivered version.
+ChatKit authorizes the version in the conversation and hands the sandbox a Blob
+through `workbench.office.preview.read` with an empty payload. The View takes
+no path or version query, exposes no file actions, and works without a Project.
+The slide canvas supports paging, zoom and presentation mode without edit callbacks.
+Opening the current workspace file uses the separate editor View.

@@ -24,7 +24,17 @@ describe('Office plugin file mode', () => {
     const f = await fixture(), view = new OfficeFileView(f.service)
     const context = { ...input.actor, hostId: input.assistantId, hostType: 'agent' as const, runtimeScope: { projectId: null } }
     const manifests = view.getViewManifests(context, 'agent.workbench')
-    expect(manifests).toHaveLength(1)
+    expect(manifests).toHaveLength(2)
+    const preview = manifests[1]
+    expect(preview).toMatchObject({ key: 'office.preview', workbench: { openMode:'on-demand', menu:{enabled:false} },
+      clientCommands: [{ key:'workbench.office.preview.read', required:true }] })
+    expect(preview.actions).toBeUndefined()
+    expect(preview.fileAccess).toBeUndefined()
+    for (const action of ['file.read','file.save'])
+      await expect(view.executeViewAction(context, preview.key, action, { input: {} })).rejects.toThrow('office.view_unavailable')
+    await expect(view.getViewData(context, preview.key, {})).rejects.toThrow('office.view_unavailable')
+    expect(f.api.read).not.toHaveBeenCalled()
+    expect(f.api.write).not.toHaveBeenCalled()
     expect(manifests[0]).toMatchObject({ activation: { requiredFeatures: ['platform.workspace-files'] }, workbench: { fixed: true, openMode: 'on-demand', menu: { enabled: false } } })
     expect(view.getViewManifests(context, 'agent.workbench.main')).toEqual([])
   })

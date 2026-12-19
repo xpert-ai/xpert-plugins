@@ -82,3 +82,12 @@ node scripts/use-platform-packages.mjs /path/to/xpert xpertai/artifacts/docx-edi
 Build and run `plugin-dev-harness` against that same host version. Registry dependency versions must be updated to the released contracts/SDK containing this capability before publishing the plugin. To restore the registry development dependencies, run `corepack pnpm install --force` in `xpertai`.
 
 When validating against a linked host SDK on Node 24, the existing test runner needs its ESM compatibility settings. From this plugin directory, run the Node tests with `TS_NODE_TRANSPILE_ONLY=true node --loader ts-node/esm --test src/lib/docx-editor.templates.spec.ts src/lib/docx-editor-artifact-sharing.spec.ts src/lib/docx-editor-artifact-viewer.service.spec.ts src/lib/docx-editor-runtime-import.spec.ts`, then run Jest with `NODE_OPTIONS=--no-experimental-strip-types TS_NODE_PROJECT=tsconfig.jest.json node node_modules/jest/bin/jest.js --config jest.config.ts --runInBand --transformIgnorePatterns='node_modules/(?!.*(?:lodash-es|chatkit-types))'`. Keep the separate TypeScript check: `node node_modules/typescript/bin/tsc -p tsconfig.spec.json --noEmit`. Dependency installation can replace local links; rerun the binding script before validating the current host.
+
+## Read-only conversation deliveries
+
+The hidden `agent.workbench` View `docx_editor.files__docx_editor.preview` renders one delivered version.
+ChatKit authorizes the version in the conversation and hands the sandbox a Blob
+through `workbench.office.preview.read` with an empty payload. The View takes
+no path or version query, exposes no file actions, and works without a Project.
+The document engine runs in view mode with packaged fonts and no collaboration session.
+Opening the current workspace file uses the separate editor View.

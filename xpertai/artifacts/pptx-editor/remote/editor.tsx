@@ -157,7 +157,7 @@ export function Editor({ source }: { source: Source }) {
   </main>
 }
 
-function Presentation({deck,initialIndex,onClose}:{deck:PptxDeck;initialIndex:number;onClose():void}) {
+export function Presentation({deck,initialIndex,onClose}:{deck:PptxDeck;initialIndex:number;onClose():void}) {
   const visible=deck.slides.filter(s=>!s.hidden)
   const [index,setIndex]=useState(Math.max(0,visible.indexOf(deck.slides[initialIndex])))
   const move=(delta:number)=>setIndex(i=>Math.max(0,Math.min(visible.length-1,i+delta)))

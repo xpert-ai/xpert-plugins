@@ -213,3 +213,12 @@ a fresh identity epoch. Maximum lag remains 100 revisions, structural permutatio
 and identity spans are bounded to 10,000, and existing workbook size limits apply.
 
 Evidence-derived native documents and presentations retain a source-access guard pinned to their immutable first snapshot. Every native read/write, Catalog extraction/authorization and user-facing collaboration operation rechecks the evidence Provider under the current actor. Editing or removing provenance fields in a later snapshot cannot remove this guard. Missing/malformed origin or unavailable evidence fails closed; ordinary non-evidence documents retain their existing behavior. Source changes require an explicit new evidence snapshot and a new converted document; previous human edits and snapshots are retained.
+
+## Read-only conversation deliveries
+
+The hidden `agent.workbench` View `office.files__office.preview` renders one delivered version.
+ChatKit authorizes the version in the conversation and hands the sandbox a Blob
+through `workbench.office.preview.read` with an empty payload. The View takes
+no path or version query, exposes no file actions, and works without a Project.
+The XLSX/XLS preview displays stored values in the first 200 rows and 100 columns of visible sheets. It does not evaluate formulas or follow links.
+Opening the current workspace file uses the separate editor View.

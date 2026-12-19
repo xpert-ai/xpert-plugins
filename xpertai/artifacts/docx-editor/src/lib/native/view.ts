@@ -5,13 +5,30 @@ import { ViewExtensionProvider, renderRemoteModuleIframeHtml,
   type IXpertViewExtensionProvider, type XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
 import type { XpertResolvedViewHostContext, XpertExtensionViewManifest, XpertViewQuery,
   XpertViewActionRequest, XpertRemoteComponentViewSchema, XpertViewFileAccessRequest } from '@xpert-ai/contracts'
-import { AGENT_WORKBENCH_SLOT, LEGACY_AGENT_WORKBENCH_SLOTS } from '@xpert-ai/contracts'
+import { AGENT_WORKBENCH_SLOT } from '@xpert-ai/contracts'
 import { DOCX_EDITOR, DOCX_ENTRY, DOCX_PLUGIN, DOCX_VIEW, DOCX_VIEW_PROVIDER } from './constants.js'
 import { DocxFiles, type DocxFileInput } from './files.js'
 import { DocxAi } from './ai-service.js'
 import { WORD_VIEW_ICON } from '../view-icon.js'
 import { createSchema, inspectSchema, templateSchema } from './ai-schema.js'
 const LIBRARY = 'docx_editor.templates'
+
+const PREVIEW = 'docx_editor.preview'
+
+// The host binds one immutable snapshot. Never inherit editor actions, workspace
+// file grants, project activation, or a mutable resource query from the editor.
+function previewManifest(editor: XpertExtensionViewManifest): XpertExtensionViewManifest {
+  return {
+    key: PREVIEW, hostType: 'agent', slot: AGENT_WORKBENCH_SLOT,
+    title: editor.title, icon: editor.icon, source: editor.source, refreshable: false,
+    activation: { requiredFeatures: ['platform.workspace-files'] },
+    workbench: { openMode: 'on-demand', menu: { enabled: false } },
+    view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
+      component: { isolation: 'iframe', entry: 'docx-preview' }, dataSource: { mode: 'platform' } },
+    dataSource: { mode: 'platform', cache: { enabled: false } },
+    clientCommands: [{ key: 'workbench.office.preview.read', required: true }]
+  }
+}
 
 const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 const resource = z.object({ resourceId: z.string().uuid(), providerKey: z.string().min(1).max(200).refine(value => value !== 'platform.workspace.file') }).strict()
@@ -45,10 +62,9 @@ export class DocxFileView implements IXpertViewExtensionProvider {
   }
   private view(key: string) { if (key !== DOCX_VIEW && key !== LIBRARY) throw new BadRequestException('docx.view_unavailable') }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    const slots: readonly string[] = context.hostType === 'agent' ? [AGENT_WORKBENCH_SLOT, ...LEGACY_AGENT_WORKBENCH_SLOTS] : ['project.files.editor']
-    if (!this.supports(context) || !slots.includes(slot)) return []
+    if (!this.supports(context) || slot !== (context.hostType === 'agent' ? AGENT_WORKBENCH_SLOT : 'project.files.editor')) return []
     const editor: XpertExtensionViewManifest = { key: DOCX_VIEW, title: label('Word document', 'Word 文档'), icon: WORD_VIEW_ICON, hostType: context.hostType,
-      slot: context.hostType === 'agent' ? AGENT_WORKBENCH_SLOT : slot,
+      slot,
       source: { provider: DOCX_VIEW_PROVIDER, plugin: DOCX_PLUGIN }, refreshable: false,
       activation: { projectResource: true }, workbench: { openMode: 'on-demand' },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1,
@@ -66,12 +82,14 @@ export class DocxFileView implements IXpertViewExtensionProvider {
       ],
       clientCommands: [{ key: 'workbench.navigation.open', label: label('Open document', '打开文档') }, { key: 'workbench.content.status', required: true, label: label('Editor status', '编辑状态') }]
     }
-    return [editor, ...(context.hostType === 'agent' ? [{ ...editor, key: LIBRARY, title: label('Word templates', 'Word 模板库'),
-      workbench: { openMode: 'on-demand' as const, menu: { enabled: true } } }] : [])]
+    if (context.hostType !== 'agent') return [editor]
+    return [editor, previewManifest(editor), { ...editor, key: LIBRARY, title: label('Word templates', 'Word 模板库'),
+      workbench: { openMode: 'on-demand' as const, menu: { enabled: true } } }]
   }
   async getRemoteComponentEntry(context: XpertResolvedViewHostContext, key: string, component: XpertRemoteComponentViewSchema['component']) {
-    this.view(key)
-    if (!this.supports(context) || component.entry !== DOCX_ENTRY) throw new BadRequestException('docx.view_unavailable')
+    const preview = key === PREVIEW && context.hostType === 'agent'
+    if (!preview) this.view(key)
+    if (!this.supports(context) || component.entry !== (preview ? 'docx-preview' : DOCX_ENTRY)) throw new BadRequestException('docx.view_unavailable')
     const [appScript, appCss] = await Promise.all(['app.js', 'app.css'].map(name => readFile(new URL(`../remote-components/${DOCX_ENTRY}/${name}`, import.meta.url), 'utf8')))
     return { html: renderRemoteModuleIframeHtml({ title: 'Word', appScript, appCss }), contentType: 'text/html; charset=utf-8' as const }
   }
