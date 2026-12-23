@@ -487,3 +487,9 @@ test('attention is stable across polls, concurrent first reads and restart, and 
   assert.equal(f.calls.includes('stop'), false)
   assert.equal(f.calls.filter(call => call === 'POST').length, 1)
 })
+
+test('Computer declares its existing committed exports and independent report without promising replay', () => {
+  const { capabilities } = new CodexComputerRuntimeStrategy()
+  assert.deepEqual(capabilities.delivery, { modes: ['files', 'archive'], report: true, recovery: false })
+  assert.equal(capabilities.activity.presentation, 'coding')
+})

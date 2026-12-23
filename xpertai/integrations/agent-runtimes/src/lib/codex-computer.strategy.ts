@@ -29,6 +29,7 @@ export class CodexComputerRuntimeStrategy implements IAgentRuntimeStrategy {
     completionEvidence: 2 as const,
     idempotentCancellation: true,
     activity: { version: 1 as const, presentation: 'coding' as const },
+    delivery: { modes: ['files' as const, 'archive' as const], report: true, recovery: false },
     executionTools: [
       { id: 'codex', versions: ['>=0.159.2'], environments: ['computer' as const] }
     ],
