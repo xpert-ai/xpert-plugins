@@ -23,7 +23,7 @@ import {
   X,
 } from "@xpert-ai/plugin-shadcn-ui";
 import type { MeetingDto } from "../../../src/domain";
-import { connect, data, command, type Host } from "./bridge";
+import { connect, data, action, command, type Host } from "./bridge";
 import { translator, errorText } from "./i18n";
 import {
   dto,
@@ -60,6 +60,7 @@ function App() {
   const [followMeeting, setFollowMeeting] = useState<string>();
   const captureMeetings = useRef(new Map<string, string>());
   const captureLookup = useRef({ id: "", at: 0 });
+  const cleanupRequested = useRef(false);
   const refreshFlight = useRef<{ key: string; promise: Promise<void> }>();
   const queryGeneration = useRef(0),
     hostScope = useRef(""),
@@ -79,6 +80,7 @@ function App() {
         if (changedScope) {
           resetCaptureRuntime();
           hostScope.current = scope;
+          cleanupRequested.current = false;
           queryGeneration.current++;
           setMeeting(undefined);
           setItems([]);
@@ -157,6 +159,14 @@ function App() {
             setItems(result.items);
             setTotal(result.total);
             setListLoaded(true);
+            if (result.meta?.hasExpiredAudio && !cleanupRequested.current) {
+              cleanupRequested.current = true;
+              void action("audio.cleanup", {}).then(() => {
+                if (generation === queryGeneration.current) void refresh(true, true);
+              }).catch((e) => {
+                if (generation === queryGeneration.current) setError(errorText(e, translator(host.locale)));
+              });
+            }
           }
         } catch (e) {
           if (generation === queryGeneration.current)

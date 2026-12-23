@@ -19,7 +19,13 @@ const preview = await startRemoteViewPreview({ ...fixture, hostContext: init,
     if (message.type === "requestData") reads.push(message.query);
     if (message.type === "executeAction") actions.push({ key: message.actionKey, input: message.input });
     if (message.commandKey === "workbench.navigation.open") navigation.push(message.payload);
-    return fixture.handleRequest(message, context);
+    if (message.type === "executeAction" && message.actionKey === "audio.cleanup") {
+      return { type: "actionResult", scopeRevision: message.scopeRevision, result: { success: true, data: { removed: 1 } } };
+    }
+    const response = await fixture.handleRequest(message, context);
+    if (message.type === "requestData" && !message.query?.selectionId && !message.query?.parameters?.captureId)
+      response.data.meta = { hasExpiredAudio: true };
+    return response;
   },
 });
 const browser = await chromium.launch(process.env.MEETINGS_CHROME_PATH
@@ -31,7 +37,10 @@ page.on("pageerror", e => errors.push(e.message));
 const output = process.env.MEETINGS_VERIFY_OUTPUT_DIR;
 if (output) await mkdir(output, { recursive: true });
 try {
+  const cleanup = page.waitForResponse(response =>
+    response.url().endsWith("/__xpert/bridge") && response.request().postData()?.includes("audio.cleanup"));
   await page.goto(preview.url);
+  await cleanup;
   const frame = page.frameLocator("#remote-view");
   const rows = frame.locator(".meeting-list [data-meeting-id]:not([data-leaving]) .meeting-row");
   const pageLabel = text => frame.getByText(text, { exact: true });
@@ -54,6 +63,7 @@ try {
   await frame.getByRole("button", { name: "下一页", exact: true }).click();
   await rows.filter({ hasText: "评审会议 21" }).waitFor();
   assert.equal(reads.at(-1).page, 2);
+  assert.deepEqual(actions.filter(a => a.key === "audio.cleanup"), [{ key: "audio.cleanup", input: {} }]);
   await rows.filter({ hasText: "评审会议 21" }).click();
   await frame.getByRole("heading", { name: "评审会议 21", exact: true }).waitFor();
   assert.ok(await frame.locator(".meeting-header").evaluate(e => e.getBoundingClientRect().height < 110));

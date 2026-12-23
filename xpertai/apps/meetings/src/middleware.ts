@@ -93,9 +93,8 @@ export class MeetingsMiddleware
         ),
         tool(
           async (input) => {
-            const scope = getScope();
-            await service.expireAudio(scope);
-            return JSON.stringify(await service.list(scope, input));
+            const { meta: _maintenance, ...page } = await service.list(getScope(), input);
+            return JSON.stringify(page);
           },
           {
             name: "meetings_search",

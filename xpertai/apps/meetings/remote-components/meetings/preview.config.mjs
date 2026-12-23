@@ -13,6 +13,7 @@ function meeting(title, id, ready = true) {
     endedAt: ready ? "2026-10-08T02:42:00.000Z" : null,
     revision: 1,
     notesRevision: 0,
+    assistant: { conversationId: null, threadId: null, submittedUntilMs: 0, silenceSeconds: 10, operations: [] },
     notes: ready ? "重点关注首版的录音体验和笔记保存，先验证完整流程。" : "",
     capture: ready ? "stopped" : "created",
     stopReason: ready ? "user" : null,

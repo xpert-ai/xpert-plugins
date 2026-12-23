@@ -26,27 +26,38 @@ export class Meetings {
     readonly failedAudioRetentionDays = 7,
     readonly silenceSeconds = 10
   ) {}
+  private expiredAudio(record: Meeting) {
+    return (
+      !record.deleted &&
+      record.errorCode !== "audio_expired" &&
+      record.capture !== "recording" &&
+      (record.processing === "failed" || record.processing === "not_started") &&
+      !(record.processingClaim && record.processingClaim.expiresAt > Date.now()) &&
+      Date.now() - Date.parse(record.updatedAt) >= this.failedAudioRetentionDays * 86400000
+    );
+  }
+  private canClean(scope: Scope, record: Meeting) {
+    return record.scope.userId === scope.userId && this.expiredAudio(record);
+  }
   async expireAudio(scope: Scope) {
+    let removed = 0;
     for (const record of await this.store.list(scope)) {
-      if (
-        record.processing === "ready" ||
-        record.errorCode === "audio_expired" ||
-        Date.now() - Date.parse(record.updatedAt) <
-          this.failedAudioRetentionDays * 86400000
-      )
-        continue;
-      await this.store.update(scope, record.id, async (m, directory) => {
-        if (
-          Date.now() - Date.parse(m.updatedAt) <
-          this.failedAudioRetentionDays * 86400000
-        )
-          return;
+      if (!this.canClean(scope, record)) continue;
+      await this.store.locked(scope, record.id, async (directory) => {
+        // A retry, edit, deletion or cleanup may have won the lock since listing.
+        const m = await this.store.read(scope, record.id, true);
+        if (!this.canClean(scope, m)) return;
         await rm(join(directory, "audio"), { recursive: true, force: true });
         m.capture = "interrupted";
         m.processing = "failed";
         m.errorCode = "audio_expired";
+        m.revision++;
+        m.updatedAt = new Date().toISOString();
+        await this.store.save(scope, directory, m);
+        removed++;
       });
     }
+    return { removed };
   }
   async create(scope: Scope, input: z.infer<typeof createSchema>) {
     await this.expireAudio(scope);
@@ -139,7 +150,8 @@ export class Meetings {
     const page = Math.max(1, query.page ?? 1),
       pageSize = Math.min(50, Math.max(1, query.pageSize ?? 20));
     const search = query.search?.toLocaleLowerCase().trim() ?? "";
-    const records = (await this.store.list(scope)).filter(
+    const library = await this.store.list(scope);
+    const records = library.filter(
       (m) =>
         (!query.from || m.createdAt >= query.from) &&
         (!query.to || m.createdAt < query.to) &&
@@ -171,6 +183,7 @@ export class Meetings {
       page,
       pageSize,
       total: records.length,
+      ...(library.some((m) => this.canClean(scope, m)) && { meta: { hasExpiredAudio: true } }),
     };
   }
   async get(scope: Scope, id: string) {
@@ -307,7 +320,7 @@ export class Meetings {
   async retry(scope: Scope, id: string) {
     await this.expireAudio(scope);
     await this.store.update(scope, id, async (m, directory) => {
-      if (m.errorCode === "audio_expired")
+      if (m.errorCode === "audio_expired" || this.expiredAudio(m))
         throw new MeetingError("audio_expired");
       if (!m.expectedChunks?.microphone || !m.expectedChunks.system)
         throw new MeetingError("audio_source_missing");

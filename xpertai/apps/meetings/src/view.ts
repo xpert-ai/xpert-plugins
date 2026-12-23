@@ -155,6 +155,7 @@ export class MeetingsView implements IXpertViewExtensionProvider {
             "document.session",
             "document.sync",
             "document.update",
+            "audio.cleanup",
             "workspace.sync",
           ].map((key) => ({
             key,
@@ -271,6 +272,11 @@ export class MeetingsView implements IXpertViewExtensionProvider {
         service = this.backend.meetings;
       let data: object;
       switch (key) {
+        case "audio.cleanup": {
+          z.object({}).strict().parse(request.input ?? {});
+          data = await service.expireAudio(scope);
+          break;
+        }
         case "workspace.sync": {
           const { meetingId } = selectionSchema.parse(request.input);
           await this.backend.documents.sync(scope, meetingId);

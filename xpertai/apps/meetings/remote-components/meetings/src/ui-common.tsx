@@ -16,6 +16,7 @@ export const itemSchema = dto
   })
   .extend({ preview: z.string() });
 export const listSchema = z.object({
+  meta: z.object({ hasExpiredAudio: z.boolean().optional() }).nullish(),
   items: z.array(itemSchema),
   total: z.number(),
   page: z.number().int().positive().optional(),

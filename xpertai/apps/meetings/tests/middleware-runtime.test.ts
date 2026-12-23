@@ -42,6 +42,6 @@ test("concurrent search tools use their own Agent files and never borrow View or
   }
   const a = search("alice"), b = search("bob");
   await Promise.all([a.invoke({}), b.invoke({})]);
-  assert.deepEqual([...new Set(reads)].sort(), ["alice", "bob"]);
+  assert.deepEqual(reads.sort(), ["alice", "bob"]);
   await assert.rejects(search("denied", false).invoke({}), { code: "workspace_storage_unavailable" });
 });

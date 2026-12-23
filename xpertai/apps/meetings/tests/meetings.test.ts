@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { sha256 } from "../src/file-store.js";
 import { TestFileStore as FileStore } from "./storage-fixture.js";
 import { Meetings } from "../src/meetings.js";
+import { MeetingsView } from "../src/view.js";
+import { VIEW } from "../src/domain.js";
 import { Processing as BaseProcessing } from "../src/processing.js";
 import { saveSummary } from "../src/summary-store.js";
 import { type Meeting } from "../src/domain.js";
@@ -366,6 +368,87 @@ test("deletion racing an in-flight model cannot resurrect content or accept late
     await f.dispose();
   }
 });
+test("only the recorder's explicit cleanup removes expired audio, even outside the visible page", async () => {
+  const f = await fixture();
+  try {
+    await f.upload("microphone");
+    const record = await f.store.read(scope, f.input.id);
+    const dir = f.store.directory(scope, record.id);
+    record.updatedAt = "2000-01-01T00:00:00.000Z";
+    record.processing = "failed";
+    record.capture = "interrupted";
+    record.notes = "Keep this";
+    await f.store.save(scope, dir, record);
+    const view = new MeetingsView({ meetings: f.service } as never);
+    const context = { ...scope, hostType: "agent" as const, hostId: scope.assistantId, slots: [] };
+    const cleanup = (userId: string, input = {}) =>
+      view.executeViewAction({ ...context, userId }, VIEW, "audio.cleanup", { input });
+    const list = await view.getViewData(context, VIEW, { search: "absent-title" });
+    assert.equal(list.items.length, 0);
+    assert.equal(list.meta?.hasExpiredAudio, true);
+    const other = await view.getViewData({ ...context, userId: "bob" }, VIEW, {});
+    assert.equal(other.items.length, 1);
+    assert.equal(other.meta?.hasExpiredAudio, undefined);
+    assert.equal((await cleanup("bob", { userId: "alice" })).success, false);
+    assert.deepEqual((await cleanup("bob")).data, { removed: 0 });
+    await assert.rejects(f.service.retry({ ...scope, userId: "bob" }, record.id), code("audio_expired"));
+    assert.deepEqual(await f.store.read(scope, record.id), record);
+    assert.ok(await stat(join(dir, "audio")));
+    const results = await Promise.all([cleanup("alice"), cleanup("alice")]);
+    assert.ok(results.every(r => r.success));
+    assert.deepEqual(new Set(results.map(r => r.data)), new Set([{ removed: 0 }, { removed: 1 }]));
+    const saved = await f.store.read(scope, record.id);
+    assert.equal(saved.revision, record.revision + 1);
+    assert.equal(saved.errorCode, "audio_expired");
+    assert.equal(saved.notes, record.notes);
+    await assert.rejects(stat(join(dir, "audio")), { code: "ENOENT" });
+    assert.equal((await f.service.list(scope)).meta?.hasExpiredAudio, undefined);
+    assert.deepEqual((await cleanup("alice")).data, { removed: 0 });
+    assert.deepEqual(await f.store.read(scope, record.id), saved);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("cleanup preserves a concurrent deletion without rewriting its tombstone", async () => {
+  const f = await fixture();
+  try {
+    const record = await f.store.read(scope, f.input.id);
+    record.updatedAt = "2000-01-01T00:00:00.000Z";
+    await f.store.save(scope, f.store.directory(scope, record.id), record);
+    await f.service.remove(scope, record.id);
+    const deleted = await f.store.read(scope, record.id, true);
+    f.store.list = async () => [record]; // Stale scan before acquiring the record lock.
+    assert.deepEqual(await f.service.expireAudio(scope), { removed: 0 });
+    assert.deepEqual(await f.store.read(scope, record.id, true), deleted);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("cleanup skips recordings, active claims, pending work and completed meetings without a new revision", async () => {
+  const f = await fixture();
+  try {
+    await f.upload("microphone");
+    const record = await f.store.read(scope, f.input.id);
+    const dir = f.store.directory(scope, record.id);
+    for (const state of [
+      { capture: "recording" as const },
+      { processingClaim: { id: randomUUID(), expiresAt: Date.now() + 60000 } },
+      ...(["queued", "transcribing", "summarizing", "ready"] as const).map(processing => ({ processing })),
+    ]) {
+      const current = { ...record, updatedAt: "2000-01-01T00:00:00.000Z", ...state };
+      await f.store.save(scope, dir, current);
+      assert.equal((await f.service.list(scope)).meta?.hasExpiredAudio, undefined);
+      assert.deepEqual(await f.service.expireAudio(scope), { removed: 0 });
+      assert.deepEqual(await f.store.read(scope, record.id), current);
+      assert.ok(await stat(join(dir, "audio")));
+    }
+  } finally {
+    await f.dispose();
+  }
+});
+
 test("corrupt files are reported and expired failed audio is removed without deleting notes", async () => {
   const f = await fixture();
   try {
