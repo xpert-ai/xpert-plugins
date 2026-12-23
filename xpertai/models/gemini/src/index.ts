@@ -28,8 +28,8 @@ const plugin: XpertPlugin<any> = {
       value: SvgIcon,
     },
     displayName: 'Google Gemini',
-    description: 'Provide Google Gemini Models',
-    keywords: ['Gemini', 'model', 'google'],
+    description: 'Provide Google Gemini 4, Gemini Helium, and Gemini Flash models',
+    keywords: ['Gemini', 'Gemini 4', 'Gemini Helium', 'Gemini Flash', 'model', 'llm', 'google'],
     author: 'XpertAI Team',
   },
   config: {
