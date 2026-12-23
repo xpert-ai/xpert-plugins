@@ -1,5 +1,6 @@
+import type { ResourceReader } from './domain.js'
 import { ConflictException, Injectable } from '@nestjs/common'
-import { ContentResourceProvider, type ContentResourceEditor, type ContentResourceRequest, type ContentPrincipal, type ContentPageProvider, type ContentLocationProvider, type ContentPublicationObserver, type ContentReferenceProvider, type IContentResourceProvider } from '@xpert-ai/plugin-sdk'
+import { ContentResourceProvider, type ContentSourceInput, type ContentResourceEditor, type ContentResourceRequest, type ContentPrincipal, type ContentPageProvider, type ContentLocationProvider, type ContentPublicationObserver, type ContentReferenceProvider, type IContentResourceProvider } from '@xpert-ai/plugin-sdk'
 import { SpaceItemCatalog } from './item-catalog.js'
 import { SpaceFileCollaboration } from './file-collaboration.js'
 import { Space, SpaceItem } from './entities.js'
@@ -17,22 +18,23 @@ export class SpacesResourceProvider implements IContentResourceProvider {
   readonly title = 'Spaces'
   constructor(private readonly access: SpaceAccess, private readonly documents: SpaceDocuments, private readonly knowledge: SpaceKnowledge, private readonly subpages: SpaceSubpages, private readonly referenceService: SpaceReferences, private readonly files: SpaceFiles, private readonly itemCatalog: SpaceItemCatalog, private readonly fileCollaboration: SpaceFileCollaboration) {}
   get catalog() { return this.itemCatalog.catalog }
+  private async describeFile(input: ContentSourceInput, runtime?: ResourceReader) {
+    const actor = { ...input.actor, projectId: input.projectId, assistantId: input.assistantId }
+    const { item, space } = await this.access.resource(actor, input.sourceResourceId, 'read', false, runtime)
+    if (!space.projectId || !item?.filePath || item.deleted) throw denied()
+    const editorKey = item.kind === 'page' ? item.editorKey : (await this.itemCatalog.fileFormat(input, item, runtime))?.key
+    if (!editorKey) throw denied()
+    return { editorKey, projectId: space.projectId, path: item.filePath, title: item.title }
+  }
   readonly editor: ContentResourceEditor = {
-    createSession: input => this.fileCollaboration.session(input),
-    describe: async (input) => {
-      const actor = { ...input.actor, projectId: input.projectId, assistantId: input.assistantId }
-      const { item, space } = await this.access.resource(actor, input.sourceResourceId, 'read')
-      if (!space.projectId || !item?.filePath || item.deleted) throw denied()
-      const editorKey = item.kind === 'page' ? item.editorKey : (await this.itemCatalog.fileFormat(input, item))?.key
-      if (!editorKey) throw denied()
-      return { editorKey, projectId: space.projectId, path: item.filePath, title: item.title }
-    },
+    createSession: (input, runtime?: ResourceReader) => this.fileCollaboration.session(input, runtime),
+    describe: (input, runtime?: ResourceReader) => this.describeFile(input, runtime),
     files: {
-      read: (input) => this.files.editorRead({ ...input.actor, projectId: input.projectId, assistantId: input.assistantId }, input.sourceResourceId),
-      write: async (input) => {
-        const { editorKey } = await this.editor.describe(input)
+      read: (input, runtime?: ResourceReader) => this.files.editorRead({ ...input.actor, projectId: input.projectId, assistantId: input.assistantId }, input.sourceResourceId, runtime),
+      write: async (input, runtime?: ResourceReader) => {
+        const { editorKey } = await this.describeFile(input, runtime)
         return this.files.editorWrite({ ...input.actor, projectId: input.projectId, assistantId: input.assistantId },
-          input.sourceResourceId, input.expectedRevision, input.buffer, editorKey)
+          input.sourceResourceId, input.expectedRevision, input.buffer, editorKey, runtime)
       }
     }
   }
@@ -115,9 +117,9 @@ export class SpacesResourceProvider implements IContentResourceProvider {
     const indexed = await this.access.items.findOneByOrFail({ ...scoped(actor), id: item.id })
     if (indexed.indexStatus === 'failed') throw new Error('spaces.index_retry_required')
   }
-  async authorize(input: ContentResourceRequest & { principal: ContentPrincipal }) {
+  async authorize(input: ContentResourceRequest & { principal: ContentPrincipal }, runtime?: ResourceReader) {
     const resourceId = input.resourceId
-    const result = await this.access.resolve(input.principal, resourceId, input.operation)
+    const result = await this.access.resolve(input.principal, resourceId, input.operation, false, runtime)
     // Resource IDs identify items. File paths only constrain that item's Project location.
     if (input.filePath && input.filePath !== result.item?.filePath) throw denied()
     return { providerKey: 'spaces', resourceId, title: result.item?.title ?? result.space.title,

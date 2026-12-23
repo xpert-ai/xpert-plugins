@@ -1,3 +1,4 @@
+import type { ResourceReader } from './domain.js'
 import type { SpaceActor } from './domain.js'
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
@@ -26,8 +27,8 @@ export class SpaceFiles {
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry,
     private readonly collaboration: SpaceFileCollaboration) {}
 
-  async put(actor: SpaceActor, itemId: string, buffer: Buffer, fileName: string, mimeType: string, revisionId: string | null = null, updateCurrent = true) {
-    const access = await this.access.resource(actor, itemId, 'write')
+  async put(actor: SpaceActor, itemId: string, buffer: Buffer, fileName: string, mimeType: string, revisionId: string | null = null, updateCurrent = true, runtime?: ResourceReader) {
+    const access = await this.access.resource(actor, itemId, 'write', false, runtime)
     if (!access.space.projectId || !access.item) throw denied()
     // Existing versions and editor-generated files may legitimately be empty.
     assertFileSize(buffer.byteLength, { allowEmpty: true })
@@ -37,7 +38,7 @@ export class SpaceFiles {
     const folder = `.space-history/${itemId}/${versionId}`
     const scope = { ...scoped(actor), userId: actor.userId, catalog: 'projects' as const,
       projectId: access.space.projectId, scopeId: access.space.projectId }
-    const files = this.runtime.get(WorkspaceFilesRuntimeCapability)
+    const files = (runtime ?? this.runtime).get(WorkspaceFilesRuntimeCapability)
     if (!files) throw new Error('spaces.files_unavailable')
     const uploaded = await files.uploadBuffer({ ...scope, buffer, originalName: safeName, fileName: safeName, folder, mimeType })
     const reference: WorkspacePortableFileReference = { ...scope, source: 'platform.workspace.files',
@@ -52,10 +53,10 @@ export class SpaceFiles {
     return version
   }
   /** Opaque file protocol. Editor plugins own parsing; this resource owns snapshots and CAS. */
-  async editorRead(actor: SpaceActor, itemId: string) {
-    const { item, space } = await this.access.resource(actor, itemId, 'read')
+  async editorRead(actor: SpaceActor, itemId: string, runtime?: ResourceReader) {
+    const { item, space } = await this.access.resource(actor, itemId, 'read', false, runtime)
     if (!item?.filePath || !['file', 'artifact'].includes(item.kind) || item.deleted) throw denied()
-    const disk = await this.documents.read(actor, space, item)
+    const disk = await this.documents.read(actor, space, item, runtime)
     if (!disk || (item.fileHash && disk.sha256 !== item.fileHash)) throw new ConflictException('spaces.version_conflict')
     return { buffer: disk.buffer, revision: this.editorRevision(item, disk.sha256), sequence: item.version }
   }
@@ -63,25 +64,25 @@ export class SpaceFiles {
     // Metadata changes (move/trash/restore) invalidate a previously opened file as well.
     return `${item.version}:${item.currentFileVersionId ?? 'unversioned'}:${hash}`
   }
-  async editorWrite(actor: SpaceActor, itemId: string, expectedRevision: string, buffer: Buffer, editorKey?: string) {
-    const access = await this.access.resource(actor, itemId, 'write')
+  async editorWrite(actor: SpaceActor, itemId: string, expectedRevision: string, buffer: Buffer, editorKey?: string, runtime?: ResourceReader) {
+    const access = await this.access.resource(actor, itemId, 'write', false, runtime)
     const result = await this.access.items.manager.transaction(async (manager) => {
       await manager.getRepository(Space).findOneOrFail({ where: { ...scoped(actor), id: access.space.id }, lock: { mode: 'pessimistic_write' } })
       const repo = manager.getRepository(SpaceItem)
       const item = await repo.findOneOrFail({ where: { ...scoped(actor), id: itemId }, lock: { mode: 'pessimistic_write' } })
-      await this.access.resource(actor, itemId, 'write')
+      await this.access.resource(actor, itemId, 'write', false, runtime)
       if (!['file', 'artifact'].includes(item.kind) || !item.filePath || item.deleted) throw denied()
       if (item.syncError === 'spaces.location_pending') throw new ConflictException('spaces.version_conflict')
       if (editorKey && item.editorKey && editorKey !== item.editorKey) throw new ConflictException('spaces.version_conflict')
-      const disk = await this.documents.read(actor, access.space, item)
+      const disk = await this.documents.read(actor, access.space, item, runtime)
       if (!disk || (item.fileHash && disk.sha256 !== item.fileHash) ||
         this.editorRevision(item, disk.sha256) !== expectedRevision) throw new ConflictException('spaces.version_conflict')
       const fileName = item.filePath.split('/').pop() ?? item.title, mimeType = item.file?.mimeType ?? 'application/octet-stream'
       // Files written by an Agent have no imported snapshot yet. Preserve their original bytes on first save.
-      if (!item.currentFileVersionId) await this.put(actor, itemId, disk.buffer, fileName, mimeType, null, false)
-      const version = await this.put(actor, itemId, buffer, fileName, mimeType, null, false)
+      if (!item.currentFileVersionId) await this.put(actor, itemId, disk.buffer, fileName, mimeType, null, false, runtime)
+      const version = await this.put(actor, itemId, buffer, fileName, mimeType, null, false, runtime)
       // ProjectFiles performs a second atomic hash check against edits made outside this resource.
-      await this.documents.api().write({ ...this.documents.scope(actor, access.space), path: item.filePath,
+      await this.documents.api(runtime).write({ ...this.documents.scope(actor, access.space), path: item.filePath,
         buffer, expectedHash: disk.sha256 })
       const updated = { ...item, editorKey: item.editorKey ?? editorKey ?? null, currentFileVersionId: version.id, file: version.reference,
         fileHash: contentHash(buffer), version: item.version + 1, syncStatus: 'ready' as const, syncError: null }
@@ -89,8 +90,8 @@ export class SpaceFiles {
         fileHash: updated.fileHash, version: updated.version, syncStatus: updated.syncStatus, syncError: null })
       return { revision: this.editorRevision(updated), sequence: updated.version }
     })
-    await this.collaboration.notify(itemId)
-    await this.knowledge.sync(actor, access.space, await this.access.items.findOneByOrFail({ ...scoped(actor), id: itemId }))
+    await this.collaboration.notify(itemId, runtime)
+    await this.knowledge.sync(actor, access.space, await this.access.items.findOneByOrFail({ ...scoped(actor), id: itemId }), runtime)
     return result
   }
   async readBytes(actor: SpaceActor, versionId: string) {

@@ -3,6 +3,7 @@ import {
   ArtifactsRuntimeCapability,
   AssistantMiddlewareAccessRuntimeCapability,
   ConnectorDocumentsRuntimeCapability,
+  CollaborationRuntimeCapability,
   ContentDocumentsRuntimeCapability,
   ContentEditorsRuntimeCapability,
   ContentResourcesRuntimeCapability,
@@ -15,6 +16,11 @@ import {
 } from '@xpert-ai/plugin-sdk'
 
 export const permissions = [
+  {
+    type: 'runtime' as const,
+    capability: CollaborationRuntimeCapability.id,
+    operations: ['createSession', 'ensureDocument', 'notifyRevision']
+  },
   {
     type: 'runtime' as const,
     capability: ProjectAccessRuntimeCapability.id,

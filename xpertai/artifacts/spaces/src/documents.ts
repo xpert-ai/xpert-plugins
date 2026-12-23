@@ -1,3 +1,4 @@
+import type { ResourceReader } from './domain.js'
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common'
 import {
   ContentDocumentsRuntimeCapability, ContentResourcesRuntimeCapability, ProjectFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
@@ -20,7 +21,7 @@ export const isInternalSpacePath = (filePath: string) =>
 export class SpaceDocuments {
   constructor(readonly access: SpaceAccess, @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry) {}
   content() { return this.runtime.require(ContentDocumentsRuntimeCapability) }
-  api() { return this.runtime.require(ProjectFilesRuntimeCapability) }
+  api(runtime: ResourceReader = this.runtime) { return runtime.require(ProjectFilesRuntimeCapability) }
   refreshResource(actor: SpaceActor, space: Space, resourceId: string) {
     return this.runtime.require(ContentResourcesRuntimeCapability).catalog.register({ ...this.scope(actor, space),
       assistantId: actor.assistantId, source: { providerKey: 'spaces', resourceId } })
@@ -81,10 +82,10 @@ export class SpaceDocuments {
     await this.access.items.update(item.id, { fileHash: sha256, syncStatus: 'ready', syncError: null })
     return { sha256, filePath: item.filePath, projectId: space.projectId }
   }
-  async read(actor: SpaceActor, space: Space, item: SpaceItem) {
+  async read(actor: SpaceActor, space: Space, item: SpaceItem, runtime?: ResourceReader) {
     if (!space.projectId) throw denied()
     if (!item.filePath) return null
-    return this.api().read({ ...this.scope(actor, space), path: item.filePath })
+    return this.api(runtime).read({ ...this.scope(actor, space), path: item.filePath })
   }
   private async editableMarkdown(actor: SpaceActor, space: Space, buffer: Buffer) {
     try {

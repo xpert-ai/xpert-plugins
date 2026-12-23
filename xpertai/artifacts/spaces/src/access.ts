@@ -1,3 +1,4 @@
+import type { ResourceReader } from './domain.js'
 import type { SpaceActor } from './domain.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
@@ -16,9 +17,9 @@ export class SpaceAccess {
     @InjectRepository(SpaceItem) readonly items: Repository<SpaceItem>,
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry
   ) {}
-  async principal(actor: SpaceActor) {
+  async principal(actor: SpaceActor, runtime: ResourceReader = this.runtime) {
     const checked = actorSchema.parse(actor)
-    const principal = await this.runtime.require(ContentResourcesRuntimeCapability).identities.principal(checked)
+    const principal = await runtime.require(ContentResourcesRuntimeCapability).identities.principal(checked)
     return { ...principal, assistantId: checked.assistantId, projectId: checked.projectId }
   }
   /** Capability entry guard only. Resource ACLs below deliberately remain Project-owned. */
@@ -28,9 +29,9 @@ export class SpaceAccess {
       scope: actor.projectId ? { type: 'project', projectId: actor.projectId } : { type: 'assistant' },
       provider: 'spaces', requiredFeature: 'spaces' })
   }
-  async project(actor: SpaceActor, projectId = actor.projectId, operation: ContentOperation = 'read') {
+  async project(actor: SpaceActor, projectId = actor.projectId, operation: ContentOperation = 'read', runtime: ResourceReader = this.runtime) {
     if (!projectId) throw denied()
-    const api = this.runtime.require(ProjectAccessRuntimeCapability)
+    const api = runtime.require(ProjectAccessRuntimeCapability)
     const access = actor.assistantId
       ? await api.assertAssistant({ actor, projectId, assistantId: actor.assistantId })
       : (await api.listReadable({ actor, projectIds: [projectId] }))[0]
@@ -39,10 +40,10 @@ export class SpaceAccess {
     else if (operation !== 'read') await api.assertEdit({ actor, projectId })
     return access
   }
-  async resource(actor: SpaceActor, resourceId: string, operation: ContentOperation, deleted = false) {
-    return this.resolve(await this.principal(actor), resourceId, operation, deleted)
+  async resource(actor: SpaceActor, resourceId: string, operation: ContentOperation, deleted = false, runtime?: ResourceReader) {
+    return this.resolve(await this.principal(actor, runtime), resourceId, operation, deleted, runtime)
   }
-  async resolve(principal: ContentPrincipal & { assistantId?: string; projectId?: string }, resourceId: string, operation: ContentOperation, deleted = false) {
+  async resolve(principal: ContentPrincipal & { assistantId?: string; projectId?: string }, resourceId: string, operation: ContentOperation, deleted = false, runtime?: ResourceReader) {
     id.parse(resourceId)
     const scope = scoped(principal)
     const item = await this.items.findOneBy({ ...scope, id: resourceId })
@@ -50,7 +51,7 @@ export class SpaceAccess {
     if (!space || space.deleted || !space.projectId) throw denied()
     // Resource identity never grants access independently of the owning Project.
     if (principal.projectId && principal.projectId !== space.projectId) throw denied()
-    const project = await this.project(principal, space.projectId, operation)
+    const project = await this.project(principal, space.projectId, operation, runtime)
     const role = project.role
     const canWrite = !project.archived && ['owner', 'manager', 'editor'].includes(role)
     const canManage = project.canManage

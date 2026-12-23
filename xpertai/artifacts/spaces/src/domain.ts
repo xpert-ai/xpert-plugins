@@ -1,6 +1,6 @@
 import { z } from 'zod/v3'
 import { ForbiddenException } from '@nestjs/common'
-import type { ContentActor, ContentOperation } from '@xpert-ai/plugin-sdk'
+import type { ContentActor, ContentOperation, RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
 
 export const PLUGIN = '@xpert-ai/plugin-spaces'
 export const PROVIDER = 'spaces'
@@ -8,6 +8,8 @@ export const VIEW = 'spaces.workspace'
 export const id = z.string().uuid()
 export const title = z.string().trim().min(1).max(200)
 export const actorSchema = z.object({ tenantId: id, organizationId: id, userId: id, assistantId: id.optional(), projectId: id.optional() })
+// Compatible with SDK releases predating the RuntimeCapabilityReader type alias.
+export type ResourceReader = Pick<RuntimeCapabilityRegistry, 'get' | 'has' | 'require'>
 export type SpaceActor = ContentActor & { assistantId?: string; projectId?: string }
 export const roleSchema = z.enum(['viewer', 'commenter', 'editor', 'manager', 'owner'])
 export type Role = z.infer<typeof roleSchema>

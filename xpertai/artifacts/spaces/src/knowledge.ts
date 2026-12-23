@@ -1,3 +1,4 @@
+import type { ResourceReader } from './domain.js'
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import {
   ProjectKnowledgeRuntimeCapability, KnowledgebaseDocumentsRuntimeCapability, KnowledgebaseRuntimeCapability,
@@ -25,19 +26,19 @@ export class SpaceKnowledge {
     await this.access.spaces.update(space.id, { knowledgebaseId: result.knowledgebaseId })
     return result
   }
-  async sync(actor: SpaceActor, space: Space, item: SpaceItem) {
+  async sync(actor: SpaceActor, space: Space, item: SpaceItem, runtime?: ResourceReader) {
     if (!space.knowledgebaseId || !space.projectId || item.kind === 'folder' || !item.filePath) return
     try {
       item = await this.access.items.findOneByOrFail({ ...scoped(actor), id: item.id, spaceId: space.id })
       if (!item.filePath || item.kind === 'folder') return
-      const documents = this.runtime.require(KnowledgebaseDocumentsRuntimeCapability)
-      await this.access.project(actor, space.projectId, 'write')
+      const documents = (runtime ?? this.runtime).require(KnowledgebaseDocumentsRuntimeCapability)
+      await this.access.project(actor, space.projectId, 'write', runtime)
       if (item.deleted) {
         if (item.knowledgeDocumentId) await documents.deleteDocuments({ knowledgebaseId: space.knowledgebaseId, documentIds: [item.knowledgeDocumentId] })
         await this.access.items.update(item.id, { knowledgeDocumentId: null, indexedHash: null, indexStatus: 'pending', indexError: null })
         return
       }
-      const source = await this.runtime.require(ProjectFilesRuntimeCapability).read({ actor, projectId: space.projectId, path: item.filePath })
+      const source = await (runtime ?? this.runtime).require(ProjectFilesRuntimeCapability).read({ actor, projectId: space.projectId, path: item.filePath })
       // External changes must be reconciled before indexing a collaborative page.
       // A superseded sync must never replace the index pointer of a newer edit.
       if (item.fileHash !== source.sha256) return
