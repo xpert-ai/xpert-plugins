@@ -22,11 +22,13 @@ export interface OpenAICredentials {
 
 export type OpenAIReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
+// Includes active GPT-6 presets and superseded GPT-6 models retained for saved Assistant compatibility.
 const OpenAICurrentModelProfiles: readonly {
 	model: string
 	supported: readonly OpenAIReasoningEffort[]
 	defaultEffort: OpenAIReasoningEffort
 }[] = [
+	{ model: 'gpt-6.3-astra', supported: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' },
 	{ model: 'gpt-6.2-astra', supported: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' },
 	{ model: 'gpt-6.2-sol', supported: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' },
 	{ model: 'gpt-6-astra', supported: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' },

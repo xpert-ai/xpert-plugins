@@ -81,7 +81,16 @@ describe('OpenAI credential kwargs', () => {
     expect(normalizeOpenAIMaxTokens(5, 'https://gateway.example.com/v1')).toBe(5)
   })
 
-  it.each(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6-sol'])(
+  it.each([
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6-astra',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'gpt-6-luna',
+    'gpt-6-sol',
+  ])(
     'applies the explicit reasoning and sampling contract for %s', (model) => {
       expect(normalizeOpenAIReasoningEffort(model)).toBe('medium')
       expect(normalizeOpenAIReasoningEffort(model, 'max')).toBe('max')
@@ -98,11 +107,13 @@ describe('OpenAI credential kwargs', () => {
     expect(shouldEnableSamplingParameters('disabled', undefined, model, 'none')).toBe(false)
   })
 
-  it.each(['gpt-6-astra', 'gpt-6.1-sol'])('does not silently disable reasoning for %s', (model) => {
-    expect(getSupportedOpenAIReasoningEfforts(model)).not.toContain('none')
-    expect(normalizeOpenAIReasoningEffort(model, 'none')).toBe('low')
-    expect(shouldEnableSamplingParameters('enabled', undefined, model, 'none')).toBe(false)
-  })
+  it.each(['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol'])(
+    'does not silently disable reasoning for %s', (model) => {
+      expect(getSupportedOpenAIReasoningEfforts(model)).not.toContain('none')
+      expect(normalizeOpenAIReasoningEffort(model, 'none')).toBe('low')
+      expect(shouldEnableSamplingParameters('enabled', undefined, model, 'none')).toBe(false)
+    }
+  )
 
   it('does not infer capabilities for an unknown model from a name prefix', () => {
     expect(getSupportedOpenAIReasoningEfforts('gpt-6-future')).toBeUndefined()
