@@ -1,6 +1,7 @@
 {
   "name": "@xpert-ai/plugin-gemini",
   "version": "0.0.5",
+  "description": "Google Gemini model plugin for XpertAI platform",
   "author": {
     "name": "XpertAI",
     "url": "https://xpertai.cn"
@@ -31,6 +32,7 @@
     "!**/*.tsbuildinfo"
   ],
   "scripts": {
+    "build": "tsc --build tsconfig.lib.json --force && node ./scripts/copy-assets.mjs",
     "test": "jest",
     "prepack": "node ./scripts/copy-assets.mjs"
   },

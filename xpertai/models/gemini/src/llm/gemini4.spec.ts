@@ -90,3 +90,39 @@ it('sends host image URLs, inline documents and referenced audio in the provider
     expect(fetchMock).toHaveBeenCalledTimes(1)
   } finally { fetchMock.mockRestore() }
 })
+
+it('preserves thought signatures across multi-turn parallel calls and omits sampling params on gemini-helium', async () => {
+  const parts = [
+    { functionCall: { name: 'first', args: { q: 'a' } }, thoughtSignature: 'helium-sig' },
+    { functionCall: { name: 'second', args: { q: 'b' } } },
+  ]
+  const requests: { generationConfig?: Record<string, unknown>; contents?: { parts: unknown[] }[] }[] = []
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    requests.push(JSON.parse(String(init?.body)))
+    const responseParts = requests.length === 1 ? parts : [{ text: 'done' }]
+    const event = { candidates: [{ content: { role: 'model', parts: responseParts }, finishReason: 'STOP' }] }
+    return new Response('data: ' + JSON.stringify(event) + '\n\n', {
+      headers: { 'Content-Type': 'text/event-stream' },
+    })
+  })
+  try {
+    const chat = new Gemini4ChatModel(
+      { model: 'gemini-helium', apiKey: 'test' },
+      { temperature: 0.5, top_p: 0.8, top_k: 32, thinking_budget: 2048, thinking_level: 'Minimal' }
+    )
+    const human = new HumanMessage('Run both')
+    const assistant = await chat.invoke([human])
+    await chat.invoke([
+      human,
+      assistant,
+      ...assistant.tool_calls!.map(call => new ToolMessage({ content: 'ok', tool_call_id: call.id! })),
+    ])
+    expect(requests[0].generationConfig).toEqual({
+      thinkingConfig: { thinkingLevel: 'MINIMAL' },
+    })
+    expect(requests[1].contents?.[1].parts).toEqual(parts)
+    expect(requests[1].contents?.[2].parts.map((part: any) => part.functionResponse?.name)).toEqual(['first', 'second'])
+  } finally {
+    fetchMock.mockRestore()
+  }
+})
