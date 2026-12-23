@@ -180,6 +180,7 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
 
   async createMiddleware(_options: Record<string, never>, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     const baseScope = scopeFromContext(context)
+    const service = this.service.forAgent(context.runtime?.capabilities)
     const currentWorkbenchContext = await this.service.getWorkbenchAgentContext(baseScope).catch(() => null)
     const scope = {
       ...baseScope,
@@ -198,7 +199,7 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           schema: z.object({}), verboseParsingErrors: true
         }),
         tool(async () => {
-          const guide = await this.service.getThemePreviewGuide(scope)
+          const guide = await service.getThemePreviewGuide(scope)
           return [guide.markdown, { files: guide.files }]
         }, {
           name: THEME_PREVIEW_TOOL_NAME,
@@ -207,19 +208,19 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           responseFormat: 'content_and_artifact',
           verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.createDeck(scope, input)), {
+        tool((input) => compact(service.createDeck(scope, input)), {
           name: 'presentation_create_deck',
           description: toolDescription(currentDeckHint, `Create a new presentation deck before searching layouts or adding slides. Use this only when the user explicitly asks for a new deck or there is no current Presentation Studio deck to modify. Use one themePack for the whole deck. This tool is not a theme catalog: before listing, naming, describing, comparing, recommending, previewing, or asking the user to choose a theme, call ${THEME_PREVIEW_TOOL_NAME} and show its returned images.`),
           schema: createDeckSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.searchDecks(scope, input)), {
+        tool((input) => compact(service.searchDecks(scope, input)), {
           name: 'presentation_search_decks', description: toolDescription(currentDeckHint, 'Search presentation decks in the current scoped workspace.'), schema: searchDecksSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.getDeck(scope, input.deckId, input.includeSlides !== false)), {
+        tool((input) => compact(service.getDeck(scope, input.deckId, input.includeSlides !== false)), {
           name: 'presentation_get_deck', description: toolDescription(currentDeckHint, 'Read deck revision, immutable versions, exports, assets, and optionally slide content. Prefer the current deckId from context when the user says current deck or this presentation.'), schema: getDeckSchema, verboseParsingErrors: true
         }),
         // Metadata and slide text are separate: renaming must keep the same Deck and Yjs document.
-        tool((input) => compact(this.service.renameDeck(scope, input.deckId, input.title, input.expectedRevision, 'agent')), {
+        tool((input) => compact(service.renameDeck(scope, input.deckId, input.title, input.expectedRevision, 'agent')), {
           name: 'presentation_rename_deck', description: toolDescription(currentDeckHint, 'Rename the existing deck metadata title only. Preserve all slide content, order, media and the deck identity. Read presentation_get_deck first and pass its current revision as expectedRevision; on conflict read again. To edit visible slide text use presentation_patch_slide instead.'), schema: renameDeckSchema, verboseParsingErrors: true
         }),
         tool((input) => compact(this.catalog.searchLayouts({
@@ -231,13 +232,13 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
         tool((input) => compact(this.catalog.inspectLayouts(input.layouts)), {
           name: 'presentation_inspect_layouts', description: toolDescription(currentDeckHint, 'HARD LIMIT: inspect 1-8 candidate layouts per call. If more than 8 layouts are selected, split them into sequential batches of at most 8. Returns fill plans, copy budgets, controls, prop shapes, media slots, and strict array-item authoring contracts. This is a read-only planning tool: it does not change the deck, theme, active slide, or Workbench UI.'), schema: inspectLayoutsSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.addSlide(scope, input)), {
+        tool((input) => compact(service.addSlide(scope, input)), {
           name: 'presentation_add_slide', description: toolDescription(currentDeckHint, 'Add one slide to an existing deck after inspecting its layout contract. Workbench-created decks may already contain __studioShell placeholder slides; this tool replaces one placeholder on each call until all requested pages contain authored content. Construct nested arrays from authoringContract.arrayItemContracts exactly: array items may contain only allowedKeys, and top-level fields such as desc or en must not be copied into array items unless explicitly allowed. Each active slide must use a unique layout. Prefer the current deckId from context when the user asks to continue or modify the current presentation.'), schema: addSlideSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.patchSlide(scope, input)), {
+        tool((input) => compact(service.patchSlide(scope, input)), {
           name: 'presentation_patch_slide', description: toolDescription(currentDeckHint, 'Patch one existing slide at field level, including plain-text editor IDs, props, layout within the same theme, or status. Arrays are atomically replaced; layout changes and deletion require expectedRevision. Prefer current deckId/slideId when the user asks to edit the current slide.'), schema: patchSlideSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.reorderSlides(scope, input.deckId, input.slideIds, input.expectedRevision)), {
+        tool((input) => compact(service.reorderSlides(scope, input.deckId, input.slideIds, input.expectedRevision)), {
           name: 'presentation_reorder_slides', description: toolDescription(currentDeckHint, 'Replace the complete slide order. Pass every slide id exactly once and the current expectedRevision.'), schema: reorderSchema, verboseParsingErrors: true
         }),
         tool(async (input) => {
@@ -245,20 +246,20 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           if (!files) throw new Error('Platform workspace files capability is not available.')
           const locator = assetLocator(input)
           const file = await files.readRuntimeBuffer(locator)
-          return compact(this.service.registerRuntimeAsset(scope, {
+          return compact(service.registerRuntimeAsset(scope, {
             deckId: input.deckId, role: input.role, slideId: input.slideId, evidence: input.evidence
           }, file))
         }, {
           name: 'presentation_add_asset', description: toolDescription(currentDeckHint, 'Register a workspace image or video and return an asset:// reference for slide props. Never pass raw base64. Prefer the current deckId/slideId from context when the user adds media to the current presentation.'), schema: addAssetSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.finalizeDeck(scope, input.deckId, input.expectedRevision, 'agent', input.changeSummary)), {
+        tool((input) => compact(service.finalizeDeck(scope, input.deckId, input.expectedRevision, 'agent', input.changeSummary)), {
           name: 'presentation_finalize_deck', description: toolDescription(currentDeckHint, 'Validate copy, layout, media, page count, theme, and defaults, then create an immutable version. Call only when the user explicitly asks to save/finalize a version or after all slides are complete.'), schema: finalizeSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.requestExport(scope, input)), {
+        tool((input) => compact(service.requestExport(scope, input)), {
           name: 'presentation_request_export', description: toolDescription(currentDeckHint, 'Queue a reproducible HTML, PDF, or PPTX export. If versionId is omitted, snapshot the current working revision for export without creating a version; expectedRevision is required.'), schema: requestExportSchema, verboseParsingErrors: true
         }),
         tool(async (input) => {
-          const result = await this.service.getExport(scope, input.exportId)
+          const result = await service.getExport(scope, input.exportId)
           const text = JSON.stringify(result)
           if (result.status !== 'succeeded' || !result.workspacePath) return [text, { files: [] }]
           return [text, { files: [{
@@ -273,7 +274,7 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           schema: getExportSchema, responseFormat: 'content_and_artifact', verboseParsingErrors: true
         }),
         tool(async (input) => {
-          const result = await this.service.shareDeckHtmlExport(scope, {
+          const result = await service.shareDeckHtmlExport(scope, {
             deckId: input.deckId,
             versionMode: 'version',
             accessMode: input.accessMode,
@@ -292,16 +293,16 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           schema: shareHtmlSchema,
           verboseParsingErrors: true
         }),
-        tool((input) => this.service.revokeDeckHtmlShare(scope, input.deckId, 'agent'), {
+        tool((input) => service.revokeDeckHtmlShare(scope, input.deckId, 'agent'), {
           name: 'presentation_revoke_html_share',
           description: toolDescription(currentDeckHint, 'Revoke the active interactive HTML share link for this presentation when the user explicitly asks to stop sharing it.'),
           schema: revokeHtmlShareSchema,
           verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.updateStatus(scope, input.deckId, input.status, input.reason)), {
+        tool((input) => compact(service.updateStatus(scope, input.deckId, input.status, input.reason)), {
           name: 'presentation_update_status', description: toolDescription(currentDeckHint, 'Update a deck to draft, reviewed, archived, or failed after user confirmation.'), schema: updateStatusSchema, verboseParsingErrors: true
         }),
-        tool((input) => compact(this.service.reportFailure(scope, input)), {
+        tool((input) => compact(service.reportFailure(scope, input)), {
           name: 'presentation_report_failure', description: toolDescription(currentDeckHint, 'Record an unrecoverable or recoverable presentation workflow failure with compact evidence.'), schema: failureSchema, verboseParsingErrors: true
         })
       ],
@@ -317,17 +318,17 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           ? readChangeSummaryMessage(request.toolCall.args)
           : undefined
         const target = await resolveAgentPresenceTarget(this.service, scope, toolName, request.toolCall.args)
-        const actor = target ? this.service.createAgentCollabActor(target.scope, target.deckId) : null
+        const actor = target ? service.createAgentCollabActor(target.scope, target.deckId) : null
         this.debugLogger.info('tool.started', { toolName })
         if (target && actor) {
-          await publishAgentPresence(this.service, target.scope, target, actor, AGENT_EDITING_TOOL_NAMES.has(toolName) ? 'editing' : 'thinking')
+          await publishAgentPresence(service, target.scope, target, actor, AGENT_EDITING_TOOL_NAMES.has(toolName) ? 'editing' : 'thinking')
         }
         if (changeSummary) {
           await dispatchPresentationToolStepEvent({ request, message: changeSummary, status: 'running', createdAt })
         }
         try {
           const result = await handler(request)
-          if (target && actor) await publishAgentPresence(this.service, target.scope, target, actor, 'done')
+          if (target && actor) await publishAgentPresence(service, target.scope, target, actor, 'done')
           if (changeSummary) {
             await dispatchPresentationToolStepEvent({
               request,
@@ -340,7 +341,7 @@ export class PresentationStudioMiddleware implements IAgentMiddlewareStrategy<Re
           this.debugLogger.info('tool.completed', { toolName, durationMs: Date.now() - startedAt })
           return result
         } catch (error) {
-          if (target && actor) await publishAgentPresence(this.service, target.scope, target, actor, 'failed')
+          if (target && actor) await publishAgentPresence(service, target.scope, target, actor, 'failed')
           if (changeSummary) {
             await dispatchPresentationToolStepEvent({
               request,

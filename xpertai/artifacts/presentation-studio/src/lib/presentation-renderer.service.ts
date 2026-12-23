@@ -83,13 +83,13 @@ export class PresentationRendererService {
     private readonly managedQueue?: ManagedQueueService
   ) {}
 
-  async renderVersion(version: PresentationDeckVersion, assets: PresentationAsset[]): Promise<PresentationRenderResult> {
+  async renderVersion(version: PresentationDeckVersion, assets: PresentationAsset[], files = () => this.workspaceFiles()): Promise<PresentationRenderResult> {
     const root = await mkdtemp(join(tmpdir(), 'presentation-studio-'))
     try {
       const deckDir = join(root, 'deck')
       const pptDir = join(deckDir, 'ppt')
       await mkdir(join(pptDir, 'assets', 'user-media'), { recursive: true })
-      const assetPaths = await this.stageAssets(pptDir, assets)
+      const assetPaths = await this.stageAssets(pptDir, assets, files)
       const goal = transformDeckForDashi(version.deckSpec, assetPaths, version.editorState)
       const goalPath = join(deckDir, 'goal.json')
       const indexHtmlPath = join(pptDir, 'index.html')
@@ -308,13 +308,13 @@ export class PresentationRendererService {
     return jobs
   }
 
-  private async stageAssets(pptDir: string, assets: PresentationAsset[]) {
+  private async stageAssets(pptDir: string, assets: PresentationAsset[], files: () => WorkspaceFilesApi) {
     const result = new Map<string, string>()
     for (const asset of assets) {
       if (!asset.id) continue
       const source = asset.fileReference?.reference
       if (!source) continue
-      const file = await this.workspaceFiles().readBuffer(source)
+      const file = await files().readBuffer(source)
       const digest = createHash('sha256').update(file.buffer).digest('hex')
       if (digest !== asset.sha256 || file.buffer.byteLength !== asset.size) {
         throw new Error(`Presentation asset ${asset.id} changed after it was registered.`)

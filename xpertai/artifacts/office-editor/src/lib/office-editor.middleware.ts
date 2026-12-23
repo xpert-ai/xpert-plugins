@@ -175,12 +175,13 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
 
   createMiddleware(_options: Record<string, never>, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromContext(context)
+    const service = this.service.forAgent(context.runtime?.capabilities)
 
     return {
       name: OFFICE_EDITOR_MIDDLEWARE_NAME,
       tools: [
         tool(
-          async (input) => JSON.stringify(await this.service.createForAssistant(scope, {
+          async (input) => JSON.stringify(await service.createForAssistant(scope, {
             documentType: input.documentType as OfficeDocumentType,
             title: input.title,
             description: input.description
@@ -192,7 +193,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.getWorkbenchData(scope, {
+          async (input) => JSON.stringify(await service.getWorkbenchData(scope, {
             documentType: input.documentType as OfficeDocumentType | undefined,
             search: input.search,
             page: input.page,
@@ -205,7 +206,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.getWorkbenchData(scope, {
+          async (input) => JSON.stringify(await service.getWorkbenchData(scope, {
             documentId: input.documentId
           }), null, 2),
           {
@@ -215,7 +216,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.readExcel(scope, {
+          async (input) => JSON.stringify(await service.readExcel(scope, {
             documentId: input.documentId,
             sheetName: input.sheetName,
             range: input.range
@@ -228,7 +229,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
         ),
         tool(
           async (input) => {
-            const result = await this.service.editExcel(scope, {
+            const result = await service.editExcel(scope, {
               documentId: input.documentId,
               expectedVersionNumber: input.expectedVersionNumber,
               operations: input.operations as ExcelAutomationOperation[],
@@ -250,7 +251,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.listExcelVersions(scope, input.documentId), null, 2),
+          async (input) => JSON.stringify(await service.listExcelVersions(scope, input.documentId), null, 2),
           {
             name: 'office_excel_get_versions',
             description: 'List immutable XLSX file versions for a spreadsheet document.',
@@ -259,7 +260,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
         ),
         tool(
           async (input) => {
-            const result = await this.service.restoreExcelVersion(scope, {
+            const result = await service.restoreExcelVersion(scope, {
               documentId: input.documentId,
               versionId: input.versionId,
               expectedVersionNumber: input.expectedVersionNumber,
@@ -281,7 +282,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
         ),
         tool(
           async (input) => {
-            const result = await this.service.getExcelFile(scope, input.documentId)
+            const result = await service.getExcelFile(scope, input.documentId)
             return [
               JSON.stringify(result, null, 2),
               {
@@ -305,7 +306,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
         tool(
           async (input) => {
             const operation = input.operation as OfficeOperationInput
-            const queued = await this.service.queueOperation(scope, {
+            const queued = await service.queueOperation(scope, {
               documentId: input.documentId,
               operationType: operation.operationType,
               input: operation,
@@ -325,7 +326,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.addReviewNote(scope, {
+          async (input) => JSON.stringify(await service.addReviewNote(scope, {
             documentId: input.documentId,
             note: input.note,
             target: input.target,
@@ -338,7 +339,7 @@ export class OfficeEditorMiddleware implements IAgentMiddlewareStrategy<Record<s
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.reportFailure(scope, {
+          async (input) => JSON.stringify(await service.reportFailure(scope, {
             documentId: input.documentId,
             documentType: input.documentType as OfficeDocumentType | undefined,
             title: input.title,

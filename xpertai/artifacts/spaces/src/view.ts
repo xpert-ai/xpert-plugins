@@ -25,7 +25,7 @@ const viewListQuery = listQuery.extend({ presentation: z.literal('navigation').o
   .transform(({ presentation, ...input }) => input)
 const label = (en_US: string, zh_Hans: string) => ({ en_US, zh_Hans })
 // Each project action must declare its host level. Resource ACLs still apply at execution.
-const projectActions = {
+export const projectActions = {
   'library.sync': 'edit',
   'space.initialize': 'edit',
   'space.update': 'manage',

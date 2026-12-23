@@ -1,3 +1,4 @@
+import { permissions } from './permissions.js'
 import { APP_COVER } from './lib/constants.js'
 import { appConfig } from './lib/app-config.js'
 import { createHash } from 'node:crypto'
@@ -174,9 +175,6 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
     author: 'XpertAI Team'
   },
   config: { schema: ConfigSchema, formSchema: PresentationConfigFormSchema, defaults: PRESENTATION_CONFIG_DEFAULTS },
-  permissions: [
-    { type: 'user', operations: ['read'] }
-  ],
   templates: presentationStudioTemplates,
   register(ctx) {
     ctx.logger.log('register presentation studio plugin')
@@ -357,7 +355,7 @@ function resolveDependency<T>(ctx: PluginContext, token: unknown): T | undefined
   try { return ctx.resolve<T>(token) } catch { return undefined }
 }
 
-export default plugin
+export default { ...plugin, permissions }
 export * from './lib/constants.js'
 export * from './lib/types.js'
 export * from './lib/entities/index.js'

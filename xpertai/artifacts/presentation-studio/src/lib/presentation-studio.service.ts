@@ -168,6 +168,13 @@ export class PresentationStudioService {
     @Optional() @Inject(XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN) private readonly runtimeService?: AgentMiddlewareRuntimeServiceApi
   ) {}
 
+  forAgent(capabilities: AgentMiddlewareRuntimeCapabilityRegistry | undefined) {
+    return new PresentationStudioService(
+      this.deckRepository, this.versionRepository, this.legacyUpdateRepository, this.assetRepository,
+      this.exportRepository, this.logRepository, this.catalog, this.renderer, this.config, this.queue, capabilities
+    )
+  }
+
   async exportSource(scope: PresentationScope, deckId: string, expectedRevision: number) {
     const deck = await this.requireCanonicalDeck(scope, deckId)
     if (!scope.projectId || !scope.tenantId || !scope.organizationId || !scope.userId || !this.runtimeCapabilities)
@@ -293,7 +300,7 @@ export class PresentationStudioService {
 
   private async loadThemePreviewGallery(scope: PresentationScope): Promise<ThemePreviewGalleryItem[]> {
     const workspaceScope = themePreviewWorkspaceScope(scope)
-    const files = this.workspaceFiles(scope)
+    const files = this.workspaceFiles()
     const items: ThemePreviewGalleryItem[] = []
     for (const item of PRESENTATION_THEME_PREVIEW_ITEMS) {
       const buffer = await readFile(resolveThemePreviewImagePath(item.filename))
@@ -343,7 +350,7 @@ export class PresentationStudioService {
   async setRecycled(scope: PresentationScope, deckId: string, expectedRevision: string, deleted: boolean) {
     await assertPresentationProject(this.runtimeCapabilities, scope, 'manage')
     await transitionPresentationLifecycle({ decks: this.deckRepository, where: scopedDeckWhere(scope, deckId),
-      collaboration: this.collaboration(scope), expectedRevision, deleted, revokeLinks: async () => {
+      collaboration: this.collaboration(), expectedRevision, deleted, revokeLinks: async () => {
         const exports = await this.exportRepository.find({ where: scopedExportWhere(scope, { deckId }) })
         for (const item of exports) {
           if (!item.artifactLinkId) continue
@@ -429,7 +436,7 @@ export class PresentationStudioService {
     let totalBytes = 0
     const previews = []
     for (const asset of selected) {
-      const file = await this.workspaceFiles(scope).readRuntimeBuffer(asset.fileReference.reference)
+      const file = await this.workspaceFiles().readRuntimeBuffer(asset.fileReference.reference)
       totalBytes += file.buffer.byteLength
       if (totalBytes > this.config.get().maxPreviewBytes) throw new BadRequestException('Presentation asset previews exceed the configured preview limit.')
       const mimeType = asset.mimeType ?? file.mimeType ?? 'application/octet-stream'
@@ -576,7 +583,7 @@ export class PresentationStudioService {
     const deck = await this.requireDeck(scope, input.deckId)
     validateAssetType(input.fileName, input.mimeType)
     await this.validateAssetSize(scope, deck.id as string, buffer.byteLength)
-    const files = this.workspaceFiles(scope)
+    const files = this.workspaceFiles()
     const workspaceScope = explicitWorkspaceScope(deck, scope)
     const uploaded = await files.uploadBuffer({
       ...workspaceScope, buffer, originalName: input.fileName, mimeType: input.mimeType, size: buffer.byteLength,
@@ -603,7 +610,7 @@ export class PresentationStudioService {
       deckId, versionNumber: deck.currentVersionNumber + 1, source, deckSpec: deck.deckSpec,
       editorState: deck.editorState as PresentationEditorState, checksum: checksumJson(deck.deckSpec), rendererVersion: '0.1.0', upstreamCommit: DASHIAI_UPSTREAM_COMMIT
     })
-    const rendered = await this.renderer.renderVersion(temporaryVersion, assets)
+    const rendered = await this.renderer.renderVersion(temporaryVersion, assets, () => this.workspaceFiles())
     await this.renderer.cleanup(rendered.directory)
     const version = await this.createVersion(scope, deck, source, changeSummary)
     await this.log(scope, { deckId, versionId: version.id, action: 'deck_finalized', actor: source === 'agent' ? 'agent' : 'workbench', message: changeSummary })
@@ -614,7 +621,7 @@ export class PresentationStudioService {
     const deck = await this.requireCanonicalDeck(scope, deckId)
     if (deck.revision !== expectedRevision) throw new BadRequestException(`Presentation revision conflict. Current revision is ${deck.revision}.`)
     const version = await this.requireVersion(scope, deckId, versionId)
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({ providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY, resourceId: deckId, schemaVersion: 2 })
     const state = await collaboration.getDocumentState({ documentId: document.id })
     if (state.sequenceNumber !== expectedRevision) throw new BadRequestException(`Presentation revision conflict. Current revision is ${state.sequenceNumber}.`)
@@ -1086,7 +1093,12 @@ export class PresentationStudioService {
       const output = await this.renderer.exportRendered(rendered, item.kind, deck.title)
       if (await this.exportWasCancelled(scope, data.exportId)) return
       item.stage = 'uploading'; item.progress = 85; await this.exportRepository.save(item)
-      const uploaded = await this.workspaceFiles(scope).uploadBuffer({
+      const files = this.runtimeService?.createScopedApi({
+        ...workspaceScope, tenantId, organizationId, userId: scope.userId,
+        workspaceId: scope.projectId ? null : scope.workspaceId, projectId: scope.projectId, xpertId
+      }).capabilities?.get(WorkspaceFilesRuntimeCapability)
+      if (!files) throw new Error('Platform workspace files capability is not available.')
+      const uploaded = await files.uploadBuffer({
         ...workspaceScope, buffer: output.buffer, originalName: item.fileName ?? normalizeExportName(deck.title, item.kind),
         mimeType: output.mimeType, size: output.buffer.byteLength, folder: `files/presentation-studio/${deck.id}/exports`
       })
@@ -1216,7 +1228,7 @@ export class PresentationStudioService {
 
   /** Issue browser credentials for the canonical collaboration document behind a Deck. */
   async createCollabSession(scope: PresentationScope, deckId: string) {
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({
       providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY,
       resourceId: deckId,
@@ -1257,7 +1269,7 @@ export class PresentationStudioService {
     actor: ReturnType<PresentationStudioService['createAgentCollabActor']>,
     awareness: PresentationAwarenessV2
   ) {
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({ providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY, resourceId: deckId, schemaVersion: 2 })
     return collaboration.upsertVirtualPresence({
       documentId: document.id,
@@ -1271,7 +1283,7 @@ export class PresentationStudioService {
   }
 
   async removeAgentAwareness(scope: PresentationScope, deckId: string, agentPresenceId: string) {
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({ providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY, resourceId: deckId, schemaVersion: 2 })
     await collaboration.removeVirtualPresence({ documentId: document.id, actorKey: agentPresenceId })
   }
@@ -1293,7 +1305,7 @@ export class PresentationStudioService {
       throw new BadRequestException('The built-in theme preview presentation is read-only.')
     }
     const deckId = requireId(deck.id, 'Deck id is required for Yjs mutation.')
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({ providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY, resourceId: deckId, schemaVersion: 2 })
     const state = await collaboration.getDocumentState({ documentId: document.id })
     if (expectedRevision !== undefined && state.sequenceNumber !== expectedRevision) {
@@ -1366,22 +1378,13 @@ export class PresentationStudioService {
     if (source === 'failed') throw new Error('PRESENTATION_SOURCE_NOT_SYNCED')
   }
 
-  private resolveCollaboration(scope: PresentationScope) {
-    return this.runtimeService?.createScopedApi({
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-      workspaceId: scope.projectId ? null : scope.workspaceId,
-      projectId: scope.projectId,
-      xpertId: scopeXpertId(scope),
-      conversationId: scope.conversationId
-    }).capabilities?.get(CollaborationRuntimeCapability)
-      ?? this.runtimeCapabilities?.get(CollaborationRuntimeCapability)
+  private resolveCollaboration() {
+    return this.runtimeCapabilities?.get(CollaborationRuntimeCapability)
   }
 
   /** Require the platform capability so editing never silently falls back to a second authority. */
-  private collaboration(scope: PresentationScope) {
-    const capability = this.resolveCollaboration(scope)
+  private collaboration() {
+    const capability = this.resolveCollaboration()
     if (!capability) throw new Error('Platform collaboration capability is not available.')
     return capability
   }
@@ -1458,27 +1461,12 @@ export class PresentationStudioService {
     if (assets.reduce((sum, asset) => sum + asset.size, 0) + size > config.maxDeckMediaBytes) throw new BadRequestException('Presentation media total exceeds the configured deck limit.')
   }
 
-  private resolveWorkspaceFiles(scope: PresentationScope) {
-    const workspaceFiles = scope.workspaceFiles
-    const projectId = workspaceFiles?.projectId ?? scope.projectId
-    const files = this.runtimeService?.createScopedApi({
-      tenantId: workspaceFiles?.tenantId ?? scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: workspaceFiles?.userId ?? scope.userId,
-      workspaceId: projectId ? null : scope.workspaceId,
-      projectId,
-      xpertId: workspaceFiles?.xpertId ?? scopeXpertId(scope),
-      conversationId: scope.conversationId,
-      catalog: workspaceFiles?.catalog,
-      scopeId: workspaceFiles?.scopeId,
-      isolateByUser: workspaceFiles?.isolateByUser
-    }).capabilities?.get(WorkspaceFilesRuntimeCapability)
-      ?? this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
-    return files
+  private resolveWorkspaceFiles() {
+    return this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
   }
 
-  private workspaceFiles(scope: PresentationScope): WorkspaceFilesApi {
-    const files = this.resolveWorkspaceFiles(scope)
+  private workspaceFiles(): WorkspaceFilesApi {
+    const files = this.resolveWorkspaceFiles()
     if (!files) throw new Error('Platform workspace files capability is not available.')
     return files
   }
@@ -1567,7 +1555,7 @@ export class PresentationStudioService {
 
   private async deleteWorkspaceFile(scope: PresentationScope, reference?: WorkspacePortableFileReference | null) {
     if (!reference?.filePath) return false
-    const files = this.resolveWorkspaceFiles(scope)
+    const files = this.resolveWorkspaceFiles()
     if (!files) return false
     try {
       await files.deleteFile({ ...reference, filePath: reference.filePath })
@@ -1607,7 +1595,7 @@ export class PresentationStudioService {
   /** Repair a stale Deck projection before versioning, finalize, or export reads it. */
   private async requireCanonicalDeck(scope: PresentationScope, deckId: string) {
     const current = await this.requireDeck(scope, deckId)
-    const collaboration = this.resolveCollaboration(scope)
+    const collaboration = this.resolveCollaboration()
     if (!collaboration) return current
     const document = await collaboration.ensureDocument({ providerKey: PRESENTATION_COLLABORATION_PROVIDER_KEY, resourceId: deckId, schemaVersion: 2 })
     const state = await collaboration.getDocumentState({ documentId: document.id })

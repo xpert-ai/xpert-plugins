@@ -6,7 +6,7 @@ import { getMetadataArgsStorage } from 'typeorm'
 import {
   AssistantMiddlewareAccessRuntimeCapability, ContentResourcesRuntimeCapability,
   ProjectAccessRuntimeCapability, WorkspaceFilesRuntimeCapability,
-  type WorkspaceFileScope, type WorkspaceUploadBufferInput, type AssistantMiddlewareAccessApi
+  type WorkspaceUploadBufferInput, type AssistantMiddlewareAccessApi
 } from '@xpert-ai/plugin-sdk'
 import { SpaceAccess } from '../src/access.js'
 import { SpaceFiles } from '../src/files.js'
@@ -18,7 +18,7 @@ function fixture() {
   const space = Object.assign(new Space(), { id: randomUUID(), ...actor, deleted: false })
   const item = Object.assign(new SpaceItem(), { id: randomUUID(), spaceId: space.id, parentId: null, kind: 'file', deleted: false })
   let role = 'editor', revoked = false, bound = true, assistantChecks = 0
-  const scopes: WorkspaceFileScope[] = [], uploads: WorkspaceUploadBufferInput[] = [], current: Buffer[] = []
+  const uploads: WorkspaceUploadBufferInput[] = [], current: Buffer[] = []
   const matches = (row: Space | SpaceItem, where: object) => Object.entries(where).every(([key, value]) => Reflect.get(row, key) === value)
   Object.assign(item, { tenantId: actor.tenantId, organizationId: actor.organizationId })
   const items = { findOneBy: async (where: object) => matches(item, where) ? item : null, update: async () => undefined }
@@ -47,17 +47,14 @@ function fixture() {
   } as never, { sync: async () => undefined } as never, {
     create: (value: object) => Object.assign(new SpaceFileVersion(), value), save: async (value: SpaceFileVersion) => value
   } as never, {
-    createScopedApi: (scope: WorkspaceFileScope) => {
-      scopes.push(scope)
-      return { capabilities: { get: (capability: unknown) => {
-        assert.equal(capability, WorkspaceFilesRuntimeCapability)
-        return { uploadBuffer: async (input: WorkspaceUploadBufferInput) => {
-          uploads.push(input); return { filePath: `${input.folder}/${input.fileName}` }
-        } }
-      } } }
+    get: (capability: unknown) => {
+      assert.equal(capability, WorkspaceFilesRuntimeCapability)
+      return { uploadBuffer: async (input: WorkspaceUploadBufferInput) => {
+        uploads.push(input); return { filePath: `${input.folder}/${input.fileName}` }
+      } }
     }
   } as never)
-  return { actor, space, item, access, files, scopes, uploads, current,
+  return { actor, space, item, access, files, uploads, current,
     reader: () => { role = 'member' }, revoke: () => { revoked = true }, unbind: () => { bound = false },
     assistantChecks: () => assistantChecks, setProjectType: (type: string) => { project.projectTypeKey = type } }
 }
@@ -72,7 +69,7 @@ test('current files and distinct version snapshots use one Project scope', async
   const f = fixture(), bytes = Buffer.from('shared project content')
   const first = await f.files.put(f.actor, f.item.id, bytes, 'report.md', 'text/markdown')
   const second = await f.files.put(f.actor, f.item.id, bytes, 'report.md', 'text/markdown')
-  for (const reference of [first.reference, second.reference, ...f.scopes]) {
+  for (const reference of [first.reference, second.reference, ...f.uploads]) {
     assert.equal(reference.catalog, 'projects')
     assert.equal(reference.projectId, f.actor.projectId)
     assert.equal(reference.scopeId, f.actor.projectId)
@@ -88,7 +85,7 @@ test('Project binding cannot fall back to Assistant authority or an independent 
   Object.assign(f.space, { projectId: null })
   await assert.rejects(f.files.put(f.actor, f.item.id, Buffer.from('blocked'), 'file.md', 'text/markdown'))
   assert.equal(f.assistantChecks(), 0)
-  assert.equal(f.scopes.length, 0)
+  assert.equal(f.uploads.length, 0)
 })
 
 test('resource authorization uses item identity and only accepts its actual Project file path', async () => {
@@ -132,7 +129,7 @@ test('Project type does not limit a member library or change its file scope', as
     assert.equal((await f.access.project(f.actor)).projectTypeKey, type)
     await f.files.put(f.actor, f.item.id, Buffer.from(type), 'report.md', 'text/markdown')
   }
-  assert.ok(f.scopes.every(scope => scope.projectId === f.actor.projectId))
+  assert.ok(f.uploads.every(scope => scope.projectId === f.actor.projectId))
   f.revoke()
   await assert.rejects(f.access.project(f.actor), /project denied/)
 })

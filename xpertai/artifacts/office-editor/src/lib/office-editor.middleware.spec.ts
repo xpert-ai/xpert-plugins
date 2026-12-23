@@ -40,8 +40,11 @@ describe('OfficeEditorMiddleware', () => {
       operationType: 'doc_append_text',
       status: 'queued'
     })
-    const middleware = new OfficeEditorMiddleware(service as never)
-    const runtime = middleware.createMiddleware({}, testContext())
+    const capabilities = { get: jest.fn() }
+    const forAgent = jest.fn(() => service)
+    const middleware = new OfficeEditorMiddleware({ forAgent } as never)
+    const runtime = middleware.createMiddleware({}, { ...testContext(), runtime: { capabilities } })
+    expect(forAgent).toHaveBeenCalledWith(capabilities)
     const queueTool = runtime.tools?.find((candidate: any) => candidate.name === 'office_queue_edit') as any
 
     expect(queueTool.schema.parse({
@@ -138,6 +141,7 @@ describe('OfficeEditorMiddleware', () => {
 
 function createService() {
   return {
+    forAgent() { return this },
     createDocument: jest.fn(),
     getWorkbenchData: jest.fn(),
     readExcel: jest.fn(),

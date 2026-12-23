@@ -1,5 +1,4 @@
 import * as docxAgentsServer from '@eigenpal/docx-editor-agents/server'
-import { WorkspaceFilesRuntimeCapability } from '@xpert-ai/plugin-sdk'
 import { DocxEditorService } from './docx-editor.service.js'
 import { DOCX_WORKSPACE_FILES_RUNTIME_CAPABILITY, type DocxEditorScope } from './types.js'
 import { DocxEditorVersion } from './entities/index.js'
@@ -228,17 +227,14 @@ describe('DocxEditorService', () => {
     expect(savedVersion).not.toHaveProperty('docxBase64')
   })
 
-  it('uses the current scoped runtime capability when the global registry is unbound', async () => {
+  it('uses the host-bound workspace capability for project uploads', async () => {
     const documentRepository = createRepository()
     const versionRepository = createRepository()
     const snapshotRepository = createRepository()
     const operationRepository = createRepository()
     const workspaceFiles = createWorkspaceFiles()
     const scopedCapabilities = {
-      get: jest.fn((key) => key === WorkspaceFilesRuntimeCapability ? workspaceFiles : undefined)
-    }
-    const runtimeService = {
-      createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities }))
+      get: jest.fn((key) => key === DOCX_WORKSPACE_FILES_RUNTIME_CAPABILITY ? workspaceFiles : undefined)
     }
     documentRepository.findOne.mockResolvedValue({
       id: 'document-1',
@@ -254,9 +250,7 @@ describe('DocxEditorService', () => {
       versionRepository as never,
       snapshotRepository as never,
       operationRepository as never,
-      { get: jest.fn(() => undefined) } as never,
-      undefined,
-      runtimeService as never
+      scopedCapabilities as never
     )
 
     await service.saveDocumentVersion(
@@ -278,19 +272,7 @@ describe('DocxEditorService', () => {
       }
     )
 
-    expect(runtimeService.createScopedApi).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
-      workspaceId: null,
-      projectId: 'project-1',
-      xpertId: 'xpert-1',
-      conversationId: undefined,
-      catalog: 'projects',
-      scopeId: 'project-1',
-      isolateByUser: false
-    })
-    expect(scopedCapabilities.get).toHaveBeenCalledWith(WorkspaceFilesRuntimeCapability)
+    expect(scopedCapabilities.get).toHaveBeenCalledWith(DOCX_WORKSPACE_FILES_RUNTIME_CAPABILITY)
     expect(workspaceFiles.uploadBuffer).toHaveBeenCalledTimes(1)
   })
 
@@ -1464,5 +1446,30 @@ describe('DocxEditorService', () => {
       })
     )
     expect(data.items[0]).not.toHaveProperty('unusedLargeField')
+  })
+})
+
+describe('DocxEditorService View authorization', () => {
+  it('keeps each Agent registry separate from the View singleton and denies missing grants', () => {
+    const grant = (owner: string) => ({ get: () => ({ owner, ensureDocument: jest.fn() }) })
+    const view = Object.assign(Object.create(DocxEditorService.prototype), { runtimeCapabilities: grant('view') })
+    const alice = view.forAgent(grant('alice'))
+    const bob = view.forAgent(grant('bob'))
+    expect(alice.optionalWorkspaceFiles().owner).toBe('alice')
+    expect(bob.optionalWorkspaceFiles().owner).toBe('bob')
+    expect(view.forAgent(undefined).optionalWorkspaceFiles()).toBeUndefined()
+    expect(view.optionalWorkspaceFiles().owner).toBe('view')
+  })
+
+  it('does not retry a missing View grant with worker or global authority', () => {
+    const denied = () => { throw new Error('unexpected fallback') }
+    const service = Object.assign(Object.create(DocxEditorService.prototype), {
+      runtimeCapabilities: { get: () => undefined },
+      runtimeService: { createScopedApi: denied }
+    })
+    expect(service.optionalWorkspaceFiles()).toBeUndefined()
+    const api = { ensureDocument: () => undefined }
+    service.runtimeCapabilities.get = () => api
+    expect(service.optionalWorkspaceFiles()).toBe(api)
   })
 })

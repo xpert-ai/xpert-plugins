@@ -336,8 +336,7 @@ describe('PresentationStudioService export versioning', () => {
       }))
     }
     const scopedCapabilities = { get: jest.fn().mockReturnValue(workspaceFiles) }
-    const runtimeService = { createScopedApi: jest.fn().mockReturnValue({ capabilities: scopedCapabilities }) }
-    const globalCapabilities = { get: jest.fn() }
+    const runtimeService = { createScopedApi: jest.fn() }
     const config = {
       get: jest.fn().mockReturnValue({
         maxPageCount: 30,
@@ -356,7 +355,7 @@ describe('PresentationStudioService export versioning', () => {
       {} as never,
       config as never,
       undefined,
-      globalCapabilities as never,
+      scopedCapabilities as never,
       runtimeService as never
     )
     const scope = {
@@ -377,20 +376,8 @@ describe('PresentationStudioService export versioning', () => {
 
     await expect(service.getThemePreviewGallery(scope)).resolves.toHaveLength(14)
 
-    expect(runtimeService.createScopedApi).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      projectId: undefined,
-      xpertId: 'xpert-1',
-      conversationId: 'conversation-1',
-      catalog: 'user-xperts',
-      scopeId: 'xpert-1',
-      isolateByUser: true
-    })
     expect(scopedCapabilities.get).toHaveBeenCalledWith(expect.objectContaining({ id: 'platform.workspace.files' }))
-    expect(globalCapabilities.get).not.toHaveBeenCalled()
+    expect(runtimeService.createScopedApi).not.toHaveBeenCalled()
   })
 
   it('filters deck lists by the current Xpert id', async () => {
@@ -702,6 +689,7 @@ describe('PresentationStudioService export versioning', () => {
       })
     }
     const runtimeCapabilities = { get: jest.fn().mockReturnValue(workspaceFiles) }
+    const createScopedApi = jest.fn(() => ({ capabilities: runtimeCapabilities }))
     const service = new PresentationStudioService(
       deckRepository as never,
       versionRepository as never,
@@ -713,7 +701,8 @@ describe('PresentationStudioService export versioning', () => {
       renderer as never,
       { get: jest.fn().mockReturnValue({ exportBackend: 'local' }) } as never,
       undefined,
-      runtimeCapabilities as never
+      undefined,
+      { createScopedApi } as never
     )
 
     await service.processExportJob(
@@ -729,6 +718,9 @@ describe('PresentationStudioService export versioning', () => {
       }
     )
 
+    expect(createScopedApi).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: deck.tenantId, organizationId: deck.organizationId, userId: item.userId, projectId: deck.projectId
+    }))
     const deckWhere = deckRepository.findOne.mock.calls[0][0].where
     expect(deckWhere).toEqual(expect.objectContaining({
       id: deck.id,
@@ -820,10 +812,6 @@ describe('PresentationStudioService export versioning', () => {
       scope: {
         tenantId: 'tenant-1', organizationId: 'org-1', workspaceId: 'workspace-1', projectId: 'project-1',
         userId: 'user-1', conversationId: 'conversation-1'
-      },
-      expectedDefaults: {
-        tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1', workspaceId: null,
-        projectId: 'project-1', xpertId: undefined, conversationId: 'conversation-1'
       }
     },
     {
@@ -831,23 +819,15 @@ describe('PresentationStudioService export versioning', () => {
       scope: {
         tenantId: 'tenant-1', organizationId: 'org-1', workspaceId: 'workspace-1', xpertId: 'xpert-1',
         assistantId: 'xpert-1', userId: 'user-1', conversationId: 'conversation-1'
-      },
-      expectedDefaults: {
-        tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1', workspaceId: 'workspace-1',
-        projectId: undefined, xpertId: 'xpert-1', conversationId: 'conversation-1'
       }
     }
-  ])('uses the scoped collaboration capability for $name hosts', async ({ scope, expectedDefaults }) => {
+  ])('uses the scoped collaboration capability for $name hosts', async ({ scope }) => {
     const scopedCollaboration = {
       ensureDocument: jest.fn().mockResolvedValue({ id: 'scoped-document-1' }),
       createSession: jest.fn().mockResolvedValue({ documentId: 'scoped-document-1', access: 'write' })
     }
-    const fallbackCollaboration = {
-      ensureDocument: jest.fn().mockResolvedValue({ id: 'fallback-document-1' }),
-      createSession: jest.fn().mockResolvedValue({ documentId: 'fallback-document-1', access: 'write' })
-    }
     const scopedCapabilities = { get: jest.fn().mockReturnValue(scopedCollaboration) }
-    const runtimeService = { createScopedApi: jest.fn().mockReturnValue({ capabilities: scopedCapabilities }) }
+    const runtimeService = { createScopedApi: jest.fn() }
     const service = new PresentationStudioService(
       {} as never,
       {} as never,
@@ -859,16 +839,15 @@ describe('PresentationStudioService export versioning', () => {
       {} as never,
       {} as never,
       undefined,
-      { get: jest.fn().mockReturnValue(fallbackCollaboration) } as never,
+      scopedCapabilities as never,
       runtimeService as never
     )
 
     const session = await service.createCollabSession(scope, '97aab7a0-f241-49a8-b52a-88cb6eb84c8e')
 
-    expect(runtimeService.createScopedApi).toHaveBeenCalledWith(expectedDefaults)
+    expect(runtimeService.createScopedApi).not.toHaveBeenCalled()
     expect(scopedCapabilities.get).toHaveBeenCalledWith(expect.objectContaining({ id: 'platform.collaboration' }))
     expect(scopedCollaboration.ensureDocument).toHaveBeenCalled()
-    expect(fallbackCollaboration.ensureDocument).not.toHaveBeenCalled()
     expect(session.documentId).toBe('scoped-document-1')
   })
 
@@ -1662,5 +1641,30 @@ describe('PresentationStudioService export versioning', () => {
       sharePending: true,
       publicUrl: null
     })
+  })
+})
+
+describe('PresentationStudioService View authorization', () => {
+  it('keeps each Agent registry separate from the View singleton and denies missing grants', () => {
+    const grant = (owner: string) => ({ get: () => ({ owner, ensureDocument: jest.fn() }) })
+    const view = Object.assign(Object.create(PresentationStudioService.prototype), { runtimeCapabilities: grant('view') })
+    const alice = view.forAgent(grant('alice'))
+    const bob = view.forAgent(grant('bob'))
+    expect(alice.resolveCollaboration().owner).toBe('alice')
+    expect(bob.resolveCollaboration().owner).toBe('bob')
+    expect(view.forAgent(undefined).resolveCollaboration()).toBeUndefined()
+    expect(view.resolveCollaboration().owner).toBe('view')
+  })
+
+  it('does not retry a missing View grant with worker or global authority', () => {
+    const denied = () => { throw new Error('unexpected fallback') }
+    const service = Object.assign(Object.create(PresentationStudioService.prototype), {
+      runtimeCapabilities: { get: () => undefined },
+      runtimeService: { createScopedApi: denied }
+    })
+    expect(service.resolveCollaboration()).toBeUndefined()
+    const api = { ensureDocument: () => undefined }
+    service.runtimeCapabilities.get = () => api
+    expect(service.resolveCollaboration()).toBe(api)
   })
 })

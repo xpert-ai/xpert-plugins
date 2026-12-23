@@ -15,7 +15,6 @@ describe('PresentationStudioMiddleware agent awareness', () => {
     const service = {
       createAgentCollabActor: jest.fn().mockReturnValue(actor),
       publishAgentAwareness: jest.fn().mockResolvedValue({}),
-      getWorkbenchAgentContext: jest.fn().mockResolvedValue(options.currentContext ?? null),
       getThemePreviewGuide: jest.fn().mockResolvedValue({
         markdown: '**theme01 轻拟态风**：适合产品介绍。\\n![theme01 轻拟态风](https://xpert.test/theme01.png)',
         files: [{
@@ -33,8 +32,10 @@ describe('PresentationStudioMiddleware agent awareness', () => {
       revokeDeckHtmlShare: jest.fn().mockResolvedValue({ revoked: true }),
       renameDeck: jest.fn().mockResolvedValue({ revision: 8 })
     }
+    const capabilities = { get: jest.fn() }
+    const forAgent = jest.fn(() => service)
     const middleware = new PresentationStudioMiddleware(
-      service as never,
+      { forAgent, getWorkbenchAgentContext: jest.fn().mockResolvedValue(options.currentContext ?? null) } as never,
       {} as never,
       { info: jest.fn(), error: jest.fn() } as never
     )
@@ -48,8 +49,9 @@ describe('PresentationStudioMiddleware agent awareness', () => {
       conversationId: 'conversation-1',
       node: {} as never,
       tools: new Map(),
-      runtime: {} as never
+      runtime: { capabilities } as never
     })
+    expect(forAgent).toHaveBeenCalledWith(capabilities)
     return { service, agentMiddleware }
   }
 

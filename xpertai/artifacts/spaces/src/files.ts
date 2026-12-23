@@ -2,8 +2,8 @@ import type { SpaceActor } from './domain.js'
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import {
-  ArtifactsRuntimeCapability, WorkspaceFilesRuntimeCapability, XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN,
-  type AgentMiddlewareRuntimeServiceApi, type WorkspacePortableFileReference
+  ArtifactsRuntimeCapability, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
+  type RuntimeCapabilityRegistry, type WorkspacePortableFileReference
 } from '@xpert-ai/plugin-sdk'
 import { Repository } from 'typeorm'
 import { createHash, randomUUID } from 'node:crypto'
@@ -23,7 +23,7 @@ export class SpaceFiles {
     private readonly documents: SpaceDocuments,
     private readonly knowledge: SpaceKnowledge,
     @InjectRepository(SpaceFileVersion) private readonly versions: Repository<SpaceFileVersion>,
-    @Inject(XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN) private readonly runtime: AgentMiddlewareRuntimeServiceApi,
+    @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtime: RuntimeCapabilityRegistry,
     private readonly collaboration: SpaceFileCollaboration) {}
 
   async put(actor: SpaceActor, itemId: string, buffer: Buffer, fileName: string, mimeType: string, revisionId: string | null = null, updateCurrent = true) {
@@ -37,7 +37,7 @@ export class SpaceFiles {
     const folder = `.space-history/${itemId}/${versionId}`
     const scope = { ...scoped(actor), userId: actor.userId, catalog: 'projects' as const,
       projectId: access.space.projectId, scopeId: access.space.projectId }
-    const files = this.runtime.createScopedApi(scope).capabilities?.get(WorkspaceFilesRuntimeCapability)
+    const files = this.runtime.get(WorkspaceFilesRuntimeCapability)
     if (!files) throw new Error('spaces.files_unavailable')
     const uploaded = await files.uploadBuffer({ ...scope, buffer, originalName: safeName, fileName: safeName, folder, mimeType })
     const reference: WorkspacePortableFileReference = { ...scope, source: 'platform.workspace.files',
@@ -95,7 +95,7 @@ export class SpaceFiles {
   }
   async readBytes(actor: SpaceActor, versionId: string) {
     const version = await this.get(actor, versionId)
-    const files = this.runtime.createScopedApi(actor).capabilities?.get(WorkspaceFilesRuntimeCapability)
+    const files = this.runtime.get(WorkspaceFilesRuntimeCapability)
     if (!files) throw new Error('spaces.files_unavailable')
     return (await files.readBuffer(version.reference)).buffer
   }
@@ -119,7 +119,7 @@ export class SpaceFiles {
     const revision = await this.pages.checkpoint(actor, itemId, 'Export')
     const access = await this.access.resource(actor, itemId, 'write')
     const file = await this.put(actor, itemId, Buffer.from(revision.markdown || '\n', 'utf8'), `${access.item?.title ?? 'Page'}.md`, 'text/markdown', revision.id)
-    const artifacts = this.runtime.createScopedApi(actor).capabilities?.get(ArtifactsRuntimeCapability)
+    const artifacts = this.runtime.get(ArtifactsRuntimeCapability)
     if (!artifacts) throw new Error('spaces.artifacts_unavailable')
     const artifact = await artifacts.createArtifact({ source: { pluginName: PLUGIN, resourceType: 'space-item', resourceId: itemId },
       authorizationProviderKey: 'spaces', scope: { projectId: access.space.projectId, userId: null }, kind: 'markdown', title: access.item?.title })
@@ -140,13 +140,13 @@ export class SpaceFiles {
     return item
   }
   async artifactBytes(actor: SpaceActor, artifactId: string, versionId: string) {
-    const artifacts = this.runtime.createScopedApi(actor).capabilities?.get(ArtifactsRuntimeCapability)
+    const artifacts = this.runtime.get(ArtifactsRuntimeCapability)
     if (!artifacts) throw new Error('spaces.artifacts_unavailable')
     return artifacts.readArtifactVersion({ artifactId, artifactVersionId: versionId, purpose: 'copy' })
   }
   async available(actor: SpaceActor, page: number) {
     await this.access.project(actor)
-    const api = this.runtime.createScopedApi(actor).capabilities?.require(ArtifactsRuntimeCapability)
+    const api = this.runtime.require(ArtifactsRuntimeCapability)
     if (!api) throw new Error('spaces.artifacts_unavailable')
     const result = await api.listArtifacts({ page, pageSize: 40 })
     return { ...result, items: await Promise.all(result.items.map(async (artifact) => ({
@@ -165,7 +165,7 @@ export class SpaceFiles {
     const access = await this.access.resource(actor, itemId, 'read')
     if (!access.item?.artifactId) throw denied()
     // Legacy source inspection only. Collected SpaceItems contain independent Project copies.
-    const artifacts = this.runtime.createScopedApi(actor).capabilities?.get(ArtifactsRuntimeCapability)
+    const artifacts = this.runtime.get(ArtifactsRuntimeCapability)
     if (!artifacts) throw new Error('spaces.artifacts_unavailable')
     const artifact = await artifacts.getArtifact(access.item.artifactId)
     const versions = await artifacts.listArtifactVersions({ artifactId: artifact.id })

@@ -49,14 +49,15 @@ export class MeetingsMiddleware
           WorkspaceFilesRuntimeCapability
         )?.scope?.catalog,
       });
-    const service = this.backend.meetings;
+    const backend = this.backend.forAgent(context.runtime?.capabilities);
+    const service = backend.meetings;
     return {
       name: "meetings.tools",
       tools: [
         tool(
           async (_input, config) =>
             JSON.stringify(
-              await this.backend.assistant.context(getScope(), config)
+              await backend.assistant.context(getScope(), config)
             ),
           {
             name: "meetings_summary_context",
@@ -74,7 +75,7 @@ export class MeetingsMiddleware
         tool(
           async (input, config) =>
             JSON.stringify(
-              await this.backend.assistant.submit(getScope(), config, input)
+              await backend.assistant.submit(getScope(), config, input)
             ),
           {
             name: "meetings_summary_submit",
@@ -91,8 +92,11 @@ export class MeetingsMiddleware
           }
         ),
         tool(
-          async (input) =>
-            JSON.stringify(await service.list(getScope(), input)),
+          async (input) => {
+            const scope = getScope();
+            await service.expireAudio(scope);
+            return JSON.stringify(await service.list(scope, input));
+          },
           {
             name: "meetings_search",
             description:
@@ -115,7 +119,7 @@ export class MeetingsMiddleware
         tool(
           async ({ meetingId }) => {
             const scope = getScope();
-            await this.backend.documents.sync(scope, meetingId);
+            await backend.documents.sync(scope, meetingId);
             const m = await service.get(scope, meetingId);
             return JSON.stringify({
               id: m.id,

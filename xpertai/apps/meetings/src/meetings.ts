@@ -49,6 +49,7 @@ export class Meetings {
     }
   }
   async create(scope: Scope, input: z.infer<typeof createSchema>) {
+    await this.expireAudio(scope);
     return this.store.locked(scope, input.id, async (directory) => {
       try {
         const found = await this.store.read(scope, input.id, true);
@@ -135,7 +136,6 @@ export class Meetings {
       to?: string;
     } = {}
   ) {
-    await this.expireAudio(scope);
     const page = Math.max(1, query.page ?? 1),
       pageSize = Math.min(50, Math.max(1, query.pageSize ?? 20));
     const search = query.search?.toLocaleLowerCase().trim() ?? "";
@@ -305,6 +305,7 @@ export class Meetings {
     return { id: m.id, processing: m.processing };
   }
   async retry(scope: Scope, id: string) {
+    await this.expireAudio(scope);
     await this.store.update(scope, id, async (m, directory) => {
       if (m.errorCode === "audio_expired")
         throw new MeetingError("audio_expired");

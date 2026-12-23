@@ -10,7 +10,7 @@ it('blocks every alternate snapshot, Yjs, queued and XLSX writer for native reso
   const document = { id: randomUUID(), ...scope, documentType: 'spreadsheet', contentModel: WORKBOOK_MODEL.modelId }
   const repository = { findOne: jest.fn().mockResolvedValue(document), save: jest.fn() }
   const workbooks = { require: jest.fn().mockResolvedValue(document), edit: jest.fn().mockResolvedValue({ documentId: document.id, revision: '2' }) }
-  const service = new OfficeEditorService(repository as never, repository as never, repository as never, repository as never, repository as never, undefined, undefined, workbooks as never)
+  const service = new OfficeEditorService(repository as never, repository as never, repository as never, repository as never, repository as never, undefined, workbooks as never)
   const documentId = document.id
   for (const operation of [
     () => service.saveSnapshot(scope, { documentId, snapshot: {} } as never),

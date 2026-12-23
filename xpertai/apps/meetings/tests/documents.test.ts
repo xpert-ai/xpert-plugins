@@ -33,7 +33,7 @@ const scope: Scope = {
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "meetings-docs-"));
   const config = configSchema.parse({});
-  const documents = new MeetingDocuments({
+  const documents = MeetingDocuments.forWorker({
     config,
     resolve: () => ({
       createScopedApi: (binding: {
@@ -91,7 +91,7 @@ const encoded = (doc: Y.Doc) =>
   Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64");
 test("fails closed without host workspace storage instead of creating local data", async () => {
   const config = configSchema.parse({});
-  const documents = new MeetingDocuments({
+  const documents = MeetingDocuments.forWorker({
     config,
     resolve: () => ({
       createScopedApi: () => ({
@@ -255,4 +255,35 @@ test("empty notes and legacy empty Yjs seeds project without rejecting the docum
     legacy.destroy();
     await f.dispose();
   }
+});
+
+test("host storage is resolved on each call and a missing grant stays denied", () => {
+  const registry = new DefaultRuntimeCapabilityRegistry();
+  const documents = new MeetingDocuments(registry);
+  assert.throws(() => documents.store.storage(scope), { code: "workspace_storage_unavailable" });
+  const storage = {};
+  registry.register(WorkspaceFilesRuntimeCapability.id, {
+    appData(options: unknown) {
+      assert.deepEqual(options, { pluginName: "@xpert-ai/plugin-meetings" });
+      return storage;
+    },
+  });
+  assert.equal(documents.store.storage(scope), storage);
+});
+
+test("worker storage is bound to the verified meeting owner with no ordinary fallback", () => {
+  const config = configSchema.parse({});
+  const documents = MeetingDocuments.forWorker({
+    config,
+    resolve: () => ({
+      createScopedApi(binding: unknown) {
+        assert.deepEqual(binding, {
+          tenantId: scope.tenantId, organizationId: scope.organizationId,
+          userId: scope.userId, xpertId: scope.assistantId,
+        });
+        return { capabilities: new DefaultRuntimeCapabilityRegistry() };
+      },
+    }),
+  } as unknown as PluginContext<typeof config>);
+  assert.throws(() => documents.store.storage(scope), { code: "workspace_storage_unavailable" });
 });

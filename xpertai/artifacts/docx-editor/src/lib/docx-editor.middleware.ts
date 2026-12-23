@@ -281,6 +281,30 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
 
   createMiddleware(_options: Record<string, never>, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromContext(context)
+    const service = this.service.forAgent(context.runtime?.capabilities)
+
+    function createDocxTool(toolName: DocxEditorToolName, schema: ToolSchema, description: string) {
+      return tool(
+        async (input) => {
+          return JSON.stringify(
+            await service.runAgentTool(scope, {
+              documentId: input.documentId ?? '',
+              toolName,
+              input,
+              author: input.author,
+              executionTarget: input.executionTarget
+            }),
+            null,
+            2
+          )
+        },
+        {
+          name: toolName,
+          description: `${description}${DOCUMENT_ID_FALLBACK_HINT}`,
+          schema
+        }
+      )
+    }
 
     return {
       name: DOCX_EDITOR_MIDDLEWARE_NAME,
@@ -291,7 +315,7 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
             if (!workspaceFiles) {
               throw new Error('Platform Workspace Files capability is required to import a generated DOCX file.')
             }
-            return JSON.stringify(await this.service.importRuntimeFile(scope, input, workspaceFiles), null, 2)
+            return JSON.stringify(await service.importRuntimeFile(scope, input, workspaceFiles), null, 2)
           },
           {
             name: DOCX_EDITOR_IMPORT_WORKSPACE_FILE_TOOL_NAME,
@@ -300,21 +324,19 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
             schema: importWorkspaceFileSchema
           }
         ),
-        this.createDocxTool(
-          scope,
+        createDocxTool(
           'docx_read_document',
           readDocumentSchema,
           'Read paraId-tagged DOCX content. Results may be compacted; use fromIndex/toIndex from the response to continue reading. Call this before comments or tracked changes.'
         ),
-        this.createDocxTool(scope, 'docx_read_selection', readSelectionSchema, 'Read the live editor selection from the latest Workbench snapshot. Large text fields are previewed.'),
-        this.createDocxTool(scope, 'docx_read_page', readPageSchema, 'Read one rendered page from the latest Workbench snapshot. Large page text may be previewed.'),
-        this.createDocxTool(scope, 'docx_read_pages', readPagesSchema, 'Read a contiguous rendered page range from the latest Workbench snapshot. Use a smaller range if the result is truncated.'),
-        this.createDocxTool(scope, 'docx_find_text', findTextSchema, 'Find text and return stable paraId handles. Results are compacted; refine the query or read around returned paraIds for more context.'),
-        this.createDocxTool(scope, 'docx_read_comments', readCommentsSchema, 'Read document comments as compact items. Prefer the latest Workbench snapshot when available.'),
-        this.createDocxTool(scope, 'docx_read_changes', readChangesSchema, 'Read tracked changes as compact items. Prefer the latest Workbench snapshot when available.'),
-        this.createDocxTool(scope, 'docx_add_comment', addCommentSchema, 'Add a review comment to a paragraph. Requires a paraId from docx_read_document or docx_find_text.'),
-        this.createDocxTool(
-          scope,
+        createDocxTool('docx_read_selection', readSelectionSchema, 'Read the live editor selection from the latest Workbench snapshot. Large text fields are previewed.'),
+        createDocxTool('docx_read_page', readPageSchema, 'Read one rendered page from the latest Workbench snapshot. Large page text may be previewed.'),
+        createDocxTool('docx_read_pages', readPagesSchema, 'Read a contiguous rendered page range from the latest Workbench snapshot. Use a smaller range if the result is truncated.'),
+        createDocxTool('docx_find_text', findTextSchema, 'Find text and return stable paraId handles. Results are compacted; refine the query or read around returned paraIds for more context.'),
+        createDocxTool('docx_read_comments', readCommentsSchema, 'Read document comments as compact items. Prefer the latest Workbench snapshot when available.'),
+        createDocxTool('docx_read_changes', readChangesSchema, 'Read tracked changes as compact items. Prefer the latest Workbench snapshot when available.'),
+        createDocxTool('docx_add_comment', addCommentSchema, 'Add a review comment to a paragraph. Requires a paraId from docx_read_document or docx_find_text.'),
+        createDocxTool(
           'docx_suggest_change',
           suggestChangeSchema,
           [
@@ -324,20 +346,20 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
             'Visual indentation, numbering, and bullet glyphs are often formatting, not paragraph plain text; use docx_read_document or docx_find_text output for search.'
           ].join(' ')
         ),
-        this.createDocxTool(scope, 'docx_apply_formatting', applyFormattingSchema, 'Apply direct character formatting to a paragraph or exact phrase.'),
-        this.createDocxTool(scope, 'docx_set_paragraph_style', setParagraphStyleSchema, 'Apply an existing paragraph style id.'),
-        this.createDocxTool(scope, 'docx_reply_comment', replyCommentSchema, 'Reply to an existing comment thread.'),
-        this.createDocxTool(scope, 'docx_resolve_comment', resolveCommentSchema, 'Mark a comment as resolved.'),
-        this.createDocxTool(scope, 'docx_resolve_all_comments', resolveAllCommentsSchema, 'Mark all unresolved comments as resolved.'),
-        this.createDocxTool(scope, 'docx_delete_comment', deleteCommentSchema, 'Delete one comment by id. Deleting a top-level comment also removes its replies.'),
-        this.createDocxTool(scope, 'docx_delete_all_comments', deleteAllCommentsSchema, 'Delete all comments from the current document version.'),
-        this.createDocxTool(scope, 'docx_accept_change', changeTargetSchema, 'Accept one tracked change by changeId. If it is in a footnote or endnote, include noteId and noteType from docx_read_changes.'),
-        this.createDocxTool(scope, 'docx_reject_change', changeTargetSchema, 'Reject one tracked change by changeId. If it is in a footnote or endnote, include noteId and noteType from docx_read_changes.'),
-        this.createDocxTool(scope, 'docx_accept_all_changes', allChangesSchema, 'Accept all tracked changes in the document body. Set includeFootnotes/includeEndnotes to include note bodies.'),
-        this.createDocxTool(scope, 'docx_reject_all_changes', allChangesSchema, 'Reject all tracked changes in the document body. Set includeFootnotes/includeEndnotes to include note bodies.'),
-        this.createDocxTool(scope, 'docx_scroll', scrollSchema, 'Queue a Workbench scroll to a paraId. This does not modify the document.'),
+        createDocxTool('docx_apply_formatting', applyFormattingSchema, 'Apply direct character formatting to a paragraph or exact phrase.'),
+        createDocxTool('docx_set_paragraph_style', setParagraphStyleSchema, 'Apply an existing paragraph style id.'),
+        createDocxTool('docx_reply_comment', replyCommentSchema, 'Reply to an existing comment thread.'),
+        createDocxTool('docx_resolve_comment', resolveCommentSchema, 'Mark a comment as resolved.'),
+        createDocxTool('docx_resolve_all_comments', resolveAllCommentsSchema, 'Mark all unresolved comments as resolved.'),
+        createDocxTool('docx_delete_comment', deleteCommentSchema, 'Delete one comment by id. Deleting a top-level comment also removes its replies.'),
+        createDocxTool('docx_delete_all_comments', deleteAllCommentsSchema, 'Delete all comments from the current document version.'),
+        createDocxTool('docx_accept_change', changeTargetSchema, 'Accept one tracked change by changeId. If it is in a footnote or endnote, include noteId and noteType from docx_read_changes.'),
+        createDocxTool('docx_reject_change', changeTargetSchema, 'Reject one tracked change by changeId. If it is in a footnote or endnote, include noteId and noteType from docx_read_changes.'),
+        createDocxTool('docx_accept_all_changes', allChangesSchema, 'Accept all tracked changes in the document body. Set includeFootnotes/includeEndnotes to include note bodies.'),
+        createDocxTool('docx_reject_all_changes', allChangesSchema, 'Reject all tracked changes in the document body. Set includeFootnotes/includeEndnotes to include note bodies.'),
+        createDocxTool('docx_scroll', scrollSchema, 'Queue a Workbench scroll to a paraId. This does not modify the document.'),
         tool(
-          async (input) => JSON.stringify(await this.service.publishArtifact(scope, {
+          async (input) => JSON.stringify(await service.publishArtifact(scope, {
             documentId: input.documentId ?? '',
             accessMode: input.accessMode,
             targetMode: input.targetMode,
@@ -350,7 +372,7 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
           }
         ),
         tool(
-          async (input) => JSON.stringify(await this.service.revokeArtifactShare(scope, input.documentId ?? ''), null, 2),
+          async (input) => JSON.stringify(await service.revokeArtifactShare(scope, input.documentId ?? ''), null, 2),
           {
             name: DOCX_EDITOR_REVOKE_ARTIFACT_LINK_TOOL_NAME,
             description: `Revoke the active Artifact link for a DOCX document.${DOCUMENT_ID_FALLBACK_HINT}`,
@@ -398,29 +420,6 @@ export class DocxEditorMiddleware implements IAgentMiddlewareStrategy<Record<str
         })
       }
     }
-  }
-
-  private createDocxTool(scope: DocxEditorScope, toolName: DocxEditorToolName, schema: ToolSchema, description: string) {
-    return tool(
-      async (input) => {
-        return JSON.stringify(
-          await this.service.runAgentTool(scope, {
-            documentId: input.documentId ?? '',
-            toolName,
-            input,
-            author: input.author,
-            executionTarget: input.executionTarget
-          }),
-          null,
-          2
-        )
-      },
-      {
-        name: toolName,
-        description: `${description}${DOCUMENT_ID_FALLBACK_HINT}`,
-        schema
-      }
-    )
   }
 }
 

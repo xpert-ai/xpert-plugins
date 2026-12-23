@@ -15,6 +15,7 @@ import {
   type ManagedQueueJobContext,
   type SpeechToTextPermissionService,
   type AgentMiddlewareRuntimeServiceApi,
+  type RuntimeCapabilityRegistry,
 } from "@xpert-ai/plugin-sdk";
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v3";
@@ -35,6 +36,7 @@ import { AssistantWorkflow } from "./assistant-workflow.js";
 import { MeetingDocuments } from "./documents.js";
 import { sha256 } from "./file-store.js";
 
+export const WORKER_BACKEND = Symbol("MeetingsWorkerBackend");
 export const jobSchema = z
   .object({
     scope: scopeSchema,
@@ -48,6 +50,10 @@ export class MeetingsBackend {
   readonly captures: CaptureDelivery;
   readonly processing: Processing;
   readonly assistant: AssistantWorkflow;
+  forAgent(capabilities: RuntimeCapabilityRegistry | undefined) {
+    return new MeetingsBackend(this.context, new MeetingDocuments(() => capabilities));
+  }
+
   constructor(
     @Inject(CONTEXT) private readonly context: PluginContext<Config>,
     readonly documents: MeetingDocuments
@@ -220,7 +226,7 @@ export class MeetingsBackend {
   concurrency: 2,
 })
 export class MeetingsProcessor {
-  constructor(private readonly backend: MeetingsBackend) {}
+  constructor(@Inject(WORKER_BACKEND) private readonly backend: MeetingsBackend) {}
   async handle(job: ManagedQueueJob, context: ManagedQueueJobContext) {
     const data = jobSchema.parse(job.data);
     if (

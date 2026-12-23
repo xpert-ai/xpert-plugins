@@ -1,3 +1,4 @@
+import { permissions } from './permissions.js'
 import { APP_COVER } from './lib/constants.js'
 import { appConfig } from './lib/app-config.js'
 import { readFileSync } from 'node:fs'
@@ -179,7 +180,7 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   }
 }
 
-export default plugin
+export default { ...plugin, permissions }
 export * from './lib/constants.js'
 export * from './lib/types.js'
 export * from './lib/entities/index.js'

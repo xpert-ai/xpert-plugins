@@ -1,3 +1,4 @@
+import { permissions } from './permissions.js'
 import { DOCX_AI } from './lib/native/ai-service.js'
 import { DOCX_VIEW_PROVIDER } from './lib/native/constants.js'
 import { APP_COVER } from './lib/constants.js'
@@ -227,7 +228,7 @@ const plugin: DocxEditorXpertPlugin = {
   }
 }
 
-export default plugin
+export default { ...plugin, permissions }
 export * from './lib/constants.js'
 export * from './lib/types.js'
 export * from './lib/entities/index.js'

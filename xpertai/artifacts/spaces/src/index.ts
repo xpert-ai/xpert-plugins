@@ -1,3 +1,4 @@
+import { permissions } from './permissions.js'
 import { SpaceArtifactLibrary } from './artifact-library.js'
 import { SpaceItemCatalog } from './item-catalog.js'
 import { SpaceFileCollaboration } from './file-collaboration.js'
@@ -42,4 +43,4 @@ const plugin: XpertPlugin = {
   },
   register() { return { module: SpacesPlugin, global: true } }
 }
-export default plugin
+export default { ...plugin, permissions }

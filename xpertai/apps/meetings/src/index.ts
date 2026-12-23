@@ -1,10 +1,11 @@
 import "reflect-metadata";
+import { permissions } from "./permissions.js";
 import { readFileSync } from "node:fs";
 import { z } from "zod/v3";
-import { XpertServerPlugin, type XpertPlugin } from "@xpert-ai/plugin-sdk";
+import { XpertServerPlugin, type PluginContext, type XpertPlugin } from "@xpert-ai/plugin-sdk";
 import { configSchema, type Config } from "./config.js";
 import { PLUGIN, FEATURE, PROVIDER, CONTEXT } from "./domain.js";
-import { MeetingsBackend, MeetingsProcessor } from "./backend.js";
+import { MeetingsBackend, MeetingsProcessor, WORKER_BACKEND } from "./backend.js";
 import { MeetingsView } from "./view.js";
 import { MeetingsMiddleware } from "./middleware.js";
 import { MeetingDocuments, MeetingDocumentProvider } from "./documents.js";
@@ -25,6 +26,12 @@ const packageJson = JSON.parse(
     MeetingDocuments,
     MeetingDocumentProvider,
     MeetingsBackend,
+    {
+      provide: WORKER_BACKEND,
+      inject: [CONTEXT],
+      useFactory: (context: PluginContext<Config>) =>
+        new MeetingsBackend(context, MeetingDocuments.forWorker(context)),
+    },
     MeetingsProcessor,
     MeetingsView,
     MeetingsMiddleware,
@@ -83,7 +90,6 @@ const plugin: XpertPlugin<z.input<typeof configSchema>> = {
   },
   config: { schema: configSchema },
   templates,
-  permissions: [{ type: "speech_to_text", operations: ["transcribe"] }],
   register(context) {
     return {
       module: MeetingsPlugin,
@@ -97,4 +103,4 @@ const plugin: XpertPlugin<z.input<typeof configSchema>> = {
     };
   },
 };
-export default plugin;
+export default { ...plugin, permissions };

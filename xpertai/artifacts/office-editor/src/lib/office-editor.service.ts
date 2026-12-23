@@ -11,11 +11,9 @@ import {
   WorkspaceFilesRuntimeCapability,
   type CollaborationMaterializationEvent,
   type CollaborationProviderContext,
-  type AgentMiddlewareRuntimeServiceApi,
   type WorkspaceFile,
   type WorkspaceFilesApi,
   type WorkspacePortableFileReference,
-  XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN,
   XPERT_RUNTIME_CAPABILITIES_TOKEN
 } from '@xpert-ai/plugin-sdk'
 import type { AgentMiddlewareRuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
@@ -119,11 +117,18 @@ export class OfficeEditorService {
     @Optional()
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
     private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry,
-    @Optional()
-    @Inject(XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN)
-    private readonly runtimeService?: AgentMiddlewareRuntimeServiceApi,
     @Optional() private readonly workbooks?: OfficeWorkbookService
   ) {}
+
+  forAgent(capabilities: AgentMiddlewareRuntimeCapabilityRegistry | undefined) {
+    const workbooks = capabilities && this.workbooks
+      ? new OfficeWorkbookService(this.workbooks.documents, capabilities)
+      : undefined
+    return new OfficeEditorService(
+      this.documentRepository, this.snapshotRepository, this.yjsUpdateRepository,
+      this.operationRepository, this.fileVersionRepository, capabilities, workbooks
+    )
+  }
 
   async createDocument(scope: OfficeScope, input: CreateOfficeDocumentInput) {
     const documentType = requireDocumentType(input.documentType)
@@ -177,7 +182,8 @@ export class OfficeEditorService {
   async createForAssistant(scope: OfficeScope, input: CreateOfficeDocumentInput, requestId?: string) {
     if (input.documentType === 'spreadsheet' && scope.projectId) {
       if (!requestId) throw new BadRequestException('office.request_required')
-      return this.workbooks!.create(workbookScope(scope), requestId, input.title)
+      if (!this.workbooks) throw new BadRequestException('office.workbook_unavailable')
+      return this.workbooks.create(workbookScope(scope), requestId, input.title)
     }
     return this.createDocument(scope, input)
   }
@@ -817,7 +823,7 @@ export class OfficeEditorService {
 
   async deleteDocument(scope: OfficeScope, documentId: string) {
     assertOriginalOfficeProtocol(await this.requireDocument(scope, documentId))
-    const collaboration = this.optionalCollaboration(scope)
+    const collaboration = this.optionalCollaboration()
     if (collaboration) {
       try {
         await collaboration.ensureDocument({
@@ -840,7 +846,7 @@ export class OfficeEditorService {
     })
     let workspaceFiles: WorkspaceFilesApi | undefined
     try {
-      workspaceFiles = this.workspaceFiles(scope)
+      workspaceFiles = this.workspaceFiles()
     } catch {
       // Database cleanup remains valid when storage cleanup is unavailable.
     }
@@ -906,8 +912,10 @@ export class OfficeEditorService {
     const page = Math.max(1, query.page ?? 1)
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20))
     const where = scopedDocumentWhere(scope, {})
-    if (includeResources && scope.projectId) await this.workbooks!.access(workbookScope(scope))
-    else where.contentModel = IsNull()
+    if (includeResources && scope.projectId) {
+      if (!this.workbooks) throw new BadRequestException('office.workbook_unavailable')
+      await this.workbooks.access(workbookScope(scope))
+    } else where.contentModel = IsNull()
     if (query.documentType) {
       where.documentType = requireDocumentType(query.documentType)
     }
@@ -978,7 +986,7 @@ export class OfficeEditorService {
 
   async createCollabSession(scope: OfficeScope, documentId: string) {
     assertOriginalOfficeProtocol(await this.requireDocument(scope, documentId, 'read'))
-    const collaboration = this.collaboration(scope)
+    const collaboration = this.collaboration()
     const document = await collaboration.ensureDocument({
       providerKey: OFFICE_EDITOR_COLLABORATION_PROVIDER_KEY,
       resourceId: documentId,
@@ -1076,24 +1084,8 @@ export class OfficeEditorService {
     })
   }
 
-  private collaboration(scope: OfficeScope) {
-    const runtimeScope = {
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-      workspaceId: scope.projectId ? null : scope.workspaceId,
-      projectId: scope.projectId,
-      xpertId: scope.assistantId,
-      conversationId: scope.conversationId,
-      catalog: scope.workspaceFiles?.catalog,
-      scopeId: scope.workspaceFiles?.scopeId,
-      isolateByUser: scope.workspaceFiles?.isolateByUser,
-      authorization: collaborationAuthorization(scope.collaborationAccess)
-    }
-    const capability = this.runtimeService?.createScopedApi(
-      runtimeScope as Parameters<AgentMiddlewareRuntimeServiceApi['createScopedApi']>[0]
-    ).capabilities?.get(CollaborationRuntimeCapability)
-      ?? (this.runtimeService ? undefined : this.runtimeCapabilities?.get(CollaborationRuntimeCapability))
+  private collaboration() {
+    const capability = this.runtimeCapabilities?.get(CollaborationRuntimeCapability)
     if (!capability) throw new Error('Platform collaboration capability is not available.')
     return capability
   }
@@ -1192,49 +1184,21 @@ export class OfficeEditorService {
     return version
   }
 
-  private workspaceFiles(scope: OfficeScope) {
-    const scopedCapabilities = this.runtimeService?.createScopedApi({
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-      workspaceId: scope.projectId ? null : scope.workspaceId,
-      projectId: scope.projectId,
-      xpertId: scope.assistantId,
-      conversationId: scope.conversationId,
-      catalog: scope.workspaceFiles?.catalog,
-      scopeId: scope.workspaceFiles?.scopeId,
-      isolateByUser: scope.workspaceFiles?.isolateByUser
-    }).capabilities
-    const files = scopedCapabilities?.get<WorkspaceFilesApi>(WorkspaceFilesRuntimeCapability)
-      ?? (this.runtimeService
-        ? undefined
-        : this.runtimeCapabilities?.get<WorkspaceFilesApi>(WorkspaceFilesRuntimeCapability))
+  private workspaceFiles() {
+    const files = this.runtimeCapabilities?.get<WorkspaceFilesApi>(WorkspaceFilesRuntimeCapability)
     if (!files) {
       throw new BadRequestException('Xpert workspace file runtime capability is required for XLSX storage.')
     }
     return files
   }
 
-  private optionalCollaboration(scope: OfficeScope) {
-    const scopedCapabilities = this.runtimeService?.createScopedApi({
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-      workspaceId: scope.projectId ? null : scope.workspaceId,
-      projectId: scope.projectId,
-      xpertId: scope.assistantId,
-      conversationId: scope.conversationId,
-      catalog: scope.workspaceFiles?.catalog,
-      scopeId: scope.workspaceFiles?.scopeId,
-      isolateByUser: scope.workspaceFiles?.isolateByUser
-    }).capabilities
-    const capability = scopedCapabilities?.get(CollaborationRuntimeCapability)
-      ?? (this.runtimeService ? undefined : this.runtimeCapabilities?.get(CollaborationRuntimeCapability))
+  private optionalCollaboration() {
+    const capability = this.runtimeCapabilities?.get(CollaborationRuntimeCapability)
     return capability && typeof capability.ensureDocument === 'function' ? capability : undefined
   }
 
   private async readExcelVersionBuffer(scope: OfficeScope, version: OfficeFileVersion) {
-    const files = this.workspaceFiles(scope)
+    const files = this.workspaceFiles()
     const reference = resolveFileVersionReference(scope, version)
     return files.readBuffer(reference)
   }
@@ -1262,7 +1226,7 @@ export class OfficeEditorService {
     const nextVersionNumber = (currentDocument.currentFileVersionNumber ?? 0) + 1
     const checksumValue = checksum(buffer)
     const workspaceScope = resolveDocumentWorkspaceScope(scope, currentDocument)
-    const workspaceFiles = this.workspaceFiles(scope)
+    const workspaceFiles = this.workspaceFiles()
     let uploaded: WorkspaceFile | null = null
     let workspaceFileReference: WorkspacePortableFileReference | null = null
     let fileAssetId: string | null = null
@@ -1393,7 +1357,7 @@ export class OfficeEditorService {
   }
 
   private async resolveExcelVersionFile(scope: OfficeScope, version: OfficeFileVersion) {
-    const files = this.workspaceFiles(scope)
+    const files = this.workspaceFiles()
     const reference = resolveFileVersionReference(scope, version)
     if (typeof files.resolveFile !== 'function') {
       return {
@@ -1412,7 +1376,7 @@ export class OfficeEditorService {
     previousFileState: Record<string, unknown>
   ) {
     try {
-      const files = this.workspaceFiles(scope)
+      const files = this.workspaceFiles()
       await files.deleteFile(resolveFileVersionReference(scope, version))
     } catch {
       // Best-effort storage cleanup; the database rollback below remains authoritative.
@@ -1498,13 +1462,6 @@ function collaborationScope(context: CollaborationProviderContext): OfficeScope 
     assistantId: context.xpertId,
     collaborationAccess
   }
-}
-
-function collaborationAuthorization(access: OfficeScope['collaborationAccess']) {
-  if (access === 'manage') return { canRead: true, canEdit: true, canManage: true }
-  if (access === 'write') return { canRead: true, canEdit: true, canManage: false }
-  if (access === 'read') return { canRead: true, canEdit: false, canManage: false }
-  return null
 }
 
 function canAccessCollaborationDocument(document: OfficeDocument, userId: string | null | undefined) {

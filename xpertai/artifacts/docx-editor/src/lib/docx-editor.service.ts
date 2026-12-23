@@ -4,12 +4,9 @@ import { createHash } from 'node:crypto'
 import { IsNull, Repository } from 'typeorm'
 import {
   ArtifactsRuntimeCapability,
-  WorkspaceFilesRuntimeCapability,
   WORKSPACE_FILES_SOURCE,
-  XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN,
   XPERT_RUNTIME_CAPABILITIES_TOKEN,
   type AgentMiddlewareRuntimeCapabilityRegistry,
-  type AgentMiddlewareRuntimeServiceApi,
   type ArtifactAccessMode,
   type ArtifactLinkRecord,
   type ArtifactLinkVersionMode,
@@ -140,11 +137,15 @@ export class DocxEditorService {
     @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
     private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry,
     @Optional()
-    private readonly artifactViewer?: DocxEditorArtifactViewerService,
-    @Optional()
-    @Inject(XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN)
-    private readonly runtimeService?: AgentMiddlewareRuntimeServiceApi
+    private readonly artifactViewer?: DocxEditorArtifactViewerService
   ) {}
+
+  forAgent(capabilities: AgentMiddlewareRuntimeCapabilityRegistry | undefined) {
+    return new DocxEditorService(
+      this.documentRepository, this.versionRepository, this.snapshotRepository,
+      this.operationRepository, capabilities, this.artifactViewer
+    )
+  }
 
   async createDocument(scope: DocxEditorScope, input: CreateDocxDocumentInput) {
     const title = normalizeRequired(input.title, 'Document title is required.')
@@ -255,7 +256,7 @@ export class DocxEditorService {
     const nextVersionNumber = currentVersionNumber + 1
     const checksumValue = checksum(docxBuffer)
     const workspaceScope = resolveDocumentWorkspaceScope(scope, document)
-    const files = this.workspaceFiles(scope, workspaceFiles)
+    const files = this.workspaceFiles(workspaceFiles)
     const workspaceFile = await files.uploadBuffer({
       ...workspaceScope,
       buffer: docxBuffer,
@@ -382,7 +383,7 @@ export class DocxEditorService {
     const versions = await this.versionRepository.find({
       where: scopedWhere(scope, { documentId })
     })
-    const workspaceFiles = this.optionalWorkspaceFiles(scope)
+    const workspaceFiles = this.optionalWorkspaceFiles()
     if (workspaceFiles) {
       await Promise.all(
         versions
@@ -497,7 +498,7 @@ export class DocxEditorService {
     if (!workspaceFileRef) {
       const workspaceScope = resolveDocumentWorkspaceScope(scope, document)
       const workspaceName = `${rendered.sha256}.html`
-      const file = await this.workspaceFiles(scope).uploadBuffer({
+      const file = await this.workspaceFiles().uploadBuffer({
         ...workspaceScope,
         buffer: rendered.buffer,
         originalName: workspaceName,
@@ -706,28 +707,16 @@ export class DocxEditorService {
     }
   }
 
-  private workspaceFiles(scope: DocxEditorScope, supplied?: WorkspaceFilesApi) {
-    const files = supplied ?? this.optionalWorkspaceFiles(scope)
+  private workspaceFiles(supplied?: WorkspaceFilesApi) {
+    const files = supplied ?? this.optionalWorkspaceFiles()
     if (!files) {
       throw new BadRequestException('Xpert workspace file runtime capability is required for DOCX storage.')
     }
     return files
   }
 
-  private optionalWorkspaceFiles(scope: DocxEditorScope) {
-    return this.runtimeService?.createScopedApi({
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-      userId: scope.userId,
-      workspaceId: scope.projectId ? null : scope.workspaceId,
-      projectId: scope.projectId,
-      xpertId: scope.assistantId,
-      conversationId: scope.conversationId,
-      catalog: scope.workspaceFiles?.catalog,
-      scopeId: scope.workspaceFiles?.scopeId,
-      isolateByUser: scope.workspaceFiles?.isolateByUser
-    }).capabilities?.get(WorkspaceFilesRuntimeCapability)
-      ?? this.runtimeCapabilities?.get<WorkspaceFilesApi>(DOCX_WORKSPACE_FILES_RUNTIME_CAPABILITY)
+  private optionalWorkspaceFiles() {
+    return this.runtimeCapabilities?.get<WorkspaceFilesApi>(DOCX_WORKSPACE_FILES_RUNTIME_CAPABILITY)
   }
 
   private artifacts() {
@@ -757,7 +746,7 @@ export class DocxEditorService {
       throw new BadRequestException('DOCX version workspace file path is missing. Re-upload the document.')
     }
     const workspaceScope = resolveVersionWorkspaceScope(scope, version)
-    const file = await this.workspaceFiles(scope).readBuffer({
+    const file = await this.workspaceFiles().readBuffer({
       ...workspaceScope,
       filePath: version.workspaceFilePath
     })

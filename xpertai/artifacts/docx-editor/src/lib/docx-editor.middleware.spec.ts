@@ -9,11 +9,15 @@ import {
   DOCX_EDITOR_TOOL_NAMES
 } from './constants.js'
 
+function createDocxMiddleware(service: object) {
+  return new DocxEditorMiddleware({ forAgent: () => service } as never)
+}
+
 describe('DocxEditorMiddleware', () => {
   it('exposes all DOCX Editor tools and feature metadata', () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
 
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
@@ -41,22 +45,18 @@ describe('DocxEditorMiddleware', () => {
       versionId: 'version-created',
       versionNumber: 1
     }))
-    const middleware = new DocxEditorMiddleware({
-      importRuntimeFile,
-      runAgentTool: jest.fn()
-    } as never)
+    const capabilities = { require: jest.fn(() => ({ readRuntimeBuffer })) }
+    const forAgent = jest.fn(() => ({ importRuntimeFile }))
+    const middleware = new DocxEditorMiddleware({ forAgent } as never)
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
       workspaceId: 'workspace-1',
       userId: 'user-1',
       xpertId: 'xpert-1',
-      runtime: {
-        capabilities: {
-          require: jest.fn(() => ({ readRuntimeBuffer }))
-        }
-      }
+      runtime: { capabilities }
     } as never)
+    expect(forAgent).toHaveBeenCalledWith(capabilities)
     const importTool = runtime.tools?.find((item) => item.name === DOCX_EDITOR_IMPORT_WORKSPACE_FILE_TOOL_NAME)
 
     const output = await importTool?.invoke({ file: '/workspace/generated.docx', title: 'Generated' })
@@ -71,7 +71,7 @@ describe('DocxEditorMiddleware', () => {
 
   it('passes the authoritative user-xperts scope to Agent document tools', async () => {
     const runAgentTool = jest.fn(async () => ({ document: { id: 'document-1' } }))
-    const middleware = new DocxEditorMiddleware({ runAgentTool } as never)
+    const middleware = createDocxMiddleware({ runAgentTool })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -106,9 +106,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('allows documentId to be omitted from DOCX tool schemas', () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -123,9 +123,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('supports single and batch docx_suggest_change inputs without allowing mixed forms', () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -170,9 +170,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('documents cross-paragraph and exact plain-text requirements for docx_suggest_change', () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -189,9 +189,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('exposes review processing tools for comments and tracked changes', () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -211,9 +211,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('injects documentId from runtime structured context before DOCX tool execution', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -257,9 +257,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('injects documentId from runtime env context before DOCX tool execution', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -302,9 +302,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('keeps an explicit documentId instead of replacing it with Workbench context', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -340,9 +340,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('routes live-supported mutation tools to the open Workbench editor', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -394,9 +394,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('injects documentId from configurable runtime context before DOCX tool execution', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -442,9 +442,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('returns a clear error when documentId and current Workbench context are missing', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -476,9 +476,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('injects current Workbench document context into model calls', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',
@@ -523,9 +523,9 @@ describe('DocxEditorMiddleware', () => {
   })
 
   it('injects current Workbench mode from env context into model calls', async () => {
-    const middleware = new DocxEditorMiddleware({
+    const middleware = createDocxMiddleware({
       runAgentTool: jest.fn()
-    } as never)
+    })
     const runtime = middleware.createMiddleware({}, {
       tenantId: 'tenant-1',
       organizationId: 'org-1',

@@ -1,3 +1,4 @@
+import { dirname } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -8,7 +9,9 @@ const { JSDOM } = createRequire(require.resolve('jest-environment-jsdom'))('jsdo
 
 test('the restricted library renders Markdown through the host read actions only', async context => {
   const { outputFiles } = await build({ entryPoints: ['remote/main.tsx'], bundle: true, write: false,
-    platform: 'browser', format: 'iife', define: { 'process.env.NODE_ENV': '"production"' } })
+    platform: 'browser', format: 'iife',
+    alias: { react: dirname(require.resolve('react/package.json')), 'react-dom': dirname(require.resolve('react-dom/package.json')) },
+    define: { 'process.env.NODE_ENV': '"production"' } })
   const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true })
   const { window } = dom
   const document = window.document

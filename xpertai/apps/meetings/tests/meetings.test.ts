@@ -375,6 +375,8 @@ test("corrupt files are reported and expired failed audio is removed without del
     record.notes = "Keep this";
     await f.store.save(scope, f.store.directory(scope, f.input.id), record);
     await f.service.list(scope);
+    assert.notEqual((await f.service.get(scope, f.input.id)).errorCode, "audio_expired");
+    await assert.rejects(f.service.retry(scope, f.input.id), code("audio_expired"));
     assert.equal(
       (await f.service.get(scope, f.input.id)).errorCode,
       "audio_expired"

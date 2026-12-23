@@ -4,6 +4,8 @@ import {
   CollaborationRuntimeCapability,
   WorkspaceFilesRuntimeCapability,
   XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN,
+  XPERT_RUNTIME_CAPABILITIES_TOKEN,
+  type RuntimeCapabilityRegistry,
   type AgentMiddlewareRuntimeServiceApi,
   type CollaborationProviderContext,
   type CollaborationMaterializationEvent,
@@ -14,7 +16,6 @@ import { mkdir, readFile, join } from "./workspace-storage.js";
 import * as Y from "yjs";
 import {
   PLUGIN,
-  CONTEXT,
   documentKindSchema,
   idSchema,
   scopeSchema,
@@ -53,48 +54,42 @@ export function documentResource(context: CollaborationProviderContext) {
     }),
   };
 }
+type Capabilities = (scope: Scope, sharedFiles?: boolean) => RuntimeCapabilityRegistry | undefined;
+
 @Injectable()
 export class MeetingDocuments {
   readonly store: FileStore;
   readonly access: MeetingDocumentAccess;
+  private readonly capabilities: Capabilities;
+
+  // Queue consumers have no active View or Agent. Resolve only the verified job's Assistant.
+  static forWorker(context: PluginContext<Config>) {
+    return new MeetingDocuments((scope, sharedFiles) =>
+      context.resolve<AgentMiddlewareRuntimeServiceApi>(XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN)
+        .createScopedApi({
+          tenantId: scope.tenantId,
+          organizationId: scope.organizationId,
+          userId: scope.userId,
+          xpertId: scope.assistantId,
+          ...(sharedFiles && { catalog: "xperts", scopeId: scope.assistantId, isolateByUser: false }),
+        }).capabilities
+    );
+  }
+
   constructor(
-    @Inject(CONTEXT) private readonly context: PluginContext<Config>
+    @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) registry: RuntimeCapabilityRegistry | Capabilities
   ) {
+    this.capabilities = typeof registry === "function" ? registry : () => registry;
     this.store = new FileStore(
       (scope) => {
-        const runtime = context
-          .resolve<AgentMiddlewareRuntimeServiceApi>(
-            XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN
-          )
-          .createScopedApi({
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            userId: scope.userId,
-            xpertId: scope.assistantId,
-          });
-        const files = runtime.capabilities?.get(
-          WorkspaceFilesRuntimeCapability
-        );
+        const files = this.capabilities(scope)?.get(WorkspaceFilesRuntimeCapability);
         if (!files?.appData) throw new MeetingError("workspace_storage_unavailable");
         return files.appData({ pluginName: PLUGIN });
       },
       new MeetingWorkspaceFiles((scope) => {
-        const api = context
-          .resolve<AgentMiddlewareRuntimeServiceApi>(
-            XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN
-          )
-          .createScopedApi({
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            userId: scope.userId,
-            xpertId: scope.assistantId,
-            catalog: "xperts",
-            scopeId: scope.assistantId,
-            isolateByUser: false,
-          })
-          .capabilities?.get(WorkspaceFilesRuntimeCapability);
-        if (!api) throw new MeetingError("workspace_unavailable");
-        return api;
+        const files = this.capabilities(scope, true)?.get(WorkspaceFilesRuntimeCapability);
+        if (!files) throw new MeetingError("workspace_unavailable");
+        return files;
       })
     );
     this.access = {
@@ -104,12 +99,7 @@ export class MeetingDocuments {
     };
   }
   private api(scope: Scope) {
-    const api = this.context
-      .resolve<AgentMiddlewareRuntimeServiceApi>(
-        XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN
-      )
-      .createScopedApi({ ...scope, xpertId: scope.assistantId })
-      .capabilities?.get(CollaborationRuntimeCapability);
+    const api = this.capabilities(scope)?.get(CollaborationRuntimeCapability);
     if (!api) throw new MeetingError("collaboration_unavailable");
     return api;
   }

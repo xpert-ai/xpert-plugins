@@ -8,20 +8,17 @@ import { SpaceFiles } from '../src/files.js'
 const actor = { tenantId: 'tenant', organizationId: 'org', userId: 'user', projectId: 'project' }
 
 function fixture() {
-  const inputs: CreateArtifactInput[] = [], scopes: object[] = []
-  const access = { resource: async () => ({ space: { projectId: actor.projectId }, item: { title: 'Page' } }),
+  const inputs: CreateArtifactInput[] = [], actors: string[] = []
+  const access = { resource: async (active: typeof actor) => { actors.push(active.userId); return ({ space: { projectId: actor.projectId }, item: { title: 'Page' } }) },
     items: { update: async () => undefined } }
   const api = { createArtifact: async (input: CreateArtifactInput) => { inputs.push(input); return { id: 'artifact' } },
     ensureArtifactVersion: async () => ({ version: { id: 'version' } }),
     createArtifactLink: async () => ({ publicUrl: '/artifacts/share' }) }
-  const runtime = { createScopedApi: (scope: object) => {
-    scopes.push(scope)
-    return { capabilities: { get: (capability: unknown) => {
-      assert.equal(capability, ArtifactsRuntimeCapability)
-      return api
-    } } }
+  const runtime = { get: (capability: unknown) => {
+    assert.equal(capability, ArtifactsRuntimeCapability)
+    return api
   } }
-  return { access, runtime, inputs, scopes }
+  return { access, runtime, inputs, actors }
 }
 
 test('page initialization explicitly requests Project ownership without duplicating source identity', async () => {
@@ -31,7 +28,7 @@ test('page initialization explicitly requests Project ownership without duplicat
   assert.equal(f.inputs[0].authorizationProviderKey, 'spaces')
   assert.deepEqual(f.inputs[0].scope, { projectId: 'project', userId: null })
   assert.ok(!('resourceRef' in f.inputs[0]))
-  assert.equal(Reflect.get(f.scopes[0], 'userId'), 'user')
+  assert.equal(f.actors[0], 'user')
 })
 
 test('page export uses the same canonical source and shared owner as initialization', async () => {
@@ -44,5 +41,5 @@ test('page export uses the same canonical source and shared owner as initializat
   assert.equal(f.inputs[0].source.resourceId, 'page')
   assert.equal(f.inputs[0].authorizationProviderKey, 'spaces')
   assert.deepEqual(f.inputs[0].scope, { projectId: 'project', userId: null })
-  assert.equal(Reflect.get(f.scopes[0], 'userId'), 'user')
+  assert.equal(f.actors[0], 'user')
 })

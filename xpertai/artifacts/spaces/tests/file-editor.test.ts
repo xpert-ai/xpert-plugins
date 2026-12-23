@@ -62,9 +62,9 @@ function fixture() {
   const service = new SpaceFiles(access as never, {} as never, {} as never, documents as never,
     { sync: async () => undefined } as never,
     { create: (value: object) => value, save: async (value: object) => value } as never,
-    { createScopedApi: () => ({ capabilities: { get: () => ({ uploadBuffer: async (input: { buffer: Buffer }) => {
+     { get: () => ({ uploadBuffer: async (input: { buffer: Buffer }) => {
       snapshots.push(input.buffer); return { filePath: '.space-history/version' }
-    } }) } }) } as never, { notify: async () => undefined } as never)
+    } }) } as never, { notify: async () => undefined } as never)
   return { actor, item, service, snapshots, bytes: () => bytes, revoke: () => { revoked = true },
     external: () => { bytes = Buffer.from('external') }, race: () => { race = true } }
 }

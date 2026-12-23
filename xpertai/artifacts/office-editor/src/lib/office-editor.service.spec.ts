@@ -6,7 +6,6 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
   CollaborationRuntimeCapability: { id: 'platform.collaboration' },
   WorkspaceFilesRuntimeCapability: { id: 'platform.workspace.files' },
   WORKSPACE_FILES_SOURCE: 'platform.workspace.files',
-  XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN: Symbol('XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN'),
   XPERT_RUNTIME_CAPABILITIES_TOKEN: Symbol('XPERT_RUNTIME_CAPABILITIES_TOKEN'),
   pluginArtifactTableName: (namespace: string, tableKey: string) => `plugin_${namespace}_${tableKey}`
 }))
@@ -41,6 +40,21 @@ describe('OfficeEditorService', () => {
         get: () => workspaceFiles
       } as never
     )
+  })
+
+  it('rejects project workbook tools without Agent capabilities before accessing storage', async () => {
+    const viewWorkbooks = { access: jest.fn(), create: jest.fn() }
+    const view = new OfficeEditorService(
+      documents as never, snapshots as never, updates as never, operations as never, fileVersions as never,
+      { get: () => workspaceFiles } as never, viewWorkbooks as never
+    )
+    const agent = view.forAgent(undefined)
+    await expect(agent.createForAssistant(testScope(), {
+      documentType: 'spreadsheet', title: 'Revenue'
+    }, 'request-1')).rejects.toThrow('office.workbook_unavailable')
+    await expect(agent.getWorkbenchData(testScope(), {}, true)).rejects.toThrow('office.workbook_unavailable')
+    expect(viewWorkbooks.create).not.toHaveBeenCalled()
+    expect(viewWorkbooks.access).not.toHaveBeenCalled()
   })
 
   it('creates typed documents with scoped snapshots and hides them across organizations', async () => {
@@ -208,15 +222,13 @@ describe('OfficeEditorService', () => {
       deleteDocument: jest.fn().mockResolvedValue({ id: 'collaboration-document-1', status: 'deleted' })
     }
     const scopedCapabilities = { get: jest.fn(() => collaboration) }
-    const runtimeService = { createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities })) }
     service = new OfficeEditorService(
       documents as never,
       snapshots as never,
       updates as never,
       operations as never,
       fileVersions as never,
-      undefined,
-      runtimeService as never
+      scopedCapabilities as never
     )
     const created = await service.createDocument(testScope(), {
       documentType: 'document',
@@ -249,17 +261,13 @@ describe('OfficeEditorService', () => {
       })
     }
     const scopedCapabilities = { get: jest.fn(() => collaboration) }
-    const runtimeService = {
-      createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities }))
-    }
     service = new OfficeEditorService(
       documents as never,
       snapshots as never,
       updates as never,
       operations as never,
       fileVersions as never,
-      { get: () => workspaceFiles } as never,
-      runtimeService as never
+      scopedCapabilities as never
     )
     const scope = {
       ...personalScope('user-1'),
@@ -275,19 +283,6 @@ describe('OfficeEditorService', () => {
 
     const opened = await service.openDocument(scope, created.document.id)
 
-    expect(runtimeService.createScopedApi).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      projectId: null,
-      xpertId: 'assistant-1',
-      conversationId: 'conversation-1',
-      catalog: 'user-xperts',
-      scopeId: 'user-1:assistant-1',
-      isolateByUser: true,
-      authorization: { canRead: true, canEdit: true, canManage: true }
-    })
     expect(scopedCapabilities.get).toHaveBeenCalledWith({ id: 'platform.collaboration' })
     expect(collaboration.ensureDocument).toHaveBeenCalledWith(expect.objectContaining({
       resourceId: created.document.id
@@ -305,19 +300,9 @@ describe('OfficeEditorService', () => {
     })
     await service.openDocument(projectScope, projectDocument.document.id)
 
-    expect(runtimeService.createScopedApi).toHaveBeenLastCalledWith({
-      tenantId: 'tenant-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
-      workspaceId: null,
-      projectId: 'project-1',
-      xpertId: 'assistant-1',
-      conversationId: 'conversation-1',
-      catalog: undefined,
-      scopeId: undefined,
-      isolateByUser: undefined,
-      authorization: { canRead: true, canEdit: true, canManage: true }
-    })
+    expect(collaboration.ensureDocument).toHaveBeenLastCalledWith(expect.objectContaining({
+      resourceId: projectDocument.document.id
+    }))
   })
 
   it('prevents another user from completing a personal Xpert operation', async () => {
@@ -508,17 +493,13 @@ describe('OfficeEditorService', () => {
     const scopedCapabilities = {
       get: jest.fn(() => undefined)
     }
-    const runtimeService = {
-      createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities }))
-    }
     service = new OfficeEditorService(
       documents as never,
       snapshots as never,
       updates as never,
       operations as never,
       fileVersions as never,
-      { get: () => undefined } as never,
-      runtimeService as never
+      scopedCapabilities as never
     )
 
     const buffer = createXlsxBuffer()
@@ -531,12 +512,7 @@ describe('OfficeEditorService', () => {
       fileBase64: buffer.toString('base64')
     })).rejects.toThrow('Xpert workspace file runtime capability is required for XLSX storage.')
 
-    expect(runtimeService.createScopedApi).toHaveBeenCalledWith(expect.objectContaining({
-      xpertId: 'assistant-1',
-      catalog: 'user-xperts',
-      scopeId: 'assistant-1',
-      isolateByUser: true
-    }))
+    expect(scopedCapabilities.get).toHaveBeenCalledWith({ id: 'platform.workspace.files' })
     expect(await documents.find({})).toHaveLength(0)
     expect(await snapshots.find({})).toHaveLength(0)
   })
@@ -545,17 +521,13 @@ describe('OfficeEditorService', () => {
     const scopedCapabilities = {
       get: jest.fn(() => undefined)
     }
-    const runtimeService = {
-      createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities }))
-    }
     service = new OfficeEditorService(
       documents as never,
       snapshots as never,
       updates as never,
       operations as never,
       fileVersions as never,
-      { get: () => workspaceFiles } as never,
-      runtimeService as never
+      scopedCapabilities as never
     )
 
     const buffer = createXlsxBuffer()
@@ -577,17 +549,13 @@ describe('OfficeEditorService', () => {
     const scopedCapabilities = {
       get: jest.fn(() => workspaceFiles)
     }
-    const runtimeService = {
-      createScopedApi: jest.fn(() => ({ capabilities: scopedCapabilities }))
-    }
     service = new OfficeEditorService(
       documents as never,
       snapshots as never,
       updates as never,
       operations as never,
       fileVersions as never,
-      { get: () => undefined } as never,
-      runtimeService as never
+      scopedCapabilities as never
     )
 
     const buffer = createXlsxBuffer()
@@ -1095,3 +1063,28 @@ function matchesWhere(item: Record<string, any>, where?: Record<string, unknown>
     return item[key] === value
   })
 }
+
+describe('OfficeEditorService View authorization', () => {
+  it('keeps each Agent registry separate from the View singleton and denies missing grants', () => {
+    const grant = (owner: string) => ({ get: () => ({ owner, ensureDocument: jest.fn() }) })
+    const view = Object.assign(Object.create(OfficeEditorService.prototype), { runtimeCapabilities: grant('view') })
+    const alice = view.forAgent(grant('alice'))
+    const bob = view.forAgent(grant('bob'))
+    expect(alice.optionalCollaboration().owner).toBe('alice')
+    expect(bob.optionalCollaboration().owner).toBe('bob')
+    expect(view.forAgent(undefined).optionalCollaboration()).toBeUndefined()
+    expect(view.optionalCollaboration().owner).toBe('view')
+  })
+
+  it('does not retry a missing View grant with worker or global authority', () => {
+    const denied = () => { throw new Error('unexpected fallback') }
+    const service = Object.assign(Object.create(OfficeEditorService.prototype), {
+      runtimeCapabilities: { get: () => undefined },
+      runtimeService: { createScopedApi: denied }
+    })
+    expect(service.optionalCollaboration()).toBeUndefined()
+    const api = { ensureDocument: () => undefined }
+    service.runtimeCapabilities.get = () => api
+    expect(service.optionalCollaboration()).toBe(api)
+  })
+})
