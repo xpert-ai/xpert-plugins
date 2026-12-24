@@ -278,6 +278,76 @@ describe('LoopGuardMiddleware', () => {
     expect(second?.jumpTo).toBe('end')
   })
 
+  it('ignores changeSummary when hashing repeated batches', async () => {
+    const { middleware } = await createMiddleware({
+      hardLimit: 2,
+      windowSize: 2,
+      onLoop: 'end',
+    })
+
+    const batch1 = createBatch('ai-1', [
+      { id: 'call-1', name: 'search', args: { query: 'alpha', changeSummary: '搜索华东区域' } },
+    ])
+    const first = await middleware.afterModel?.hook?.({
+      messages: [batch1],
+      loopDetectionWindow: [],
+      loopDetectionWarned: [],
+    })
+
+    const batch2 = createBatch('ai-2', [
+      { id: 'call-2', name: 'search', args: { query: 'alpha', changeSummary: '再次检查华东区域' } },
+    ])
+    const second = await middleware.afterModel?.hook?.({
+      ...first,
+      messages: [batch1, createToolResult('call-1', 'search', 'ok'), batch2],
+    })
+
+    expect(second?.jumpTo).toBe('end')
+  })
+
+  it('hard stops non-contiguous repeated batches when the window count reaches the limit', async () => {
+    const { middleware } = await createMiddleware({
+      hardLimit: 3,
+      windowSize: 5,
+      onLoop: 'end',
+    })
+
+    const repeated = (id: string) => createBatch(id, [{ id: `call-${id}`, name: 'search', args: { query: 'alpha' } }])
+    const other = (id: string) => createBatch(id, [{ id: `call-${id}`, name: 'fetch', args: { url: 'https://example.com' } }])
+    const first = await middleware.afterModel?.hook?.({
+      messages: [repeated('ai-1')],
+      loopDetectionWindow: [],
+      loopDetectionWarned: [],
+    })
+    const second = await middleware.afterModel?.hook?.({
+      ...first,
+      messages: [repeated('ai-1'), createToolResult('call-ai-1', 'search', 'ok'), other('ai-2')],
+    })
+    const third = await middleware.afterModel?.hook?.({
+      ...second,
+      messages: [repeated('ai-1'), createToolResult('call-ai-1', 'search', 'ok'), other('ai-2'), createToolResult('call-ai-2', 'fetch', 'ok'), repeated('ai-3')],
+    })
+    const fourth = await middleware.afterModel?.hook?.({
+      ...third,
+      messages: [
+        repeated('ai-1'), createToolResult('call-ai-1', 'search', 'ok'), other('ai-2'), createToolResult('call-ai-2', 'fetch', 'ok'),
+        repeated('ai-3'), createToolResult('call-ai-3', 'search', 'ok'), other('ai-4'),
+      ],
+    })
+    const fifth = await middleware.afterModel?.hook?.({
+      ...fourth,
+      messages: [
+        repeated('ai-1'), createToolResult('call-ai-1', 'search', 'ok'), other('ai-2'), createToolResult('call-ai-2', 'fetch', 'ok'),
+        repeated('ai-3'), createToolResult('call-ai-3', 'search', 'ok'), other('ai-4'), createToolResult('call-ai-4', 'fetch', 'ok'), repeated('ai-5'),
+      ],
+    })
+
+    expect(second?.jumpTo).toBeUndefined()
+    expect(third?.jumpTo).toBeUndefined()
+    expect(fourth?.jumpTo).toBeUndefined()
+    expect(fifth?.jumpTo).toBe('end')
+  })
+
   it('rejects removed enabled, legacy compatibility, and debug fields', async () => {
     await expect(
       createMiddleware({

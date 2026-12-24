@@ -9,6 +9,7 @@ export const DEFAULT_VOLATILE_ARG_KEYS = [
   'timestamp',
   'time',
   'nonce',
+  'changeSummary',
 ] as const
 
 export const LoopGuardIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">

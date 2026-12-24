@@ -57,6 +57,7 @@ Built-in ignored arg keys are always applied:
 - `timestamp`
 - `time`
 - `nonce`
+- `changeSummary`
 
 ## Behaviors
 
