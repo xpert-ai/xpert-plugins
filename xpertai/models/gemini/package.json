@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-gemini",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Google Gemini model plugin for XpertAI platform",
   "author": {
     "name": "XpertAI",
