@@ -5,6 +5,7 @@
     { "package": "@xpert-ai/plugin-tencent-map-connector", "directory": "tencent-map-connector", "provider": "tencent-map", "drivers": ["api_key"] },
     { "package": "@xpert-ai/plugin-ctrip-wendao-connector", "directory": "ctrip-wendao-connector", "provider": "ctrip-wendao", "drivers": ["api_key"] },
     { "package": "@xpert-ai/plugin-netease-mail-connector", "directory": "netease-mail-connector", "provider": "netease-mail", "drivers": ["mail_protocol"] },
+    { "package": "@xpert-ai/plugin-mail-connector", "directory": "mail-connector", "provider": "mail", "drivers": ["mail_protocol"] },
     { "package": "@xpert-ai/plugin-github-connector", "directory": "github-connector", "provider": "github", "drivers": ["api_key", "oauth_http", "pkce"] },
     { "package": "@xpert-ai/plugin-notion-connector", "directory": "notion-connector", "provider": "notion", "drivers": ["oauth2", "oauth_http"] },
     { "package": "@xpert-ai/plugin-baidu-netdisk-connector", "directory": "baidu-netdisk-connector", "provider": "baidu-netdisk", "drivers": ["oauth2", "oauth_http"] },

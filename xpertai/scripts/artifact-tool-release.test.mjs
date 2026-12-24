@@ -63,7 +63,7 @@ test('version PR includes the shared package version and changelog without chang
     git(['-c', 'user.name=Release Test', '-c', 'user.email=release@example.test',
       '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'fixture']);
     await writeFile(join(root, 'unrelated.txt'), 'must remain unstaged');
-    const result = spawnSync(process.execPath, [join(repo, 'xpertai/scripts/release-version.mjs')], {
+    const result = spawnSync(process.execPath, [join(repo, 'scripts/release-version.mjs')], {
       cwd: join(root, 'xpertai'), encoding: 'utf8', timeout: 30000
     });
     assert.equal(result.status, 0, result.stderr + result.stdout);
@@ -128,8 +128,9 @@ test('the release workflow has one version writer and publishes each workspace s
   assert.ok(publish.run.includes('package_paths+=("packages/artifact-tool")'));
   const setup = publication.steps.find((step) => step.uses === 'pnpm/action-setup@v4');
   assert.equal(setup.with.package_json_file, '${{ matrix.workspace }}/package.json');
-  assert.equal((await json('xpertai/package.json')).scripts['release:version'], 'node scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
-  assert.equal((await json('community/package.json')).scripts['release:version'], 'pnpm exec changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+  for (const workspace of ['xpertai', 'community']) {
+    assert.equal((await json(`${workspace}/package.json`)).scripts['release:version'], 'node ../scripts/release-version.mjs && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts');
+  }
 });
 
 test('a new Community changeset keeps the already pending xpertai versions in the shared PR', async () => {

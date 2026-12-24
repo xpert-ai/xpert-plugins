@@ -1,16 +1,18 @@
+# Verified 2026-12-15: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (retired alias routed to DeepSeek-V4.1-Flash-1214, billed at Flash price)
 model: deepseek-v4-flash
 label:
   zh_Hans: deepseek-v4-flash
   en_US: deepseek-v4-flash
 model_type: llm
 features:
+  - vision
   - agent-thought
   - tool-call
   - multi-tool-call
   - stream-tool-call
 model_properties:
   mode: chat
-  context_size: 1000000
+  context_size: 1048576
 parameter_rules:
   - name: temperature
     use_template: temperature
@@ -26,7 +28,7 @@ parameter_rules:
     type: int
     default: 4096
     min: 1
-    max: 384000
+    max: 393216
     help:
       zh_Hans: 指定生成结果长度的上限。如果生成结果截断，可以调大该参数。
       en_US: Specifies the upper limit on the length of generated results. If the generated results are truncated, you can increase this parameter.
@@ -57,11 +59,12 @@ parameter_rules:
     default: high
     required: false
     options:
+      - low
       - high
       - max
     help:
-      zh_Hans: 控制思考模式下的推理强度。官方文档当前支持 high 和 max。
-      en_US: Controls reasoning effort in thinking mode. The official docs currently support high and max.
+      zh_Hans: 控制思考模式下的推理强度。官方文档支持 low、high 和 max。
+      en_US: Controls reasoning effort in thinking mode. The official docs support low, high, and max.
   - name: response_format
     label:
       zh_Hans: 回复格式
@@ -75,59 +78,61 @@ parameter_rules:
       - text
       - json_object
 pricing:
-  input: "1.5"
-  output: "4.5"
+  input: "1"
+  output: "4"
   unit: "0.000001"
   currency: RMB
+  source_url: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
   rules:
     - component: input
-      unit_price: 1.5
+      unit_price: 1
       unit_size: 1000000
     - component: cache_read_input
-      unit_price: 0.05
+      unit_price: 0.02
       unit_size: 1000000
     - component: output
-      unit_price: 4.5
+      unit_price: 4
       unit_size: 1000000
     - component: input
-      unit_price: 3
+      unit_price: 2
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "09:00"
         end_time: "12:00"
     - component: cache_read_input
-      unit_price: 0.1
+      unit_price: 0.04
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "09:00"
         end_time: "12:00"
     - component: output
-      unit_price: 9
+      unit_price: 8
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "09:00"
         end_time: "12:00"
     - component: input
-      unit_price: 3
+      unit_price: 2
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "14:00"
         end_time: "18:00"
     - component: cache_read_input
-      unit_price: 0.1
+      unit_price: 0.04
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "14:00"
         end_time: "18:00"
     - component: output
-      unit_price: 9
+      unit_price: 8
       unit_size: 1000000
       daily_time_window:
         time_zone: Asia/Shanghai
         start_time: "14:00"
         end_time: "18:00"
+deprecated: true

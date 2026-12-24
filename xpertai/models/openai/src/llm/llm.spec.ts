@@ -152,7 +152,16 @@ describe('OpenAILargeLanguageModel', () => {
     expect(params.top_p).toBeUndefined()
   })
 
-  it.each(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6-sol'])(
+  it.each([
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6-astra',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'gpt-6-luna',
+    'gpt-6-sol',
+  ])(
     'preserves real Responses SDK options for %s', (name) => {
       const model = llm.getChatModel(createCopilotModel(name, {
         reasoning_effort: 'max', max_tokens: 8192, streaming: false, temperature: 0.5, top_p: 0.8

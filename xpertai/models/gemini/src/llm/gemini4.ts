@@ -6,7 +6,19 @@ import { ChatGenerationChunk } from '@langchain/core/outputs'
 import type { CallbackManagerForLLMRun } from '@langchain/core/callbacks/manager'
 import { buildGeminiInvocationParams, type GeminiModelOptions } from './model-parameters.js'
 
-export const gemini4Models = new Set(['gemini-4-carbon', 'gemini-4-argon', 'gemini-4-hydrogen', 'gemini-4-neon'])
+export const gemini4Models = new Set([
+  'gemini-4-carbon',
+  'gemini-4-argon',
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
+  'gemini-helium',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-pro',
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+])
 type GeminiPart = Part & {
   functionCall?: { name: string; args: object; id?: string }
   thoughtSignature?: string
@@ -106,7 +118,7 @@ export class Gemini4ChatModel extends ChatGoogleGenerativeAI {
 
   override async *_streamResponseChunks(messages: BaseMessage[], options: this['ParsedCallOptions'], manager?: CallbackManagerForLLMRun) {
     const history = gemini4History(messages)
-    const params = buildGeminiInvocationParams(super.invocationParams(options), this.modelOptions)
+    const params = buildGeminiInvocationParams(super.invocationParams(options), this.modelOptions, this.model)
     const client = new GoogleGenerativeAI(this.apiKey!).getGenerativeModel({
       model: this.model, systemInstruction: history.systemInstruction
     }, { baseUrl: this.fields.baseUrl })

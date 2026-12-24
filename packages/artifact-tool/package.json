@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/artifact-tool",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local spreadsheet authoring, formula calculation and loss-conscious XLSX editing for Xpert sandboxes",
   "license": "AGPL-3.0-only",
   "repository": {

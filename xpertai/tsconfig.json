@@ -310,6 +310,9 @@
       "path": "./connectors/netease-mail-connector"
     },
     {
+      "path": "./connectors/mail-connector"
+    },
+    {
       "path": "./connectors/ctrip-wendao-connector"
     },
     {

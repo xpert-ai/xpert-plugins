@@ -21,6 +21,7 @@ const MODEL_CONTROLS: Readonly<Record<string, ModelControls>> = {
   },
   'deepseek-v4.1-flash': DEEPSEEK_CONTROLS,
   'deepseek-v4.1-flash-1017': DEEPSEEK_CONTROLS,
+  'deepseek-v4.1-flash-1214': DEEPSEEK_CONTROLS,
   'MiniMax/MiniMax-M3.1-Flash': {
     fixedSampling: true, thinking: 'always', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], toolChoice: 'auto'
   },

@@ -1,0 +1,105 @@
+# https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
+model: gemini-3.5-flash-lite
+label:
+  en_US: Gemini 3.5 Flash-Lite
+model_type: llm
+features:
+  - tool-call
+  - multi-tool-call
+  - agent-thought
+  - vision
+  - stream-tool-call
+  - document
+  - video
+  - audio
+  - structured-output
+model_properties:
+  mode: chat
+  context_size: 1048576
+parameter_rules:
+  - name: include_thoughts
+    type: boolean
+    required: true
+    default: false
+    label:
+      en_US: Include thoughts
+      zh_Hans: 返回思考过程
+    help:
+      en_US: Include available thought summaries in the response.
+      zh_Hans: 在响应中返回可用的思考摘要。
+  - name: thinking_level
+    type: string
+    required: true
+    default: Minimal
+    options:
+      - Minimal
+      - Low
+      - Medium
+      - High
+    label:
+      en_US: Thinking level
+      zh_Hans: 思考层级
+    help:
+      en_US: Minimal is the default for lowest latency. Choose Medium or High when using multi-step tools or complex workflows.
+      zh_Hans: 默认为 Minimal 以获得最低延迟。在多步工具调用或复杂工作流下建议选择 Medium 或 High。
+  - name: max_output_tokens
+    use_template: max_tokens
+    type: int
+    required: true
+    default: 8192
+    min: 1
+    max: 65536
+    label:
+      en_US: Output length
+      zh_Hans: 输出长度
+  - name: grounding
+    type: boolean
+    required: true
+    default: false
+    label:
+      en_US: Grounding
+      zh_Hans: 事实核查
+      ja_JP: 事実チェック
+    help:
+      en_US: Grounding with Google Search
+      zh_Hans: Google 事实核查
+      ja_JP: Google検索に基づいた応答をします。
+  - name: url_context
+    type: boolean
+    required: true
+    default: false
+    label:
+      en_US: URL context
+      zh_Hans: 链接详情
+      ja_JP: 網羅閲覧
+    help:
+      en_US: Browse the url context
+      zh_Hans: 获取并分析该链接的详细信息，为回答提供参考依据。
+      ja_JP: リンク先の詳細情報を取得し、文脈を理解します。
+  - name: code_execution
+    type: boolean
+    required: true
+    default: false
+    label:
+      en_US: Code execution
+      zh_Hans: 代码执行
+      ja_JP: コード実行
+    help:
+      en_US: Lets Gemini use code to solve complex tasks
+      zh_Hans: 让 Gemini 使用代码来解决复杂任务。
+      ja_JP: Gemini にコードを使って複雑なタスクを解決させましょう。
+pricing:
+  input: '0.30'
+  output: '2.50'
+  currency: USD
+  unit: '0.000001'
+  rules:
+    - component: input
+      unit_price: 0.3
+      unit_size: 1000000
+    - component: output
+      unit_price: 2.5
+      unit_size: 1000000
+    - component: cache_read_input
+      unit_price: 0.03
+      unit_size: 1000000

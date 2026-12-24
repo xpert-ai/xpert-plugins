@@ -1,5 +1,22 @@
 # @xpert-ai/plugin-code-review
 
+## 0.7.3
+
+### Patch Changes
+
+- 89e7225: Use the shared Hugeicons Free Stroke Rounded provider for generic remote-view
+  controls, including Pencil's toolbar. Preserve existing icon names, theme
+  inheritance, accessible labels and size/stroke overrides. Keep brand/plugin/tool
+  marks, custom icons, colored file illustrations, document geometry and
+  third-party editor internals unchanged. Retain the upstream MIT notice in
+  self-contained view bundles.
+
+## 0.7.2
+
+### Patch Changes
+
+- f32a001: Adapt Code Review to the Project Pipeline context input contract. Pass the review binding ID through `context` when starting a pipeline and validate it as a nonempty string in both repository and local snapshot subject adapters. Requires a host with context-based pipeline startup.
+
 ## 0.7.1
 
 ### Patch Changes

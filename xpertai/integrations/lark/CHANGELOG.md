@@ -1,5 +1,21 @@
 # @xpert-ai/plugin-lark
 
+## 0.5.1
+
+### Patch Changes
+
+- 728d44e: Build Lark against the published SDK/contracts 3.42.0 notification channel and decision evidence APIs, and require that version or newer from the host. Validate Lark builds and tests in release dependency CI before publishing.
+
+## 0.5.0
+
+### Minor Changes
+
+- 702b47e: Register Feishu as a notification channel provider, including configuration descriptors, scoped identity resolution, private messages and card decisions. Move Feishu-specific notification rules out of the platform. Requires the coordinated notification-provider SDK/contracts release; update the minimum peer versions and lockfile to that published release before publishing this plugin; upgrade the host and clients together and migrate notification settings before restoring workers. Callbacks use the versioned channel-decisions.v2 capability.
+
+### Patch Changes
+
+- 702b47e: Support authenticated Project Pipeline approval cards without an Assistant event binding. Queue callbacks through the host notification capability and include an authorized workbench link. Requires a host providing platform.notifications.channel-decisions for inline approval.
+
 ## 0.4.1
 
 ### Patch Changes

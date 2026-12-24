@@ -14,6 +14,7 @@ import { GeminiModelCredentials, toCredentialKwargs } from '../types.js';
 import {
   buildGeminiInvocationParams,
   GeminiModelOptions,
+  isGeminiThinkingLevelModel,
   toGeminiFiniteNumber,
 } from './model-parameters.js';
 
@@ -28,7 +29,8 @@ class GeminiChatGoogleGenerativeAI extends ChatGoogleGenerativeAI {
   override invocationParams(options?: Parameters<ChatGoogleGenerativeAI['invocationParams']>[0]) {
     return buildGeminiInvocationParams(
       { ...super.invocationParams(options) },
-      this.#modelOptions
+      this.#modelOptions,
+      this.model
     ) as ReturnType<ChatGoogleGenerativeAI['invocationParams']>;
   }
 }
@@ -43,14 +45,21 @@ export class GeminiLargeLanguageModel extends LargeLanguageModel {
 
   override predefinedModels(): ReturnType<LargeLanguageModel['predefinedModels']> {
     const schemas = super.predefinedModels();
-    // Google's published introductory rates for Carbon and Argon end November 30.
-    if (Date.now() < Date.UTC(2026, 11, 1)) return schemas;
+    // Google's published introductory rates for Gemini 3.8 Flash end December 31, 2026.
+    if (Date.now() < Date.UTC(2027, 0, 1)) return schemas;
     return schemas.map(schema => {
-      if (!['gemini-4-carbon', 'gemini-4-argon'].includes(schema.model)) return schema;
+      if (schema.model !== 'gemini-3.8-flash') return schema;
       const pricing = schema.pricing;
       if (!pricing || !('input' in pricing)) return schema;
-      return { ...schema, pricing: { ...pricing, input: 4, output: 20,
-        rules: pricing.rules?.map(rule => ({ ...rule, unit_price: rule.unit_price * 2 })) } };
+      return {
+        ...schema,
+        pricing: {
+          ...pricing,
+          input: 1.5,
+          output: 7.5,
+          rules: pricing.rules?.map(rule => ({ ...rule, unit_price: rule.unit_price * 2 })),
+        },
+      };
     });
   }
 
@@ -62,12 +71,11 @@ export class GeminiLargeLanguageModel extends LargeLanguageModel {
       const chatModel = new ChatGoogleGenerativeAI({
         ...toCredentialKwargs(credentials),
         model: model,
-        temperature: 0,
         maxOutputTokens: 5,
       });
       await chatModel.invoke('Hello, how are you?');
     } catch (err) {
-      console.error(err);
+      this.#logger.error(getErrorMessage(err));
       throw new CredentialsValidateFailedError(getErrorMessage(err));
     }
   }
@@ -87,13 +95,18 @@ export class GeminiLargeLanguageModel extends LargeLanguageModel {
     const params = toCredentialKwargs(modelCredentials);
     const modelOptions = copilotModel.options ?? {};
 
+    const usesThinkingLevel = isGeminiThinkingLevelModel(copilotModel.model);
     const fields = {
       ...params,
       model: copilotModel.model,
       streaming: true,
-      temperature: toGeminiFiniteNumber(modelOptions['temperature']),
-      topP: toGeminiFiniteNumber(modelOptions['top_p']),
-      topK: toGeminiFiniteNumber(modelOptions['top_k']),
+      ...(usesThinkingLevel
+        ? {}
+        : {
+            temperature: toGeminiFiniteNumber(modelOptions['temperature']),
+            topP: toGeminiFiniteNumber(modelOptions['top_p']),
+            topK: toGeminiFiniteNumber(modelOptions['top_k']),
+          }),
       maxOutputTokens: toGeminiFiniteNumber(modelOptions['max_output_tokens'] ?? modelOptions['max_tokens']),
       maxRetries: modelCredentials?.maxRetries,
     };

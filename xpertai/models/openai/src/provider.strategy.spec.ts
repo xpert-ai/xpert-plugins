@@ -37,7 +37,7 @@ describe('OpenAIProviderStrategy', () => {
 
   beforeEach(() => {
     validateCredentials.mockReset()
-    getProviderModels.mockReset().mockReturnValue([{ model: 'gpt-6-astra' }, { model: 'gpt-6.1-sol' }])
+    getProviderModels.mockReset().mockReturnValue([{ model: 'gpt-6.3-astra' }, { model: 'gpt-6.2-sol' }])
     strategy = new OpenAIProviderStrategy()
     credentials = {
       api_key: 'test-api-key',
@@ -50,17 +50,17 @@ describe('OpenAIProviderStrategy', () => {
 
     await expect(strategy.validateProviderCredentials(credentials)).resolves.toBeUndefined()
     expect(validateCredentials).toHaveBeenCalledTimes(1)
-    expect(validateCredentials).toHaveBeenCalledWith('gpt-6-astra', credentials)
+    expect(validateCredentials).toHaveBeenCalledWith('gpt-6.3-astra', credentials)
   })
 
   it('falls back to the next advertised model when the first candidate is unsupported', async () => {
     validateCredentials
-      .mockRejectedValueOnce(new CredentialsValidateFailedError("The 'gpt-6-astra' model is not supported"))
+      .mockRejectedValueOnce(new CredentialsValidateFailedError("The 'gpt-6.3-astra' model is not supported"))
       .mockResolvedValueOnce(undefined)
 
     await expect(strategy.validateProviderCredentials(credentials)).resolves.toBeUndefined()
-    expect(validateCredentials).toHaveBeenNthCalledWith(1, 'gpt-6-astra', credentials)
-    expect(validateCredentials).toHaveBeenNthCalledWith(2, 'gpt-6.1-sol', credentials)
+    expect(validateCredentials).toHaveBeenNthCalledWith(1, 'gpt-6.3-astra', credentials)
+    expect(validateCredentials).toHaveBeenNthCalledWith(2, 'gpt-6.2-sol', credentials)
   })
 
   it('does not probe removed models when all advertised candidates are unavailable', async () => {
@@ -68,7 +68,7 @@ describe('OpenAIProviderStrategy', () => {
     validateCredentials.mockRejectedValue(error)
 
     await expect(strategy.validateProviderCredentials(credentials)).rejects.toBe(error)
-    expect(validateCredentials.mock.calls.map(([model]) => model)).toEqual(['gpt-6-astra', 'gpt-6.1-sol'])
+    expect(validateCredentials.mock.calls.map(([model]) => model)).toEqual(['gpt-6.3-astra', 'gpt-6.2-sol'])
   })
 
   it('reports an empty catalog without attempting a removed fallback model', async () => {
@@ -84,7 +84,7 @@ describe('OpenAIProviderStrategy', () => {
 
     await expect(strategy.validateProviderCredentials(credentials)).rejects.toBe(error)
     expect(validateCredentials).toHaveBeenCalledTimes(1)
-    expect(validateCredentials).toHaveBeenCalledWith('gpt-6-astra', credentials)
+    expect(validateCredentials).toHaveBeenCalledWith('gpt-6.3-astra', credentials)
   })
 
   it('validates official credentials without requiring access to a legacy probe model', async () => {
