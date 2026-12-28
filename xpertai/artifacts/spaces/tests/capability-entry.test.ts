@@ -11,6 +11,7 @@ import { SpaceAccess } from '../src/access.js'
 import { SpacesView } from '../src/view.js'
 import { SpacesMiddleware } from '../src/middleware.js'
 import { VIEW } from '../src/domain.js'
+import plugin from '../src/index.js'
 import type { ListQuery } from '../src/list-page.js'
 
 function fixture() {
@@ -154,4 +155,10 @@ test('Project View works without an Assistant and rechecks Project membership', 
   await assert.rejects(f.view.getViewData(context, VIEW, {}), /spaces.access_denied/)
   assert.equal(f.businessCalls(), 2)
   await assert.rejects(f.view.getViewData({ ...context, runtimeScope: { projectId: randomUUID() } }, VIEW, {}), /spaces.access_denied/)
+})
+
+test('Spaces declares extension-only host types for Project access filtering', () => {
+  const types = plugin.meta.targetAppMeta?.xpert?.types ?? []
+  assert.deepEqual(types, ['workbench-view', 'assistant-tool'])
+  assert.equal(types.includes('business-app'), false)
 })

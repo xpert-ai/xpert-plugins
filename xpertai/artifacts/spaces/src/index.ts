@@ -39,7 +39,10 @@ const plugin: XpertPlugin = {
     name: manifest.name, version: manifest.version, author: 'XpertAI', level: manifest.xpert.plugin.level, artifactNamespace: manifest.xpert.plugin.artifactNamespace,
     displayName: 'Spaces', description: 'Assistant collaboration capability for shared AI-maintained documents and artifacts',
     category: 'middleware', targetApps: ['xpert'],
-    targetAppMeta: { xpert: { types: ['business-app', 'workbench-view', 'assistant-tool'], capabilities: ['spaces'], runtime: { middlewareProviders: ['spaces'], viewProviders: ['spaces.views'] } } }
+    // Spaces extends Project and Assistant surfaces. It is not a standalone
+    // business application, so it must not opt into application-scoped Project
+    // filtering in the host runtime.
+    targetAppMeta: { xpert: { types: ['workbench-view', 'assistant-tool'], capabilities: ['spaces'], runtime: { middlewareProviders: ['spaces'], viewProviders: ['spaces.views'] } } }
   },
   register() { return { module: SpacesPlugin, global: true } }
 }
