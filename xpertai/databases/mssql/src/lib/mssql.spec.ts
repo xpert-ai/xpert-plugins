@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
 import { DATASOURCE_STRATEGY } from '@xpert-ai/plugin-sdk'
 import plugin, {
   MSSQL_TYPE,
@@ -66,7 +67,7 @@ describe('@xpert-ai/plugin-mssql', () => {
   it('exports aligned metadata and strategy configuration', async () => {
     expect(plugin.meta).toMatchObject({
       name: '@xpert-ai/plugin-mssql',
-      version: '0.0.1',
+      version: JSON.parse(readFileSync(__dirname + '/../../package.json', 'utf8')).version,
       category: 'database'
     })
     expect(
@@ -125,6 +126,23 @@ describe('@xpert-ai/plugin-mssql', () => {
         { name: 'createdAt', type: 'timestamp', dataType: 'object' }
       ]
     })
+  })
+
+  it('returns column metadata without rows or a second query', async () => {
+    const columns: MssqlDriverResult['columns'] = [
+      { name: 'n', type: 'number', dataType: 'int' }
+    ]
+    const client = new FakeMssqlClient(() => ({ recordset: [], columns }))
+    const query = 'SELECT TOP (0) * FROM (SELECT 1 AS n) AS [fact]'
+    await expect(createRunner(client).runQuery(query)).resolves.toEqual({
+      status: 'OK', data: [], columns
+    })
+    expect(client.calls).toEqual([{ statement: query, parameters: undefined }])
+  })
+
+  it('keeps empty results from clients without metadata', async () => {
+    await expect(createRunner(new FakeMssqlClient()).runQuery('SELECT 1 WHERE 1=0'))
+      .resolves.toEqual({ status: 'OK', data: [], columns: [] })
   })
 
   it('groups information schema rows', async () => {
