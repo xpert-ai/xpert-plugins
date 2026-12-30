@@ -26,7 +26,14 @@ export interface MssqlRow {
 
 export interface MssqlDriverResult {
   recordset: MssqlRow[]
+  columns?: IColumnDef[]
   rowsAffected?: number[]
+}
+
+interface MssqlField {
+  index: number
+  name: string
+  type?: { declaration: string }
 }
 
 export interface MssqlClientOptions {
@@ -88,10 +95,19 @@ class NodeMssqlClient implements MssqlClient {
     for (const [name, value] of Object.entries(parameters)) {
       request.input(name, value)
     }
-    const result = await request.query<MssqlRow>(statement)
+    // Object mode overwrites metadata for duplicate column names.
+    request.arrayRowMode = true
+    const { recordset, rowsAffected } = await request.query<unknown[]>(statement)
+    const fields: MssqlField[] = recordset?.columns ?? []
     return {
-      recordset: [...result.recordset],
-      rowsAffected: [...result.rowsAffected]
+      recordset: toObjectRows(recordset ?? [], fields),
+      columns: fields.map(({ name, index, type }) => {
+        const value = recordset[0]?.[index]
+        if (value != null) return columnFromValue(name, value)
+        const dataType = type?.declaration ?? ''
+        return { name, type: mssqlTypeToColumnType(dataType), dataType }
+      }),
+      rowsAffected
     }
   }
 
@@ -192,18 +208,12 @@ export class MssqlRunner extends BaseSQLQueryRunner<MssqlAdapterOptions> {
   ): Promise<QueryResult<MssqlRow>> {
     void options
     const result = await this.client.query(query)
-    const first = result.recordset[0]
-    const columns = first
-      ? Object.entries(first).map<IColumnDef>(([name, value]) => ({
-          name,
-          type: valueToColumnType(value),
-          dataType: typeof value
-        }))
-      : []
     return {
       status: 'OK',
       data: result.recordset,
-      columns
+      columns: result.columns ?? Object.entries(result.recordset[0] ?? {}).map(
+        ([name, value]) => columnFromValue(name, value)
+      )
     }
   }
 
@@ -360,6 +370,29 @@ function quoteLiteral(value: string): string {
 
 function qualifyTable(schema: string, table: string): string {
   return `${quoteIdentifier(schema)}.${quoteIdentifier(table)}`
+}
+
+function toObjectRows(rows: unknown[][], fields: MssqlField[]): MssqlRow[] {
+  if (!rows.length) return []
+  const indexes = new Map<string, number[]>()
+  for (const { name, index } of fields) {
+    const group = indexes.get(name)
+    if (group) group.push(index)
+    else indexes.set(name, [index])
+  }
+  const groups = Array.from(indexes)
+  return rows.map((row) =>
+    Object.fromEntries(
+      groups.map(([name, positions]) => [
+        name,
+        positions.length === 1 ? row[positions[0]] : positions.map((i) => row[i])
+      ])
+    )
+  )
+}
+
+function columnFromValue(name: string, value: unknown): IColumnDef {
+  return { name, type: valueToColumnType(value), dataType: typeof value }
 }
 
 function valueToColumnType(value: unknown): IColumnDef['type'] {
